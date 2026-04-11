@@ -8,13 +8,13 @@
 
 ---
 
-🎬 **Watch the Introduction**
+🎬 **Watch the Introduction / 观看介绍视频**
 
-<!-- Using GitHub's native video embed for best compatibility -->
+**English Version:**
+[![Watch English Video](https://img.youtube.com/vi/w8p5wRTIUZo/0.jpg)](https://youtu.be/w8p5wRTIUZo)
 
-https://github.com/user-attachments/assets/aizcspace-intro-en.mp4
-
-*[Click to play the video above]*
+**中文版:**
+[![观看中文视频](https://img.youtube.com/vi/vWcAyFbgQJo/0.jpg)](https://youtu.be/vWcAyFbgQJo)
 
 <br/>
 
