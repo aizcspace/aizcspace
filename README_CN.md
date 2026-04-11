@@ -348,9 +348,9 @@ aptos move publish --network testnet
 
 | 仓库 | GitHub | 说明 |
 |---|---|---|
-| **aizcspace**（本仓库） | [huhuimike85/aizcspace](https://github.com/huhuimike85/aizcspace) | 核心平台 Monorepo |
-| **aizc-coder** | [huhuimike85/aizc-coder](https://github.com/huhuimike85/aizc-coder) | AIZC Coder v3.0 — 混合 AI 编程 Agent |
-| **dex** | [huhuimike85/dex](https://github.com/huhuimike85/dex) | DEX 智能合约（Move/Aptos） |
+| **aizcspace**（本仓库） | [aizcspace/aizcspace](https://github.com/aizcspace/aizcspace) | 核心平台 Monorepo |
+| **aizc-coder** | [aizcspace/aizc-coder](https://github.com/aizcspace/aizc-coder) | AIZC Coder v3.0 — 混合 AI 编程 Agent |
+| **dex** | [aizcspace/dex](https://github.com/aizcspace/dex) | DEX 智能合约（Move/Aptos） |
 
 ---
 

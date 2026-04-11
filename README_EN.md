@@ -348,9 +348,9 @@ aptos move publish --network testnet
 
 | Repo | GitHub | Description |
 |---|---|---|
-| **aizcspace** (this) | [huhuimike85/aizcspace](https://github.com/huhuimike85/aizcspace) | Core platform monorepo |
-| **aizc-coder** | [huhuimike85/aizc-coder](https://github.com/huhuimike85/aizc-coder) | AIZC Coder v3.0 — hybrid AI coding agent |
-| **dex** | [huhuimike85/dex](https://github.com/huhuimike85/dex) | DEX smart contracts (Move/Aptos) |
+| **aizcspace** (this) | [aizcspace/aizcspace](https://github.com/aizcspace/aizcspace) | Core platform monorepo |
+| **aizc-coder** | [aizcspace/aizc-coder](https://github.com/aizcspace/aizc-coder) | AIZC Coder v3.0 — hybrid AI coding agent |
+| **dex** | [aizcspace/dex](https://github.com/aizcspace/dex) | DEX smart contracts (Move/Aptos) |
 
 ---
 

@@ -329,7 +329,7 @@ aizcspace/
 ### Option A — Docker Compose (recommended)
 
 ```bash
-git clone --recurse-submodules https://github.com/huhuimike85/aizcspace.git
+git clone --recurse-submodules https://github.com/aizcspace/aizcspace.git
 cd aizcspace
 cp .env.example .env
 docker compose up -d
@@ -368,9 +368,9 @@ make index-search SYMBOL=GetBalance   # Search codebase by symbol
 
 | Repo | GitHub | Description |
 |---|---|---|
-| **aizcspace** (this) | [huhuimike85/aizcspace](https://github.com/huhuimike85/aizcspace) | Core platform monorepo |
-| **aizc-coder** | [huhuimike85/aizc-coder](https://github.com/huhuimike85/aizc-coder) | AIZC Coder v3.0 — hybrid AI coding agent |
-| **dex** | [huhuimike85/dex](https://github.com/huhuimike85/dex) | DEX smart contracts (Move/Aptos) |
+| **aizcspace** (this) | [aizcspace/aizcspace](https://github.com/aizcspace/aizcspace) | Core platform monorepo |
+| **aizc-coder** | [aizcspace/aizc-coder](https://github.com/aizcspace/aizc-coder) | AIZC Coder v3.0 — hybrid AI coding agent |
+| **dex** | [aizcspace/dex](https://github.com/aizcspace/dex) | DEX smart contracts (Move/Aptos) |
 
 ---
 
