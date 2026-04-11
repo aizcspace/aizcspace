@@ -236,7 +236,7 @@
       "description": "Backend API service",
       "enabled": true,
       "clientAuthenticatorType": "client-secret",
-      "secret": "gaas-backend-secret",
+      "secret": "CHANGE_ME_KEYCLOAK_CLIENT_SECRET",
       "redirectUris": [],
       "webOrigins": [],
       "notBefore": 0,

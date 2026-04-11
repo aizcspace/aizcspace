@@ -199,3 +199,27 @@ memory/
 reports/
 bin/
 src/
+
+# ============================================
+# 安全脱敏: 敏感配置文件（已从 git 追踪中移除）
+# Security: Sensitive configuration files removed from tracking
+# ============================================
+
+# 生产 K8S Secrets (含 RSA 私钥、数据库真实凭据)
+deploy/k8s/secrets.yaml
+
+# 内部部署文档（含 API Key、内网 IP）
+deploy/bifrost-deployment.md
+deploy/deerflow-deployment.md
+deploy/bifrost/TEST_REPORT.md
+
+# MCP 测试服务器（含测试账号密码）
+mcp-server/gaas-testing/
+mcp-server/gaas-admin-testing/
+
+# 内部文档目录（含测试报告、架构文档）
+docs/
+
+# 其他敏感配置
+deploy/keycloak/realm-config.json
+deploy/k8s/configmaps.yaml

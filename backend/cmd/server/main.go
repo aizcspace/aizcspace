@@ -69,12 +69,12 @@ func main() {
 	}
 
 	// Initialize WalletHandler（真正的钱包登录：存 nonce + 验签 + 签 JWT）
-	jwtSecret := []byte(getEnv("JWT_SECRET", "your-secret-key"))
+	jwtSecret := []byte(getEnv("JWT_SECRET", ""))
 	var walletHandler *auth.WalletHandler
 	if db != nil {
 		userRepo := userrepo.NewUserRepository(db)
 		walletRepo := walletrepo.NewWalletRepository(db)
-		vaultKey := []byte(getEnv("VAULT_MASTER_KEY", "gaas-vault-master-key-32bytesXXX"))
+		vaultKey := []byte(getEnv("VAULT_MASTER_KEY", ""))
 		if len(vaultKey) < 32 {
 			vaultKey = append(vaultKey, make([]byte, 32-len(vaultKey))...)
 		}
