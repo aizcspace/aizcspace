@@ -10,11 +10,8 @@
 
 🎬 **Watch the Introduction / 观看介绍视频**
 
-**English Version:**
-[![Watch English Video](https://img.youtube.com/vi/w8p5wRTIUZo/0.jpg)](https://youtu.be/w8p5wRTIUZo)
-
-**中文版:**
-[![观看中文视频](https://img.youtube.com/vi/vWcAyFbgQJo/0.jpg)](https://youtu.be/vWcAyFbgQJo)
+- ▶️ [English Version - Click to watch](https://youtu.be/w8p5wRTIUZo)
+- ▶️ [中文版 - 点击观看](https://youtu.be/vWcAyFbgQJo)
 
 <br/>
 
