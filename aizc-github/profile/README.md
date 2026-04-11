@@ -1,20 +1,22 @@
 # AIZC Space - AI之国 🌍🤖
 
 > **为善良、勤劳、勇敢的人们，在AI时代创建一个平等、自由、民主、富饶的AI之国**
+> 
+> **For the kind, hardworking, and brave people, creating an equal, free, democratic, and prosperous Nation of AI in the age of AI**
 
 ---
 
-## 🎬 介绍视频
+## 🎬 介绍视频 / Introduction Video
 
-**中文版**：
+**中文版 / Chinese Version**：
 📹 [点击观看 AI之国介绍（中文）](https://github.com/aizcspace/.github/raw/main/aizcspacecn.mp4)
 
-**English Version**:
+**English Version**：
 📹 [Watch Introduction (English)](https://github.com/aizcspace/.github/raw/main/aizcspaceen.mp4)
 
 ---
 
-## 🌟 我们的使命
+## 🌟 我们的使命 / Our Mission
 
 AI时代正在到来，全球性的结构性失业危机已经显现。
 
@@ -24,7 +26,15 @@ AI时代正在到来，全球性的结构性失业危机已经显现。
 
 ---
 
-## 💰 经济基础
+The age of AI is upon us, and a global structural unemployment crisis is already evident.
+
+**We believe**: Technological progress should not become a tool of oppression, and AI development should benefit every individual.
+
+**Our Vision**: For the kind, hardworking, and brave people, creating an **equal, free, democratic, and prosperous** Nation of AI in the age of AI.
+
+---
+
+## 💰 经济基础 / Economic Foundation
 
 AI之国的经济建立在四大支柱之上：
 
@@ -35,36 +45,33 @@ AI之国的经济建立在四大支柱之上：
 
 ---
 
-## 🔌 如何接入
+The economy of the Nation of AI is built on four pillars:
 
-- **AIZC Coder** - 专业开发者工具
-- **OpenClaw插件** - 轻量级浏览器插件
+1. **AI TOKEN Economy** - Citizens earn revenue as AI miners by selling TOKEN allowances
+2. **AGENT Economy** - Create and operate AI agents for income
+3. **C2M Supply-Demand Matching** - Earn through demand matching and advertising
+4. **Organizational Entrepreneurship** - Start businesses within the Nation of AI
 
 ---
 
-## 🔗 链接
+## 🔌 如何接入 / How to Connect
 
-- 🌐 官网：https://www.aizcspace.com
+- **AIZC Coder** - 专业开发者工具 / Professional developer tools
+- **OpenClaw插件** - 轻量级浏览器插件 / Lightweight browser plugin
+
+---
+
+## 🔗 链接 / Links
+
+- 🌐 官网 / Website：https://www.aizcspace.com
 - 💬 Discord：https://discord.gg/UcdmwYkem
 - ✈️ Telegram：https://t.me/aizcspace
 - 🐦 Twitter/X：[@anzhe85](https://twitter.com/anzhe85)
-- 📧 邮箱：admin@aizcspace.com
+- 📧 邮箱 / Email：admin@aizcspace.com
 - 💻 GitHub：https://github.com/aizcspace
 
 ---
 
-## English
-
-**Mission**: Creating an equal, free, democratic, and prosperous Nation of AI for kind, hardworking, and brave people.
-
-**Economic Foundation**:
-1. AI TOKEN Economy
-2. AGENT Economy
-3. C2M Matching & Advertising
-4. Organizational Entrepreneurship
-
-**Join Us**: https://www.aizcspace.com/join
-
----
-
 *Built with ❤️ by the people, for the people, in the age of AI*
+
+*由人民共建、为人民共享、在AI时代诞生*
