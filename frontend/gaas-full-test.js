@@ -7,10 +7,10 @@ const puppeteer = require('puppeteer');
 const fs = require('fs');
 
 const CONFIG = {
-  baseUrl: 'https://www.aizcspace.com',
+  baseUrl: process.env.GAAS_BASE_URL || 'https://www.aizcspace.com',
   credentials: {
-    email: 'huhuimike1985@gmail.com',
-    password: '49483041aA!a'
+    email: process.env.TEST_USER_EMAIL || '',
+    password: process.env.TEST_USER_PASSWORD || ''
   }
 };
 

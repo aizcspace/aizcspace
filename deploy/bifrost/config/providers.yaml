@@ -58,7 +58,7 @@ providers:
           output: 0
 
   # ═══════════════════════════════════════════════════════════════════════════
-  # LiteLLM 代理 (192.168.15.239:4000)
+  # LiteLLM 代理 (${LITELLM_HOST}:4000)
   # 包含所有本地和远程模型 - 使用 OpenAI 兼容 API
   # ═══════════════════════════════════════════════════════════════════════════
   litellm-openai:
@@ -337,7 +337,7 @@ cache_settings:
     enabled: true
     host: host.docker.internal
     port: 26739
-    password: "SFJjrDKWHAr6dWdW"
+    password: "${REDIS_PASSWORD}"
     db: 1
     max_retries: 3
     dial_timeout: 5s

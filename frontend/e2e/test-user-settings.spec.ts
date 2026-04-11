@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
 
-const BASE_URL = 'https://aizcspace.com';
-const USER_EMAIL = 'huhuimike1985@gmail.com';
-const USER_PASSWORD = '49483041aA!';
+const BASE_URL = process.env.GAAS_BASE_URL || 'https://aizcspace.com';
+const USER_EMAIL = process.env.TEST_USER_EMAIL || '';
+const USER_PASSWORD = process.env.TEST_USER_PASSWORD || '';
 
 test('用户前端 - 登录并测试个人设置页面', async ({ page }) => {
   // 1. 访问首页

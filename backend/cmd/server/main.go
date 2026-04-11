@@ -48,14 +48,14 @@ func main() {
 		keycloakURL,
 		getEnv("KEYCLOAK_REALM", "gaas-platform"),
 		getEnv("KEYCLOAK_CLIENT_ID", "gaas-backend"),
-		getEnv("KEYCLOAK_CLIENT_SECRET", "gaas-backend-secret"),
+		getEnv("KEYCLOAK_CLIENT_SECRET", ""),
 	)
 	if kcClient == nil {
 		log.Printf("Warning: Failed to initialize Keycloak client")
 	}
 
 	// Initialize JWT validator
-	jwtValidator, err := jwt.NewValidator(getEnv("JWT_SECRET", "your-secret-key"))
+	jwtValidator, err := jwt.NewValidator(getEnv("JWT_SECRET", ""))
 	if err != nil {
 		log.Printf("Warning: Failed to initialize JWT validator: %v", err)
 		jwtValidator = jwt.NewValidatorWithSecret([]byte(getEnv("JWT_SECRET", "your-secret-key")))
@@ -86,7 +86,7 @@ func main() {
 			getEnv("KEYCLOAK_URL", "https://auth.aizcspace.com"),
 			getEnv("KEYCLOAK_REALM", "gaas-platform"),
 			getEnv("KEYCLOAK_CLIENT_ID", "gaas-backend"),
-			getEnv("KEYCLOAK_CLIENT_SECRET", "gaas-backend-secret"),
+			getEnv("KEYCLOAK_CLIENT_SECRET", ""),
 			jwtSecret,
 			userRepo,
 			wSvc,
@@ -525,7 +525,7 @@ func (h *Handler) SetupPassword(c *gin.Context) {
 
 	// Get admin token from Keycloak
 	adminUsername := getEnv("KEYCLOAK_ADMIN_USERNAME", "admin")
-	adminPassword := getEnv("KEYCLOAK_ADMIN_PASSWORD", "49483041aA!a")
+	adminPassword := getEnv("KEYCLOAK_ADMIN_PASSWORD", "")
 
 	adminToken, err := h.kcClient.GetAdminToken(ctx, adminUsername, adminPassword)
 	if err != nil {
@@ -562,7 +562,7 @@ func (h *Handler) CheckPasswordSetup(c *gin.Context) {
 
 	// Get admin token from Keycloak
 	adminUsername := getEnv("KEYCLOAK_ADMIN_USERNAME", "admin")
-	adminPassword := getEnv("KEYCLOAK_ADMIN_PASSWORD", "49483041aA!a")
+	adminPassword := getEnv("KEYCLOAK_ADMIN_PASSWORD", "")
 
 	adminToken, err := h.kcClient.GetAdminToken(ctx, adminUsername, adminPassword)
 	if err != nil {

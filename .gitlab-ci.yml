@@ -28,10 +28,10 @@ variables:
   GIT_DEPTH: 1
   GIT_SSL_NO_VERIFY: "true"
   # ========== Docker 代理配置 ==========
-  HTTP_PROXY: "http://192.168.15.27:20171"
-  HTTPS_PROXY: "http://192.168.15.27:20171"
-  http_proxy: "http://192.168.15.27:20171"
-  https_proxy: "http://192.168.15.27:20171"
+  HTTP_PROXY: "${HTTP_PROXY}"
+  HTTPS_PROXY: "${HTTP_PROXY}"
+  http_proxy: "${HTTP_PROXY}"
+  https_proxy: "${HTTP_PROXY}"
   NO_PROXY: "localhost,127.0.0.1,::1,*.aizcspace.com,harbor.aizcspace.com,nexus.aizcspace.com,*.corp,*.intra,192.168.0.0/16,172.16.0.0/12,10.0.0.0/8,100.64.0.0/10,169.254.0.0/16,10.54.0.0/16,10.49.0.0/16,10.48.0.0/16,.svc,.cluster.local,.kube-system,fe80::/10,fc00::/7,registry.aizcspace.com"
 
 stages:

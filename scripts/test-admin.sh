@@ -16,8 +16,8 @@ NC='\033[0m' # No Color
 
 # Configuration
 export GAAS_BASE_URL="https://www.aizcspace.com"
-export ADMIN_EMAIL="admin@aizcspace.com"
-export ADMIN_PASSWORD="49483041aA!a"
+export ADMIN_EMAIL="${ADMIN_EMAIL:-admin@aizcspace.com}"
+export ADMIN_PASSWORD="${ADMIN_PASSWORD:?ADMIN_PASSWORD environment variable is required}"
 export HEADLESS="false"
 export DEVTOOLS="true"
 
@@ -56,7 +56,7 @@ const CONFIG = {
     baseUrl: process.env.GAAS_BASE_URL || 'https://www.aizcspace.com',
     credentials: {
         email: process.env.ADMIN_EMAIL || 'admin@aizcspace.com',
-        password: process.env.ADMIN_PASSWORD || '49483041aA!a'
+        password: process.env.ADMIN_PASSWORD || ''
     },
     headless: process.env.HEADLESS === 'true',
     devtools: process.env.DEVTOOLS === 'true'

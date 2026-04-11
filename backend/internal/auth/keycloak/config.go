@@ -18,7 +18,7 @@ func LoadConfig() *Config {
 		BaseURL:      getEnv("KEYCLOAK_URL", "http://localhost:7082"),
 		Realm:        getEnv("KEYCLOAK_REALM", "gaas-platform"),
 		ClientID:     getEnv("KEYCLOAK_CLIENT_ID", "gaas-backend"),
-		ClientSecret: getEnv("KEYCLOAK_CLIENT_SECRET", "gaas-backend-secret"),
+		ClientSecret: getEnv("KEYCLOAK_CLIENT_SECRET", ""),
 	}
 }
 

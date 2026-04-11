@@ -71,6 +71,11 @@ Thumbs.db
 *-secret.yaml
 secrets/
 deploy/k8s/secrets.yaml
+deploy/bifrost-deployment.md
+deploy/deerflow-deployment.md
+deploy/bifrost/TEST_REPORT.md
+docs/
+mcp-server/gaas-testing/
 
 # Helm charts generated files
 helm/charts/*.tgz

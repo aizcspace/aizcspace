@@ -34,13 +34,13 @@ services:
     container_name: gaas-backend
     environment:
       PORT: ":8080"
-      DATABASE_URL: postgres://gaas:gaas123@172.17.0.1:35432/gaas?sslmode=disable
+      DATABASE_URL: ${DATABASE_URL:-postgres://gaas:changeme@172.17.0.1:35432/gaas?sslmode=disable}
       REDIS_URL: 172.17.0.1:36379
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_REALM: gaas-platform
       KEYCLOAK_CLIENT_ID: gaas-backend
-      KEYCLOAK_CLIENT_SECRET: gaas-backend-secret
-      JWT_SECRET: your-secret-key-change-in-production
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET}
+      JWT_SECRET: ${JWT_SECRET}
       BIFROST_URL: http://bifrost:8080
     ports:
       - "8083:8080"
