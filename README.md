@@ -6,6 +6,18 @@
 
 *Build · Deploy · Orchestrate · Evolve autonomous AI agents — on-chain*
 
+---
+
+🎬 **Watch the Introduction**
+
+<!-- Using GitHub's native video embed for best compatibility -->
+
+https://github.com/user-attachments/assets/aizcspace-intro-en.mp4
+
+*[Click to play the video above]*
+
+<br/>
+
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Go](https://img.shields.io/badge/Go-1.25-00ADD8?logo=go)](https://go.dev)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react)](https://react.dev)
