@@ -44,9 +44,11 @@ AI之国的经济建立在四大支柱之上：
 
 ## 🔗 链接
 
-- 🌐 官网：https://aizcspace.com
-- 💬 Discord：https://discord.gg/aizcspace
-- 🐦 Twitter：[@aizcspace](https://twitter.com/aizcspace)
+- 🌐 官网：https://www.aizcspace.com
+- 💬 Discord：https://discord.gg/UcdmwYkem
+- ✈️ Telegram：https://t.me/aizcspace
+- 🐦 Twitter/X：[@anzhe85](https://twitter.com/anzhe85)
+- 📧 邮箱：admin@aizcspace.com
 - 💻 GitHub：https://github.com/aizcspace
 
 ---
@@ -61,7 +63,7 @@ AI之国的经济建立在四大支柱之上：
 3. C2M Matching & Advertising
 4. Organizational Entrepreneurship
 
-**Join Us**: https://aizcspace.com/join
+**Join Us**: https://www.aizcspace.com/join
 
 ---
 
