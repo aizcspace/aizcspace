@@ -9,10 +9,10 @@
 ## 🎬 介绍视频 / Introduction Video
 
 **中文版 / Chinese Version**：
-📹 [点击观看 AI之国介绍（中文）](https://github.com/aizcspace/.github/raw/main/aizcspacecn.mp4)
+[![点击观看 AI之国介绍（中文）](https://img.youtube.com/vi/vWcAyFbgQJo/0.jpg)](https://youtu.be/vWcAyFbgQJo)
 
 **English Version**：
-📹 [Watch Introduction (English)](https://github.com/aizcspace/.github/raw/main/aizcspaceen.mp4)
+[![Watch Introduction (English)](https://img.youtube.com/vi/w8p5wRTIUZo/0.jpg)](https://youtu.be/w8p5wRTIUZo)
 
 ---
 
