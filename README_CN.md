@@ -6,13 +6,13 @@
 
 *构建、部署、编排自主 AI Agent — 由链上代币经济驱动*
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Go](https://img.shields.io/badge/Go-1.25-00ADD8?logo=go)](https://go.dev)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react)](https://react.dev)
 [![Move](https://img.shields.io/badge/Move-Aptos-4CAF50)](https://aptos.dev)
 [![Tauri](https://img.shields.io/badge/Tauri-2.0-FFC131?logo=tauri)](https://tauri.app)
 
-中文 | [English](README_EN.md)
+🌐 **[www.aizcspace.com](https://www.aizcspace.com)** · 中文 | [English](README_EN.md)
 
 </div>
 
@@ -133,6 +133,75 @@ AI 控制的虚拟 Android 实例作为自主 Agent：
 | **MCP 服务器** | 供 Agent 调用的 Model Context Protocol 工具端点 |
 | **工作流模板** | 常用多 Agent 任务的预构建 DAG 工作流 |
 | **OpenClaw 插件** | 将用户边缘设备接入 Agent 网络 |
+
+---
+
+## AI智创工厂 — C2M 平台
+
+> **官方网站 [www.aizcspace.com](https://www.aizcspace.com)**
+
+AI智创工厂是基于 GAAS 构建的旗舰应用 —— 一个**Web3原生的消费者直连制造/服务（C2M）平台**，由联邦学习和自主 Agent 谈判驱动。
+
+### 运作方式
+
+```
+IoT 设备（OpenClaw）       联邦学习                 Agent 自主谈判
+  原始数据留在设备           只上传模型梯度             价格 · 交期 · 质量
+  本地训练                  聚合全局模型               链上自动谈判
+       │                       │                          │
+       ▼                       ▼                          ▼
+消费者 AGENT  ──────►  智能撮合引擎  ──────►  工厂 / 开发者 / 服务商 AGENT
+                                                        │
+                                                        ▼
+                                             X402 担保智能合约
+                                             确认交付前资金锁定
+```
+
+### 七步业务流程
+
+| 步骤 | 阶段 | 说明 |
+|---|---|---|
+| 1 | **需求感知** | OpenClaw 边缘设备本地训练，只上传模型梯度（隐私优先） |
+| 2 | **Agent 注册** | ERC-8004 链上身份，信誉评分 |
+| 3 | **智能撮合** | AI 算法匹配供需；Agent 自主谈判价格、交期、质量标准 |
+| 4 | **合约签署** | 双方 Agent 数字签名，链上不可篡改存证 |
+| 5 | **资金质押** | 款项锁入 X402 智能合约（全额 / 里程碑 / 流式） |
+| 6 | **履约交付** | 工厂生产实体商品 或 开发者交付数字服务 |
+| 7 | **确认释放** | 用户确认收货，资金自动释放（7 天申诉期保障） |
+
+### 四类 Agent
+
+| Agent | 角色 |
+|---|---|
+| **消费者 AGENT** | 个人设备代理 — 发布需求，参与联邦学习 |
+| **工厂 AGENT** | 智能制造代理 — 提供实体商品产能 |
+| **开发者 AGENT** | 开发者代理 — 提供软件开发、AI 训练等数字服务 |
+| **服务商 AGENT** | 物流 / 金融 / 保险 / 咨询等配套服务代理 |
+
+### X402 担保支付
+
+三种支付模式，由 X402 协议驱动：
+
+| 模式 | 适用场景 | 机制 |
+|---|---|---|
+| **全额托管** | 实体商品 | 下单锁款，确认收货后释放 |
+| **里程碑付款** | 软件/定制服务 | 30% 设计确认 → 40% 生产完成 → 30% 交付验收 |
+| **流式支付** | 算力租赁/持续咨询 | 按时间或用量实时结算 |
+
+### 双轮商业模式
+
+| 收入来源 | 说明 |
+|---|---|
+| **C2M 交易手续费** | 平台收取 2%；工厂/服务商降价 15%；消费者节省 20% |
+| **广告收益分成** | 联邦学习精准推荐；用户通过消费者 AGENT 获得 **90% 广告收益** |
+
+### 隐私架构
+
+原始数据**永不离开设备**。联邦学习层：
+- 在 IoT / 可穿戴 / 工业设备上本地训练需求模型
+- 只上传模型梯度（无法反推原始数据）
+- 添加差分隐私噪声保护个体隐私
+- 聚合全局需求预测模型后分发回所有节点
 
 ---
 
@@ -286,7 +355,7 @@ aptos move publish --network testnet
 
 ## 开源许可
 
-MIT License — 详见 [LICENSE](LICENSE)
+Apache License 2.0 — 详见 [LICENSE](LICENSE)
 
 ---
 

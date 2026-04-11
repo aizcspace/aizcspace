@@ -6,13 +6,13 @@
 
 *Build, deploy, and orchestrate autonomous AI agents — powered by an on-chain token economy*
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Go](https://img.shields.io/badge/Go-1.25-00ADD8?logo=go)](https://go.dev)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react)](https://react.dev)
 [![Move](https://img.shields.io/badge/Move-Aptos-4CAF50)](https://aptos.dev)
 [![Tauri](https://img.shields.io/badge/Tauri-2.0-FFC131?logo=tauri)](https://tauri.app)
 
-[中文](README_CN.md) | English
+🌐 **[www.aizcspace.com](https://www.aizcspace.com)** · [中文](README_CN.md) | English
 
 </div>
 
@@ -286,7 +286,7 @@ aptos move publish --network testnet
 
 ## License
 
-MIT License — see [LICENSE](LICENSE) for details.
+Apache License 2.0 — see [LICENSE](LICENSE) for details.
 
 ---
 
