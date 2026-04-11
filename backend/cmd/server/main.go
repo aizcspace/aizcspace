@@ -58,7 +58,7 @@ func main() {
 	jwtValidator, err := jwt.NewValidator(getEnv("JWT_SECRET", ""))
 	if err != nil {
 		log.Printf("Warning: Failed to initialize JWT validator: %v", err)
-		jwtValidator = jwt.NewValidatorWithSecret([]byte(getEnv("JWT_SECRET", "your-secret-key")))
+		jwtValidator = jwt.NewValidatorWithSecret([]byte(getEnv("JWT_SECRET", "")))
 	}
 
 	// Initialize handlers
