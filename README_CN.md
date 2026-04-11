@@ -1,4 +1,4 @@
-# GAAS Platform
+# aizcspace
 
 <div align="center">
 
@@ -361,6 +361,6 @@ Apache License 2.0 — 详见 [LICENSE](LICENSE)
 
 <div align="center">
 
-Built with ❤️ by the GAAS Platform Team
+Built with ❤️ by the aizcspace Team
 
 </div>
