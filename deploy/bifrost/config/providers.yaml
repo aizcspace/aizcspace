@@ -63,7 +63,7 @@ providers:
   # ═══════════════════════════════════════════════════════════════════════════
   litellm-openai:
     enabled: true
-    base_url: http://192.168.15.239:4000/v1
+    base_url: http://${LITELLM_HOST}:4000/v1
     api_key: "${NVIDIA_API_KEY}"
     models:
       # NVIDIA 模型

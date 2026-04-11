@@ -15,7 +15,7 @@ services:
       - KC_DB=postgres
       - KC_DB_URL=jdbc:postgresql://172.17.0.1:35432/keycloak
       - KC_DB_USERNAME=postgres
-      - KC_DB_PASSWORD=zXjjH5piL6mR3bEd
+      - KC_DB_PASSWORD=${KC_DB_PASSWORD}
       - KC_DB_SCHEMA=public
       - KC_HOSTNAME=localhost
       - KC_HTTP_ENABLED=true

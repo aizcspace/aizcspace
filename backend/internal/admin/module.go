@@ -4,6 +4,7 @@ package admin
 import (
 	"context"
 	"fmt"
+	"os"
 	"time"
 
 	"gaas-platform/backend/internal/admin/api"
@@ -184,8 +185,13 @@ func initDefaultAdmin(ctx context.Context, adminRepo repository.AdminRepository)
 	}
 
 	// Create super admin with default password
-	// Note: In production, change this password immediately after first login
-	hash, err := bcrypt.GenerateFromPassword([]byte("49483041aA!"), bcrypt.DefaultCost)
+	// Note: Set ADMIN_INITIAL_PASSWORD environment variable before first deployment.
+	// Change this password immediately after first login.
+	initialPassword := os.Getenv("ADMIN_INITIAL_PASSWORD")
+	if initialPassword == "" {
+		return fmt.Errorf("ADMIN_INITIAL_PASSWORD environment variable is not set")
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(initialPassword), bcrypt.DefaultCost)
 	if err != nil {
 		return fmt.Errorf("failed to hash default admin password: %w", err)
 	}

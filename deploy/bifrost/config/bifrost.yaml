@@ -27,7 +27,7 @@ database:
     host: host.docker.internal
     port: 35432
     user: bifrost
-    password: yHnWa8CbYzKza4z8
+    password: ${DB_PASSWORD}
     database: bifrost
     ssl_mode: disable
     max_connections: 20
@@ -42,7 +42,7 @@ cache:
   redis:
     host: host.docker.internal
     port: 26739  # 本地Redis容器端口
-    password: "SFJjrDKWHAr6dWdW"
+    password: "${REDIS_PASSWORD}"
     db: 1  # 使用db1避免与其他服务冲突
 
 # 语义缓存配置
