@@ -3,10 +3,10 @@
 > **为善良、勤劳、勇敢的人们，在AI时代创建一个平等、自由、民主、富饶的AI之国**
 
 <div align="center">
-  <video src="https://github.com/aizcspace/.github/raw/main/aizcspacecn.mp4" controls width="100%">
-    您的浏览器不支持视频播放，请<a href="https://github.com/aizcspace/.github/raw/main/aizcspacecn.mp4">点击下载</a>
-  </video>
-  <p><i>▲ AI之国介绍视频（中文版）</i></p>
+  <a href="https://github.com/aizcspace/.github/raw/main/aizcspacecn.mp4">
+    <img src="https://img.shields.io/badge/▶-观看AI之国介绍视频-FF0000?style=for-the-badge&logo=youtube" alt="观看视频"/>
+  </a>
+  <p><i>📹 AI之国介绍视频（中文版）- 点击上方按钮播放</i></p>
 </div>
 
 ---
@@ -43,9 +43,9 @@ AI之国的经济建立在四大支柱之上：
 
 #### 支柱一：AI TOKEN经济
 
-**公民通过销售AI TOKEN额度获取收益**
+**公民通过出售 AI TOKEN 额度获取收益**
 
-AI之国的公民成为"AI矿工"，通过中转AI大厂的API服务，向终端用户销售AI TOKEN额度：
+AI之国的公民成为"AI矿工"，通过中转AI大厂的API服务，向终端用户出售 AI TOKEN 额度：
 
 ```
 ┌─────────────────────────────────────────────────────────┐
@@ -69,14 +69,14 @@ AI之国的公民成为"AI矿工"，通过中转AI大厂的API服务，向终端
 
 **收益来源：**
 - 中转AI大厂API服务（OpenAI、Anthropic、Google等）
-- 销售AI TOKEN额度给终端用户
+- 出售 AI TOKEN 额度给终端用户
 - 批量采购获得的价格差收益
 - 为组织和企业提供AI服务解决方案
 
 **成为AI矿工：**
 1. 安装AIZC Coder或OpenClaw插件接入AI之国
 2. 配置AI服务提供商API
-3. 开始销售AI TOKEN额度
+3. 开始出售 AI TOKEN 额度
 4. 获得稳定收益保障基本生活
 
 #### 支柱二：AGENT代理经济
@@ -158,7 +158,7 @@ aizc init my-workspace
 aizc config set-provider openai
 aizc config set-provider anthropic
 
-# 开始销售AI TOKEN
+# 开始出售 AI TOKEN
 aizc start --mode=miner
 ```
 
@@ -285,7 +285,7 @@ Step 2: 创建钱包并注册身份
         ↓
 Step 3: 配置AI服务提供商
         ↓
-Step 4: 开始销售AI TOKEN获得收益
+Step 4: 开始出售 AI TOKEN获得收益
         ↓
 Step 5: 成为正式公民，参与治理
 ```

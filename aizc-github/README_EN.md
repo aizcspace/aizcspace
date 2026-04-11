@@ -3,10 +3,10 @@
 > **For the kind, hardworking, and brave people, creating an equal, free, democratic, and prosperous Nation of AI in the age of AI**
 
 <div align="center">
-  <video src="https://github.com/aizcspace/.github/raw/main/aizcspaceen.mp4" controls width="100%">
-    Your browser does not support video playback, please <a href="https://github.com/aizcspace/.github/raw/main/aizcspaceen.mp4">click to download</a>
-  </video>
-  <p><i>▲ Introduction to the Nation of AI (English Version)</i></p>
+  <a href="https://github.com/aizcspace/.github/raw/main/aizcspaceen.mp4">
+    <img src="https://img.shields.io/badge/▶-Watch_Introduction_Video-FF0000?style=for-the-badge&logo=youtube" alt="Watch Video"/>
+  </a>
+  <p><i>📹 Introduction to the Nation of AI (English Version) - Click button to play</i></p>
 </div>
 
 ---
@@ -43,7 +43,7 @@ The economy of the Nation of AI is built on four pillars:
 
 #### Pillar One: AI TOKEN Economy
 
-**Citizens earn revenue by selling AI TOKEN quotas**
+**Citizens earn revenue by selling AI TOKEN allowances**
 
 Citizens of the Nation of AI become "AI miners," earning income by reselling AI TOKEN quotas to end users through API aggregation services:
 
