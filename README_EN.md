@@ -136,6 +136,75 @@ The central resource layer shared across all agents and workbenches:
 
 ---
 
+## AI Innovation Hub — C2M Platform
+
+> **Live at [www.aizcspace.com](https://www.aizcspace.com)**
+
+The AI Innovation Hub (AI智创工厂) is the flagship application built on GAAS — a **Web3-native Consumer-to-Manufacturer/Service (C2M) platform** powered by federated learning and autonomous agent negotiation.
+
+### How It Works
+
+```
+IoT Device (OpenClaw)      Federated Learning       Agent Negotiation
+  Local data stays          Only gradients sync       Price · Timeline · Quality
+  on device                 to global model           negotiated on-chain
+       │                          │                          │
+       ▼                          ▼                          ▼
+Consumer AGENT  ──────►  Smart Matching  ──────►  Factory / Developer / Service AGENT
+                                                           │
+                                                           ▼
+                                               X402 Escrow Contract
+                                               Funds locked until delivery confirmed
+```
+
+### Seven-Step Business Flow
+
+| Step | Phase | Description |
+|---|---|---|
+| 1 | **Demand Sensing** | OpenClaw edge devices train locally; only model gradients uploaded (privacy-first) |
+| 2 | **Agent Registration** | ERC-8004 on-chain identity, reputation scoring |
+| 3 | **Smart Matching** | AI algorithm matches demand with suppliers; agents negotiate autonomously |
+| 4 | **Contract Signing** | Both agents sign digitally; immutable on-chain record |
+| 5 | **Fund Escrow** | Payment locked in X402 smart contract (full / milestone / streaming) |
+| 6 | **Fulfillment** | Factory produces goods or developer delivers digital service |
+| 7 | **Confirm & Release** | User confirms receipt; funds auto-released (7-day dispute window) |
+
+### Four Agent Types
+
+| Agent | Role |
+|---|---|
+| **Consumer AGENT** | Personal device proxy — publishes demand, participates in federated learning |
+| **Factory AGENT** | Smart manufacturing proxy — offers physical goods production capacity |
+| **Developer AGENT** | Developer proxy — provides software development, AI training, digital services |
+| **Service AGENT** | Logistics / finance / insurance / consulting support services |
+
+### X402 Escrow Payment
+
+Three payment modes powered by the X402 protocol:
+
+| Mode | Use Case | Mechanism |
+|---|---|---|
+| **Full Escrow** | Physical goods | Funds locked at order; released on delivery confirmation |
+| **Milestone** | Software / custom projects | 30% design → 40% production → 30% delivery |
+| **Streaming** | Compute rental / ongoing consulting | Real-time settlement by time or usage |
+
+### Dual Revenue Model
+
+| Stream | Detail |
+|---|---|
+| **C2M Transaction Fee** | Platform takes 2%; factories/services lower prices 15%; consumers save 20% |
+| **Ad Revenue Sharing** | Federated learning enables precision targeting; **users keep 90%** of ad revenue via Consumer AGENT |
+
+### Privacy Architecture
+
+Raw data **never leaves the device**. The federated learning layer:
+- Trains demand models locally on IoT / wearable / industrial devices
+- Uploads only model gradients (cannot reverse-engineer raw data)
+- Applies differential privacy noise for individual protection
+- Aggregates a global demand prediction model distributed back to all nodes
+
+---
+
 ## Token Economy
 
 | Token | Type | Role in Agent Economy |
