@@ -344,12 +344,13 @@ aptos move publish --network testnet
 
 ---
 
-## 子模块仓库
+## 代码仓库
 
-| 子模块 | 仓库 | 描述 |
+| 仓库 | GitHub | 说明 |
 |---|---|---|
-| `aizc/` | [aizc-coder](https://gitlab.aizcspace.com/anzhe/aizc-coder) | AIZC Coder v3.0 — 混合 AI 编程 Agent |
-| `contracts/` | [dex](https://gitlab.aizcspace.com/anzhe/dex) | GAAS DEX 智能合约（Move/Aptos） |
+| **aizcspace**（本仓库） | [huhuimike85/aizcspace](https://github.com/huhuimike85/aizcspace) | 核心平台 Monorepo |
+| **aizc-coder** | [huhuimike85/aizc-coder](https://github.com/huhuimike85/aizc-coder) | AIZC Coder v3.0 — 混合 AI 编程 Agent |
+| **dex** | [huhuimike85/dex](https://github.com/huhuimike85/dex) | DEX 智能合约（Move/Aptos） |
 
 ---
 

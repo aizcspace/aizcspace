@@ -3,6 +3,11 @@ __pycache__/
 *.py[cod]
 *$py.class
 *.so
+
+# Internal tooling — not for public repo
+.claude/
+.github/
+.openclaw/
 .Python
 venv/
 env/

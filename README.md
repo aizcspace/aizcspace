@@ -18,22 +18,22 @@
 
 ---
 
-## What is GAAS?
+## What is aizcspace?
 
-GAAS is an **open infrastructure layer for decentralized AI agents**. Inspired by Anthropic's managed agent architecture — where orchestrators coordinate specialist subagents across tools, memory, and sessions — GAAS brings this model on-chain:
+aizcspace is an **open infrastructure layer for decentralized AI agents**. Inspired by Anthropic's managed agent architecture — where orchestrators coordinate specialist subagents across tools, memory, and sessions — aizcspace brings this model on-chain:
 
 - **Agents are first-class citizens** — registered on Aptos, ownable, tradeable, and evolvable
 - **Orchestration is trustless** — multi-agent workflows run without a central operator
 - **Economics are built-in** — agents earn, spend, and stake tokens autonomously
 - **Evolution is continuous** — agents improve via the GEP (Gene Evolution Protocol) feedback loop
 
-If Anthropic's Managed Agents are the cloud-managed agentic runtime, GAAS is the **decentralized, open-source counterpart** — where anyone can deploy agents, anyone can run infrastructure, and token incentives align the network.
+If Anthropic's Managed Agents are the cloud-managed agentic runtime, aizcspace is the **decentralized, open-source counterpart** — where anyone can deploy agents, anyone can run infrastructure, and token incentives align the network.
 
 ---
 
 ## Agent Architecture
 
-GAAS adopts the same orchestrator → subagent hierarchy from Anthropic's managed agent model, extended across a decentralized compute network:
+aizcspace adopts the same orchestrator → subagent hierarchy from Anthropic's managed agent model, extended across a decentralized compute network:
 
 ```
 User / dApp
@@ -110,6 +110,7 @@ AI-controlled virtual Android instances as autonomous agents:
 - Full Android environment orchestrated by an AI subagent
 - Use cases: social media automation, e-commerce operations, app testing
 - Runs on Edge-Host nodes (ARM64), connected via FRP tunneling
+- Edge-side AI model storage and inference for low-latency on-device tasks
 
 ### 🤖 AIZC Workspace — Developer Agent
 
@@ -118,6 +119,7 @@ Hybrid local-cloud coding agent for developers:
 - Codebase-aware RAG: semantic retrieval across your entire repo
 - DAG task planning: complex multi-step coding tasks decomposed and executed
 - Multi-agent subagent calls: spawns specialist subagents per task type
+- Runs locally (CLI) or in cloud workspace — same session state either way
 
 ### 🏭 Hub — Shared Agent Infrastructure
 
@@ -129,13 +131,27 @@ Hybrid local-cloud coding agent for developers:
 | **Workflow Templates** | Pre-built DAG workflows for common multi-agent tasks |
 | **OpenClaw Plugin** | Connects user edge devices into the agent network |
 
+### 🌐 Vertical Domains (90+ Feature Modules)
+
+The frontend includes pre-built agent interfaces across 90+ vertical domains:
+
+| Category | Verticals |
+|---|---|
+| **Finance & Economy** | dex, finance, investment, token-economy, marketplace, launchpad, governance |
+| **AI & Development** | aizc, ai-agents, ai-models, rag, mcp, workflow, workspace |
+| **Commerce** | orders, inventory, subscriptions, auctions, real-estate, restaurant |
+| **Lifestyle** | healthcare, fitness, nutrition, mental-health, travel, sports, pets |
+| **Creative** | art, music, video, photography, media, podcasts |
+| **Social** | community, forum, social, networking, mentoring, dating |
+| **Professional** | talent, logistics, insurance, charity, education, analytics |
+
 ---
 
 ## AI Innovation Hub — C2M Platform
 
 > **Live at [www.aizcspace.com](https://www.aizcspace.com)**
 
-The AI Innovation Hub (AI智创工厂) is the flagship application built on GAAS — a **Web3-native Consumer-to-Manufacturer/Service (C2M) platform** powered by federated learning and autonomous agent negotiation.
+The AI Innovation Hub (AI智创工厂) is the flagship application built on aizcspace — a **Web3-native Consumer-to-Manufacturer/Service (C2M) platform** powered by federated learning and autonomous agent negotiation.
 
 ### How It Works
 
@@ -175,8 +191,6 @@ Consumer AGENT  ──────►  Smart Matching  ──────►  Fa
 
 ### X402 Escrow Payment
 
-Three payment modes powered by the X402 protocol:
-
 | Mode | Use Case | Mechanism |
 |---|---|---|
 | **Full Escrow** | Physical goods | Funds locked at order; released on delivery confirmation |
@@ -188,7 +202,7 @@ Three payment modes powered by the X402 protocol:
 | Stream | Detail |
 |---|---|
 | **C2M Transaction Fee** | Platform takes 2%; factories/services lower prices 15%; consumers save 20% |
-| **Ad Revenue Sharing** | Federated learning enables precision ad targeting; **users keep 90%** of ad revenue via their Consumer AGENT |
+| **Ad Revenue Sharing** | Federated learning enables precision targeting; **users keep 90%** of ad revenue via Consumer AGENT |
 
 ### Privacy Architecture
 
@@ -220,9 +234,10 @@ Raw data **never leaves the device**. The federated learning layer:
 | **Frontend Desktop** | Tauri 2.0, React 19 |
 | **Smart Contracts** | Move (Aptos), 14 contract modules |
 | **AI / ML** | Python 3.12, LiteLLM, RAG pipeline, RL training |
-| **Edge Computing** | Go (ARM64), VPhone controller, FRP tunneling |
+| **Edge Computing** | Go (ARM64), VPhone controller, FRP tunneling, on-device model inference |
 | **MCP Layer** | Model Context Protocol servers for agent tool use |
-| **DevOps** | Docker, Kubernetes, Helm, Longhorn, Keycloak |
+| **Auth** | Keycloak multi-domain authentication |
+| **DevOps** | Docker Compose, Kubernetes, Helm, Nginx, Longhorn |
 
 ---
 
@@ -232,44 +247,74 @@ Raw data **never leaves the device**. The federated learning layer:
 |---|---|
 | `agent` | On-chain agent registration, capability declaration, ownership |
 | `token` | AIZC governance token + AIT utility token |
-| `dex` | On-chain order book and AMM |
+| `dex` | On-chain order book, AMM, perpetual contracts, bridge |
 | `staking` | Token staking with configurable lock periods |
 | `marketplace` | On-chain skill, service, and agent listings |
 | `escrow` | Trustless payment escrow for agent task settlement |
-| `launchpad` | IDO launch with vesting and whitelist |
-| `governance` | DAO voting and proposal execution |
+| `launchpad` | IDO launch with KYC, vesting, and whitelist |
+| `governance` | DAO voting, treasury, and proposal execution |
 | `oracle` | Price feed integration |
 | `federated` | Federated learning coordination across agents |
 | `ecommerce` | E-commerce order management for VPhone agents |
 | `marketing` | Referral and rewards campaigns |
 | `payment` | Payment channels and settlement |
-| `x402` | Cross-chain protocol |
+| `x402` | Agent identity registry + cross-chain payment protocol |
+
+---
+
+## Backend Microservices
+
+| Service | Responsibility |
+|---|---|
+| `gateway` | API gateway, authentication, rate limiting |
+| `user-svc` | User management, Keycloak integration |
+| `billing-svc` | Credits, invoicing, payment processing |
+| `token-svc` | Dual-token (AIZC/AIT) ledger and transactions |
+| `workspace-svc` | AI workspace session management |
+| `knowledge-svc` | RAG pipeline, vector indexing, retrieval |
+| `miner-svc` | Compute node registration, task dispatch, rewards |
+| `marketplace-svc` | AI model/API/skill/talent/agent marketplace |
+| `project-svc` | Project and team management |
+| `workflow-svc` | DAG workflow execution engine |
+| `vphone-svc` | Virtual phone orchestration |
+| `vphone-agent` | On-device Android automation agent |
+| `ingestion-worker` | Document ingestion, embedding, chunking |
+| `admin-svc` | Platform administration, analytics |
+| `server` | Core application server |
 
 ---
 
 ## Directory Structure
 
 ```
-gaas-platform/
+aizcspace/
 ├── backend/                  # Go microservices (15 services)
 │   ├── cmd/                  # Service entry points
 │   └── internal/             # 60+ domain modules (DDD)
 │       └── agent/evolution/  # GEP agent evolution engine
-├── frontend/                 # Web app (React 19 + Vite 7)
+├── frontend/                 # Web app (React 19 + Vite 7, 90+ feature modules)
 ├── frontend-mobile/          # Mobile app (React Native + Expo)
 ├── frontend-desktop/         # Desktop app (Tauri 2.0)
-├── aizc/                     # [submodule] AIZC Coder workspace
-├── contracts/                # [submodule] Move smart contracts
+├── aizc/                     # [submodule] AIZC Coder workspace agent
+├── contracts/                # [submodule] Move smart contracts (14 modules)
 ├── edge-host/                # Edge computing node (ARM64)
 │   ├── vphone-controller/    # AI-controlled Android orchestration
 │   ├── cliproxyapi/          # CLI proxy API
-│   └── frpc/                 # FRP tunnel client
+│   ├── frpc/                 # FRP tunnel client
+│   └── models/               # Edge-side AI model storage and inference
 ├── sdk/                      # Aptos SDK, shared types, utilities
 ├── mcp-server/               # MCP tool servers for agent use
-├── deploy/                   # Docker, Kubernetes, Helm configs
+│   ├── gep-evolution/        # GEP evolution MCP tools
+│   └── gaas-testing/         # Platform testing MCP server
+├── deploy/                   # Build and deploy scripts
 ├── helm/                     # Helm charts for K8S deployment
+├── k8s/                      # Kubernetes manifests
+├── nginx/                    # Reverse proxy configuration
 ├── shared/                   # Shared Go packages
-└── docs/                     # Project documentation
+├── docs/                     # Architecture docs, API specs, guides
+├── docker-compose.yml        # Local full-stack development environment
+├── Makefile                  # Developer shortcuts (index, search, build)
+└── .env.example              # Environment variable template
 ```
 
 ---
@@ -278,40 +323,69 @@ gaas-platform/
 
 ### Prerequisites
 
-- Go 1.25+, Node.js 20+, Docker + Kubernetes
+- Go 1.25+, Node.js 20+, Docker, Aptos CLI
 - PostgreSQL 15, Redis 7, NATS
 
-### Backend
+### Option A — Docker Compose (recommended)
 
 ```bash
-git clone --recurse-submodules https://gitlab.aizcspace.com/anzhe/aizcspace.git
+git clone --recurse-submodules https://github.com/huhuimike85/aizcspace.git
 cd aizcspace
 cp .env.example .env
-cd backend && go build -o ./bin/gateway ./cmd/gateway && ./bin/gateway
+docker compose up -d
 ```
 
-### Frontend
+Services started: Keycloak (`:7082`), Backend API (`:8080`), Frontend (`:3003`)
+
+### Option B — Manual
 
 ```bash
+# Backend
+cd backend
+go build -o ./bin/gateway ./cmd/gateway
+./bin/gateway
+
+# Frontend
 cd frontend && npm install && npm run dev   # :3003
-```
 
-### Smart Contracts
-
-```bash
+# Smart Contracts
 cd contracts
 aptos move compile && aptos move test
 aptos move publish --network testnet
 ```
 
+### Developer Shortcuts (Makefile)
+
+```bash
+make help           # List all available commands
+make index-update   # Rebuild code search index
+make index-search SYMBOL=GetBalance   # Search codebase by symbol
+```
+
 ---
 
-## Submodule Repositories
+## Repositories
 
-| Submodule | Repository | Description |
+| Repo | GitHub | Description |
 |---|---|---|
-| `aizc/` | [aizc-coder](https://gitlab.aizcspace.com/anzhe/aizc-coder) | AIZC Coder v3.0 — hybrid AI coding agent |
-| `contracts/` | [dex](https://gitlab.aizcspace.com/anzhe/dex) | GAAS DEX smart contracts (Move/Aptos) |
+| **aizcspace** (this) | [huhuimike85/aizcspace](https://github.com/huhuimike85/aizcspace) | Core platform monorepo |
+| **aizc-coder** | [huhuimike85/aizc-coder](https://github.com/huhuimike85/aizc-coder) | AIZC Coder v3.0 — hybrid AI coding agent |
+| **dex** | [huhuimike85/dex](https://github.com/huhuimike85/dex) | DEX smart contracts (Move/Aptos) |
+
+---
+
+## Documentation
+
+| Document | Description |
+|---|---|
+| [QUICKSTART.md](QUICKSTART.md) | 5-minute local setup guide |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Full platform architecture |
+| [docs/PLATFORM_ARCHITECTURE.md](docs/PLATFORM_ARCHITECTURE.md) | Detailed system design |
+| [docs/AIZC_API_SPEC.md](docs/AIZC_API_SPEC.md) | AIZC workspace API reference |
+| [docs/ESCROW_TRANSACTION_DESIGN.md](docs/ESCROW_TRANSACTION_DESIGN.md) | X402 escrow design |
+| [docs/VPHONE_INTEGRATION_GUIDE.md](docs/VPHONE_INTEGRATION_GUIDE.md) | VPhone integration guide |
+| [docs/FEDERATED_SUPPLY_DEMAND_ARCHITECTURE.md](docs/FEDERATED_SUPPLY_DEMAND_ARCHITECTURE.md) | Federated learning architecture |
+| [docs/BUSINESS_FLOWS.md](docs/BUSINESS_FLOWS.md) | End-to-end business flow specs |
 
 ---
 
