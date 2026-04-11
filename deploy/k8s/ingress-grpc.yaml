@@ -1,0 +1,137 @@
+---
+# Traefik IngressRoute for gRPC services
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: gaas-grpc-ingress
+  namespace: gaas-platform
+  labels:
+    app: gaas-platform
+    component: ingress
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    # Admin Service gRPC
+    - match: Host(`admin-grpc.aizcspace.com`) || PathPrefix(`/admin.AdminService`)
+      kind: Rule
+      services:
+        - name: gaas-admin-svc
+          port: 9090
+          scheme: h2c
+
+    # Billing Service gRPC
+    - match: Host(`billing-grpc.aizcspace.com`) || PathPrefix(`/billing.BillingService`)
+      kind: Rule
+      services:
+        - name: gaas-billing-svc
+          port: 9090
+          scheme: h2c
+
+    # Marketplace Service gRPC
+    - match: Host(`marketplace-grpc.aizcspace.com`) || PathPrefix(`/marketplace.MarketplaceService`)
+      kind: Rule
+      services:
+        - name: gaas-marketplace-svc
+          port: 9090
+          scheme: h2c
+
+    # Miner Service gRPC
+    - match: Host(`miner-grpc.aizcspace.com`) || PathPrefix(`/miner.MinerService`)
+      kind: Rule
+      services:
+        - name: gaas-miner-svc
+          port: 9090
+          scheme: h2c
+
+    # Project Service gRPC
+    - match: Host(`project-grpc.aizcspace.com`) || PathPrefix(`/project.ProjectService`)
+      kind: Rule
+      services:
+        - name: gaas-project-svc
+          port: 9090
+          scheme: h2c
+
+    # Token Service gRPC
+    - match: Host(`token-grpc.aizcspace.com`) || PathPrefix(`/token.TokenService`)
+      kind: Rule
+      services:
+        - name: gaas-token-svc
+          port: 9090
+          scheme: h2c
+
+    # User Service gRPC
+    - match: Host(`user-grpc.aizcspace.com`) || PathPrefix(`/user.UserService`)
+      kind: Rule
+      services:
+        - name: gaas-user-svc
+          port: 9090
+          scheme: h2c
+
+    # Workflow Service gRPC
+    - match: Host(`workflow-grpc.aizcspace.com`) || PathPrefix(`/workflow.WorkflowService`)
+      kind: Rule
+      services:
+        - name: gaas-workflow-svc
+          port: 9090
+          scheme: h2c
+
+    # Workspace Service gRPC
+    - match: Host(`workspace-grpc.aizcspace.com`) || PathPrefix(`/workspace.WorkspaceService`)
+      kind: Rule
+      services:
+        - name: gaas-workspace-svc
+          port: 9090
+          scheme: h2c
+
+    # VPhone Service gRPC
+    - match: Host(`vphone-grpc.aizcspace.com`) || PathPrefix(`/vphone.VPhoneService`)
+      kind: Rule
+      services:
+        - name: gaas-vphone-svc
+          port: 9090
+          scheme: h2c
+
+  tls:
+    secretName: aizcspace-tls
+
+---
+# Alternative: gRPC-Web support for browser clients
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: gaas-grpc-web-ingress
+  namespace: gaas-platform
+  labels:
+    app: gaas-platform
+    component: ingress
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    # gRPC-Web for all services (browser support)
+    - match: PathPrefix(`/grpc-web`)
+      kind: Rule
+      middlewares:
+        - name: grpc-web-headers
+      services:
+        - name: gaas-gateway
+          port: 8080
+  tls:
+    secretName: aizcspace-tls
+
+---
+# Middleware for gRPC-Web headers
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: grpc-web-headers
+  namespace: gaas-platform
+spec:
+  headers:
+    customRequestHeaders:
+      Content-Type: application/grpc-web
+    customResponseHeaders:
+      Access-Control-Allow-Origin: "*"
+      Access-Control-Allow-Methods: "GET, POST, OPTIONS"
+      Access-Control-Allow-Headers: "Content-Type, X-Grpc-Web"

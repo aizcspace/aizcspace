@@ -1,0 +1,378 @@
+openapi: 3.0.3
+info:
+  title: GAAS Platform API - Workflows
+  version: 1.0.0
+
+paths:
+  /workflows:
+    get:
+      summary: 获取工作流列表
+      description: 获取当前工作空间的工作流列表
+      tags:
+        - Workflows
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: workspace_id
+          in: query
+          required: true
+          description: 工作空间ID
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          description: 分页游标
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: 每页数量
+          schema:
+            type: integer
+            default: 20
+        - name: status
+          in: query
+          description: 按状态筛选
+          schema:
+            type: string
+            enum: [draft, active, archived]
+      responses:
+        '200':
+          description: 工作流列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 0
+                  message:
+                    type: string
+                    example: success
+                  data:
+                    type: array
+                    items:
+                      $ref: '../schemas/Workflow.yaml'
+                  pagination:
+                    type: object
+                    properties:
+                      has_more:
+                        type: boolean
+                      next_cursor:
+                        type: string
+                      total:
+                        type: integer
+
+    post:
+      summary: 创建工作流
+      description: 创建新的工作流
+      tags:
+        - Workflows
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+                workspace_id:
+                  type: string
+                nodes:
+                  type: array
+                  items:
+                    $ref: '../schemas/Workflow.yaml#/components/schemas/WorkflowNode'
+                edges:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      source:
+                        type: string
+                      target:
+                        type: string
+              required:
+                - name
+                - workspace_id
+            example:
+              name: "Data Processing Pipeline"
+              description: "Process and analyze data"
+              workspace_id: "ws_9xY4mN2kP8qL6vB3"
+              nodes:
+                - id: "node_1"
+                  type: "trigger"
+                  position:
+                    x: 100
+                    y: 100
+                  data:
+                    label: "Start"
+                - id: "node_2"
+                  type: "llm"
+                  position:
+                    x: 300
+                    y: 100
+                  data:
+                    model: "claude-sonnet-4.5"
+                    prompt: "Analyze the following data"
+              edges:
+                - source: "node_1"
+                  target: "node_2"
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '../schemas/Workflow.yaml'
+
+  /workflows/{id}:
+    get:
+      summary: 获取工作流详情
+      description: 获取工作流的完整定义
+      tags:
+        - Workflows
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 工作流ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 工作流详情
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '../schemas/Workflow.yaml'
+                  - type: object
+                    properties:
+                      executions:
+                        type: array
+                        items:
+                          $ref: '../schemas/Workflow.yaml#/components/schemas/WorkflowExecution'
+
+    patch:
+      summary: 更新工作流
+      description: 更新工作流定义
+      tags:
+        - Workflows
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 工作流ID
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+                nodes:
+                  type: array
+                  items:
+                    $ref: '../schemas/Workflow.yaml#/components/schemas/WorkflowNode'
+                edges:
+                  type: array
+                  items:
+                    type: object
+      responses:
+        '200':
+          description: 更新成功
+
+    delete:
+      summary: 删除工作流
+      description: 删除指定工作流
+      tags:
+        - Workflows
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 工作流ID
+          schema:
+            type: string
+      responses:
+        '204':
+          description: 删除成功
+
+  /workflows/{id}/execute:
+    post:
+      summary: 执行工作流
+      description: 手动触发工作流执行
+      tags:
+        - Workflows
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 工作流ID
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                inputs:
+                  type: object
+                  description: 工作流输入参数
+                sync:
+                  type: boolean
+                  default: false
+                  description: 是否同步执行
+      responses:
+        '200':
+          description: 执行成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  execution_id:
+                    type: string
+                  status:
+                    type: string
+                  outputs:
+                    type: object
+
+  /workflows/{id}/runs:
+    get:
+      summary: 获取执行历史
+      description: 获取工作流的执行记录
+      tags:
+        - Workflows
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 工作流ID
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          description: 分页游标
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: 每页数量
+          schema:
+            type: integer
+            default: 20
+        - name: status
+          in: query
+          description: 按状态筛选
+          schema:
+            type: string
+            enum: [pending, running, completed, failed, cancelled]
+      responses:
+        '200':
+          description: 执行历史列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '../schemas/Workflow.yaml#/components/schemas/WorkflowExecution'
+
+  /workflows/templates:
+    get:
+      summary: 获取工作流模板
+      description: 获取预定义的工作流模板
+      tags:
+        - Workflows
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: category
+          in: query
+          description: 模板分类
+          schema:
+            type: string
+            enum: [data_processing, ai_analysis, automation, integration]
+      responses:
+        '200':
+          description: 模板列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        name:
+                          type: string
+                        description:
+                          type: string
+                        category:
+                          type: string
+                        nodes:
+                          type: array
+                          items:
+                            $ref: '../schemas/Workflow.yaml#/components/schemas/WorkflowNode'
+
+    post:
+      summary: 从模板创建工作流
+      description: 使用模板快速创建工作流
+      tags:
+        - Workflows
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                template_id:
+                  type: string
+                workspace_id:
+                  type: string
+                name:
+                  type: string
+              required:
+                - template_id
+                - workspace_id
+                - name
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '../schemas/Workflow.yaml'

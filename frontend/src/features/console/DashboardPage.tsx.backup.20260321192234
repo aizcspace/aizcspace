@@ -1,0 +1,461 @@
+import { useState } from 'react';
+import {
+  Target,
+  Users,
+  TrendingUp,
+  DollarSign,
+  BarChart3,
+  Star,
+  Eye,
+  Search,
+} from 'lucide-react';
+import { useLanguage } from '../../hooks/useLanguage';
+import { Badge } from '../../components/ui/Badge';
+import { Button } from '../../components/ui/Button';
+import { Card, CardHeader, CardContent } from '../../components/ui/Card';
+import { Input } from '../../components/ui/Input';
+import { Modal } from '../../components/ui/Modal';
+
+// 文本定义
+const TEXT = {
+  title: { zh: 'AI智创空间项目生态', en: 'AI Innovation Hub Project Ecosystem' },
+  subtitle: { zh: '发现、参与、投资最具潜力的AI和区块链项目', en: 'Discover, participate, and invest in the most promising AI and blockchain projects' },
+  stats: {
+    projects: { zh: '活跃项目', en: 'Active Projects' },
+    developers: { zh: '开发者', en: 'Developers' },
+    investors: { zh: '投资者', en: 'Investors' },
+    totalValue: { zh: '总价值', en: 'Total Value' },
+  },
+  featuredProjects: { zh: '精选项目', en: 'Featured Projects' },
+  viewAll: { zh: '查看全部', en: 'View All' },
+  launchProject: { zh: '发布项目', en: 'Launch Project' },
+  searchPlaceholder: { zh: '搜索项目...', en: 'Search projects...' },
+  featured: { zh: '精选', en: 'Featured' },
+  progress: { zh: '开发进度', en: 'Progress' },
+  team: { zh: '人团队', en: 'team' },
+  investors: { zh: '投资者', en: 'investors' },
+  funding: { zh: '融资', en: 'funding' },
+  techStack: { zh: '技术栈', en: 'Tech Stack' },
+  joinDev: { zh: '参与开发', en: 'Join Development' },
+  invest: { zh: '投资', en: 'Invest' },
+  details: { zh: '详情', en: 'Details' },
+  projectProgress: { zh: '项目进度', en: 'Project Progress' },
+  teamMembers: { zh: '团队成员', en: 'Team Members' },
+  fundingRaised: { zh: '已融资', en: 'Funding' },
+  followProject: { zh: '关注项目', en: 'Follow Project' },
+  investInProject: { zh: '投资项目', en: 'Invest in Project' },
+};
+
+// 交易概览数据
+const tokenStats = {
+  totalProjects: 89,
+  totalDevelopers: 1247,
+  totalInvestors: 156,
+  totalValue: 2150000,
+};
+
+// 项目数据
+const projects = [
+  {
+    id: 1,
+    name: 'AI智能客服系统',
+    nameEn: 'AI Customer Service System',
+    description: '基于大语言模型的智能客服解决方案，支持多轮对话和情感分析',
+    descriptionEn: 'LLM-based intelligent customer service solution with multi-turn dialogue and emotion analysis',
+    tokenSymbol: 'AICS',
+    tokenName: 'AI客服代币',
+    tokenNameEn: 'AI Customer Service Token',
+    status: 'active',
+    progress: 75,
+    teamSize: 8,
+    investors: 12,
+    funding: 500000,
+    marketCap: 1200000,
+    roi: 140,
+    category: 'AI应用',
+    categoryEn: 'AI Application',
+    techStack: ['React', 'Python', 'OpenAI', 'PostgreSQL', 'Docker', 'Kubernetes'],
+    featured: true,
+  },
+  {
+    id: 2,
+    name: '区块链数据分析平台',
+    nameEn: 'Blockchain Data Analytics Platform',
+    description: '提供实时区块链数据分析和可视化，支持多链数据聚合',
+    descriptionEn: 'Real-time blockchain data analytics and visualization with multi-chain data aggregation',
+    tokenSymbol: 'BDAP',
+    tokenName: '区块链数据代币',
+    tokenNameEn: 'Blockchain Data Token',
+    status: 'active',
+    progress: 60,
+    teamSize: 12,
+    investors: 18,
+    funding: 800000,
+    marketCap: 2000000,
+    roi: 150,
+    category: '区块链',
+    categoryEn: 'Blockchain',
+    techStack: ['Vue.js', 'Node.js', 'Ethereum', 'MongoDB'],
+    featured: true,
+  },
+  {
+    id: 3,
+    name: '智能合约审计工具',
+    nameEn: 'Smart Contract Audit Tool',
+    description: 'AI驱动的智能合约安全审计平台，自动检测漏洞和风险',
+    descriptionEn: 'AI-powered smart contract security audit platform with automated vulnerability detection',
+    tokenSymbol: 'SCAT',
+    tokenName: '合约审计代币',
+    tokenNameEn: 'Contract Audit Token',
+    status: 'active',
+    progress: 45,
+    teamSize: 6,
+    investors: 8,
+    funding: 300000,
+    marketCap: 750000,
+    roi: 150,
+    category: '安全',
+    categoryEn: 'Security',
+    techStack: ['Solidity', 'Python', 'Machine Learning', 'Docker'],
+    featured: false,
+  },
+  {
+    id: 4,
+    name: '去中心化身份认证',
+    nameEn: 'Decentralized Identity Authentication',
+    description: '基于区块链的去中心化身份认证系统，保护用户隐私',
+    descriptionEn: 'Blockchain-based decentralized identity authentication system protecting user privacy',
+    tokenSymbol: 'DID',
+    tokenName: '身份代币',
+    tokenNameEn: 'Identity Token',
+    status: 'active',
+    progress: 85,
+    teamSize: 10,
+    investors: 15,
+    funding: 600000,
+    marketCap: 1500000,
+    roi: 120,
+    category: '身份认证',
+    categoryEn: 'Identity',
+    techStack: ['Solidity', 'React', 'IPFS', 'Web3.js'],
+    featured: true,
+  },
+  {
+    id: 5,
+    name: 'AI量化交易平台',
+    nameEn: 'AI Quantitative Trading Platform',
+    description: '基于机器学习的量化交易策略平台，支持多交易所',
+    descriptionEn: 'Machine learning-based quantitative trading strategy platform supporting multiple exchanges',
+    tokenSymbol: 'AQT',
+    tokenName: '量化交易代币',
+    tokenNameEn: 'Quant Trading Token',
+    status: 'active',
+    progress: 55,
+    teamSize: 7,
+    investors: 10,
+    funding: 400000,
+    marketCap: 900000,
+    roi: 180,
+    category: '金融',
+    categoryEn: 'Finance',
+    techStack: ['Python', 'TensorFlow', 'FastAPI', 'Redis'],
+    featured: false,
+  },
+  {
+    id: 6,
+    name: 'NFT市场聚合器',
+    nameEn: 'NFT Marketplace Aggregator',
+    description: '聚合多个NFT市场的数据和交易，提供最佳价格发现',
+    descriptionEn: 'Aggregate data and trading from multiple NFT marketplaces for best price discovery',
+    tokenSymbol: 'NMA',
+    tokenName: 'NFT市场代币',
+    tokenNameEn: 'NFT Market Token',
+    status: 'active',
+    progress: 70,
+    teamSize: 5,
+    investors: 9,
+    funding: 350000,
+    marketCap: 800000,
+    roi: 135,
+    category: 'NFT',
+    categoryEn: 'NFT',
+    techStack: ['Next.js', 'GraphQL', 'TheGraph', 'Ethers.js'],
+    featured: false,
+  },
+];
+
+export function DashboardPage() {
+  const { isZh } = useLanguage();
+  const [selectedProject, setSelectedProject] = useState<any | null>(null);
+  const [search, setSearch] = useState('');
+
+  const t = (obj: { zh: string; en: string }) => (isZh ? obj.zh : obj.en);
+
+  // 过滤项目
+  const filteredProjects = projects.filter(p =>
+    p.name.toLowerCase().includes(search.toLowerCase()) ||
+    p.nameEn.toLowerCase().includes(search.toLowerCase())
+  );
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* 交易概览头部 */}
+      <div className="bg-gradient-to-r from-blue-600 to-purple-600 text-white py-8">
+        <div className="max-w-7xl mx-auto px-6">
+          <div className="text-center mb-8">
+            <h1 className="text-4xl font-bold mb-4">
+              {t(TEXT.title)}
+            </h1>
+            <p className="text-xl text-blue-100">
+              {t(TEXT.subtitle)}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+            <div className="text-center">
+              <div className="text-3xl font-bold mb-2">{tokenStats.totalProjects}</div>
+              <div className="text-blue-100">{t(TEXT.stats.projects)}</div>
+            </div>
+            <div className="text-center">
+              <div className="text-3xl font-bold mb-2">{tokenStats.totalDevelopers}</div>
+              <div className="text-blue-100">{t(TEXT.stats.developers)}</div>
+            </div>
+            <div className="text-center">
+              <div className="text-3xl font-bold mb-2">{tokenStats.totalInvestors}</div>
+              <div className="text-blue-100">{t(TEXT.stats.investors)}</div>
+            </div>
+            <div className="text-center">
+              <div className="text-3xl font-bold mb-2">${(tokenStats.totalValue / 1000000).toFixed(1)}M</div>
+              <div className="text-blue-100">{t(TEXT.stats.totalValue)}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 项目展示区域 */}
+      <div className="max-w-7xl mx-auto px-6 py-8">
+        <div className="flex items-center justify-between mb-8">
+          <h2 className="text-3xl font-bold text-gray-900">
+            {t(TEXT.featuredProjects)}
+          </h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="hidden md:flex items-center space-x-2">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <Input
+                  placeholder={t(TEXT.searchPlaceholder)}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="w-64 pl-10"
+                />
+              </div>
+            </div>
+            <Button variant="outline" className="flex items-center space-x-2">
+              <Eye className="h-4 w-4" />
+              <span>{t(TEXT.viewAll)}</span>
+            </Button>
+            <Button className="flex items-center space-x-2">
+              <Target className="h-4 w-4" />
+              <span>{t(TEXT.launchProject)}</span>
+            </Button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredProjects.map((project) => (
+            <Card
+              key={project.id}
+              variant="elevated"
+              className="group hover:shadow-xl transition-all duration-300 hover:-translate-y-1"
+            >
+              <CardHeader className="pb-4">
+                <div className="flex items-start justify-between mb-4">
+                  <div className="flex items-center space-x-3">
+                    <div className="w-12 h-12 bg-gradient-to-r from-blue-500 to-purple-500 rounded-lg flex items-center justify-center text-white font-bold text-lg">
+                      {project.tokenSymbol}
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-bold text-gray-900">
+                        {isZh ? project.name : project.nameEn}
+                      </h3>
+                      <p className="text-sm text-gray-500">
+                        {project.tokenSymbol} - {isZh ? project.tokenName : project.tokenNameEn}
+                      </p>
+                    </div>
+                  </div>
+                  {project.featured && (
+                    <Badge variant="warning" className="flex items-center">
+                      <Star className="h-3 w-3 mr-1" />
+                      {t(TEXT.featured)}
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-sm text-gray-600 mb-4">
+                  {isZh ? project.description : project.descriptionEn}
+                </p>
+              </CardHeader>
+
+              <CardContent className="space-y-4">
+                {/* 项目进度 */}
+                <div>
+                  <div className="flex justify-between text-sm mb-2">
+                    <span className="text-gray-600">{t(TEXT.progress)}</span>
+                    <span className="font-medium text-gray-900">{project.progress}%</span>
+                  </div>
+                  <div className="w-full bg-gray-200 rounded-full h-2">
+                    <div
+                      className="bg-blue-600 h-2 rounded-full transition-all"
+                      style={{ width: `${project.progress}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* 项目统计 */}
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div className="flex items-center space-x-2">
+                    <Users className="h-4 w-4 text-gray-500" />
+                    <span className="text-gray-700">{project.teamSize} {t(TEXT.team)}</span>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <TrendingUp className="h-4 w-4 text-gray-500" />
+                    <span className="text-gray-700">{project.investors} {t(TEXT.investors)}</span>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <DollarSign className="h-4 w-4 text-gray-500" />
+                    <span className="text-gray-700">${(project.funding / 1000).toFixed(0)}K {t(TEXT.funding)}</span>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <BarChart3 className="h-4 w-4 text-gray-500" />
+                    <span className="text-gray-700">{project.roi}% ROI</span>
+                  </div>
+                </div>
+
+                {/* 技术栈 */}
+                <div>
+                  <div className="text-sm text-gray-600 mb-2">{t(TEXT.techStack)}</div>
+                  <div className="flex flex-wrap gap-1">
+                    {project.techStack.map((tech: string, index: number) => (
+                      <Badge key={index} variant="secondary" className="text-xs">
+                        {tech}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 操作按钮 */}
+                <div className="flex space-x-2 pt-4">
+                  <Button className="flex-1" size="sm">
+                    {t(TEXT.joinDev)}
+                  </Button>
+                  <Button variant="outline" size="sm" className="flex-1">
+                    {t(TEXT.invest)}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="px-4"
+                    onClick={() => setSelectedProject(project)}
+                  >
+                    {t(TEXT.details)}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+
+      {/* 项目详情模态框 */}
+      <Modal
+        isOpen={!!selectedProject}
+        onClose={() => setSelectedProject(null)}
+        size="xl"
+        className="max-w-4xl"
+      >
+        {selectedProject && (
+          <div className="flex h-[80vh] relative overflow-hidden">
+            <div className="flex-1 p-6 overflow-y-auto">
+              <div className="mb-6">
+                <h2 className="text-3xl font-bold text-gray-900 mb-2">
+                  {isZh ? selectedProject.name : selectedProject.nameEn}
+                </h2>
+                <p className="text-lg text-gray-600">
+                  {isZh ? selectedProject.description : selectedProject.descriptionEn}
+                </p>
+              </div>
+
+              <div className="space-y-6">
+                {/* 项目进度 */}
+                <div>
+                  <div className="flex justify-between items-center mb-4">
+                    <span className="text-lg font-semibold text-gray-900">{t(TEXT.projectProgress)}</span>
+                    <span className="text-2xl font-bold text-blue-600">{selectedProject.progress}%</span>
+                  </div>
+                  <div className="w-full bg-gray-200 rounded-full h-4">
+                    <div
+                      className="bg-blue-600 h-4 rounded-full transition-all"
+                      style={{ width: `${selectedProject.progress}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* 项目统计 */}
+                <div className="grid grid-cols-4 gap-4">
+                  <div className="text-center p-4 bg-gray-50 rounded-lg">
+                    <Users className="w-8 h-8 text-blue-500 mx-auto mb-2" />
+                    <div className="text-2xl font-bold text-gray-900">{selectedProject.teamSize}</div>
+                    <div className="text-sm text-gray-600">{t(TEXT.teamMembers)}</div>
+                  </div>
+                  <div className="text-center p-4 bg-gray-50 rounded-lg">
+                    <TrendingUp className="w-8 h-8 text-green-500 mx-auto mb-2" />
+                    <div className="text-2xl font-bold text-gray-900">{selectedProject.investors}</div>
+                    <div className="text-sm text-gray-600">{t(TEXT.investors)}</div>
+                  </div>
+                  <div className="text-center p-4 bg-gray-50 rounded-lg">
+                    <DollarSign className="w-8 h-8 text-purple-500 mx-auto mb-2" />
+                    <div className="text-2xl font-bold text-gray-900">${(selectedProject.funding / 1000).toFixed(0)}K</div>
+                    <div className="text-sm text-gray-600">{t(TEXT.fundingRaised)}</div>
+                  </div>
+                  <div className="text-center p-4 bg-gray-50 rounded-lg">
+                    <BarChart3 className="w-8 h-8 text-orange-500 mx-auto mb-2" />
+                    <div className="text-2xl font-bold text-gray-900">{selectedProject.roi}%</div>
+                    <div className="text-sm text-gray-600">ROI</div>
+                  </div>
+                </div>
+
+                {/* 技术栈 */}
+                <div>
+                  <h3 className="text-xl font-bold text-gray-900 mb-4">{t(TEXT.techStack)}</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedProject.techStack.map((tech: string, index: number) => (
+                      <Badge key={index} variant="secondary" className="px-3 py-1">
+                        {tech}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 右侧操作面板 */}
+            <div className="w-80 border-l border-gray-200 p-6 bg-gray-50">
+              <div className="space-y-4">
+                <Button className="w-full bg-gradient-to-r from-blue-600 to-purple-600">
+                  {t(TEXT.joinDev)}
+                </Button>
+                <Button variant="outline" className="w-full">
+                  {t(TEXT.investInProject)}
+                </Button>
+                <Button variant="ghost" className="w-full">
+                  {t(TEXT.followProject)}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}
+
+export default DashboardPage;

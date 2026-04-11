@@ -1,0 +1,78 @@
+version: '3.8'
+
+services:
+  # CLIProxyAPI - AI API 路由网关
+  cliproxyapi:
+    build:
+      context: ./cliproxyapi
+      dockerfile: Dockerfile
+    container_name: edge-cliproxyapi
+    ports:
+      - "8080:8080"
+    environment:
+      - PORT=8080
+      - CLAUDE_TOKEN_ENCRYPTED=${CLAUDE_TOKEN_ENCRYPTED}
+      - OPENAI_KEY_ENCRYPTED=${OPENAI_KEY_ENCRYPTED}
+    volumes:
+      - ./cliproxyapi/config:/app/config
+      - cliproxyapi-data:/data
+    restart: unless-stopped
+    networks:
+      - edge-network
+
+  # OpenClaw - AI 代理框架
+  openclaw:
+    build:
+      context: ./openclaw
+      dockerfile: Dockerfile
+    container_name: edge-openclaw
+    ports:
+      - "8081:8081"
+    environment:
+      - PORT=8081
+      - DATA_DIR=/data
+      - SYNC_ENABLED=${OPENCLAW_SYNC_ENABLED:-true}
+      - SYNC_ENDPOINT=${OPENCLAW_SYNC_ENDPOINT}
+    volumes:
+      - ./openclaw/config:/app/config
+      - openclaw-data:/data
+    depends_on:
+      - vector-db
+    restart: unless-stopped
+    networks:
+      - edge-network
+
+  # 向量数据库 (Weaviate)
+  vector-db:
+    image: semitechnologies/weaviate:latest
+    container_name: edge-vector-db
+    ports:
+      - "8082:8080"
+    environment:
+      - AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED=true
+      - PERSISTENCE_DATA_PATH=/var/lib/weaviate
+    volumes:
+      - vector-db-data:/var/lib/weaviate
+    restart: unless-stopped
+    networks:
+      - edge-network
+
+  # FRPC - 内网穿透客户端
+  frpc:
+    image: snowdreamtech/frpc:latest
+    container_name: edge-frpc
+    volumes:
+      - ./frpc/config/frpc.toml:/frp/frpc.toml
+      - ./frpc/logs:/logs
+    restart: unless-stopped
+    network_mode: host
+    command = ["-c", "/frp/frpc.toml"]
+
+volumes:
+  cliproxyapi-data:
+  openclaw-data:
+  vector-db-data:
+
+networks:
+  edge-network:
+    driver: bridge

@@ -1,0 +1,60 @@
+[package]
+name = "gaas-miner-desktop"
+version = "1.0.0"
+description = "GAAS Platform Desktop Client for Miners"
+authors = ["GAAS Platform Team"]
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2.0", features = [] }
+
+[dependencies]
+tauri = { version = "2.0", features = ["tray-icon", "notification", "dialog", "fs", "http", "process", "shell"] }
+tauri-plugin-autostart = "2.0"
+tauri-plugin-dialog = "2.0"
+tauri-plugin-fs = "2.0"
+tauri-plugin-http = "2.0"
+tauri-plugin-notification = "2.0"
+tauri-plugin-process = "2.0"
+tauri-plugin-shell = "2.0"
+tauri-plugin-updater = "2.0"
+
+# 异步运行时
+tokio = { version = "1.43", features = ["full"] }
+
+# HTTP 服务器和客户端
+axum = { version = "0.7", features = ["json", "tokio"] }
+reqwest = { version = "0.12", features = ["json", "stream"] }
+tower = "0.5"
+tower-http = { version = "0.6", features = ["cors", "trace"] }
+
+# 序列化
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# 数据库
+rusqlite = { version = "0.32", features = ["bundled"] }
+
+# 日志
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# 错误处理
+thiserror = "2.0"
+anyhow = "1.0"
+
+# 系统信息
+sysinfo = "0.33"
+
+# HTTP 客户端（连接后端 API）
+reqwest = { version = "0.12", features = ["json"] }
+
+# 时间处理
+chrono = { version = "0.4", features = ["serde"] }
+
+# UUID
+uuid = { version = "1.11", features = ["v4", "serde"] }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]

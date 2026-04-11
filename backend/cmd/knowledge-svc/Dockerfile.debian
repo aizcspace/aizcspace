@@ -1,0 +1,34 @@
+# Final stage using debian for glibc compatibility
+FROM debian:12-slim
+
+# Install runtime dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    wget \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create non-root user
+RUN groupadd -g 1000 knowledge && \
+    useradd -u 1000 -g knowledge -s /bin/sh knowledge
+
+# Set working directory
+WORKDIR /app
+
+# Copy pre-built binary
+COPY knowledge-svc .
+
+# Set ownership
+RUN chown -R knowledge:knowledge /app && chmod +x /app/knowledge-svc
+
+# Switch to non-root user
+USER knowledge
+
+# Expose port
+EXPOSE 8085
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD wget --no-verbose --tries=1 --spider http://localhost:8085/health || exit 1
+
+# Run the binary
+ENTRYPOINT ["/app/knowledge-svc"]

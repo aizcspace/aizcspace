@@ -1,0 +1,118 @@
+{{/* GAAS Platform Edge Host FRPC */}}
+{{- if .Values.frpc.enabled }}
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ include "gaas-platform.fullname" . }}-frpc
+  labels:
+    {{- include "gaas-platform.labels" . | nindent 4 }}
+    component: frpc
+spec:
+  selector:
+    matchLabels:
+      {{- include "gaas-platform.selectorLabels" . | nindent 6 }}
+      component: frpc
+  template:
+    metadata:
+      labels:
+        {{- include "gaas-platform.selectorLabels" . | nindent 8 }}
+        component: frpc
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      serviceAccountName: {{ include "gaas-platform.serviceAccountName" . }}
+      containers:
+      - name: frpc
+        image: "{{ .Values.frpc.image.repository }}:{{ .Values.frpc.image.tag }}"
+        imagePullPolicy: {{ .Values.frpc.image.pullPolicy }}
+        env:
+        - name: FRP_SERVER_ADDR
+          value: {{ .Values.frpc.server.addr | quote }}
+        - name: FRP_SERVER_PORT
+          value: {{ .Values.frpc.server.port | quote }}
+        - name: FRP_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "gaas-platform.fullname" . }}-frp-credentials
+              key: token
+        - name: FRP_LOG_LEVEL
+          value: {{ .Values.frpc.logLevel | quote }}
+        - name: FRP_ADMIN_PORT
+          value: "7400"
+        - name: FRP_ADMIN_USER
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "gaas-platform.fullname" . }}-frp-credentials
+              key: admin-user
+        - name: FRP_ADMIN_PWD
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "gaas-platform.fullname" . }}-frp-credentials
+              key: admin-password
+        resources:
+          {{- toYaml .Values.frpc.resources | nindent 12 }}
+        volumeMounts:
+        - name: config
+          mountPath: /etc/frp
+        - name: logs
+          mountPath: /var/log
+      volumes:
+      - name: config
+        configMap:
+          name: {{ include "gaas-platform.fullname" . }}-frpc-config
+      - name: logs
+        emptyDir: {}
+{{- end }}
+---
+{{- if .Values.frpc.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "gaas-platform.fullname" . }}-frpc-config
+  labels:
+    {{- include "gaas-platform.labels" . | nindent 4 }}
+data:
+  frpc.ini: |
+    [common]
+    server_addr = {{ .Values.frpc.server.addr }}
+    server_port = {{ .Values.frpc.server.port }}
+    token = {{ .Values.frpc.server.token | default "" }}
+
+    # 日志配置
+    log_file = /var/log/frpc.log
+    log_level = {{ .Values.frpc.logLevel }}
+    log_max_days = 3
+
+    # 连接池配置
+    tcp_mux = true
+    pool_count = 5
+
+    # 心跳配置
+    heartbeat_interval = 30
+    heartbeat_timeout = 90
+
+    # Web 管理界面
+    admin_addr = 0.0.0.0
+    admin_port = 7400
+
+    # SSH 代理
+    [ssh]
+    type = tcp
+    local_ip = 127.0.0.1
+    local_port = 22
+    remote_port = {{ .Values.frpc.ports.ssh }}
+
+    # Kubernetes API 代理
+    [k8s-api]
+    type = tcp
+    local_ip = 127.0.0.1
+    local_port = 6443
+    remote_port = {{ .Values.frpc.ports.k8sApi }}
+
+    # Metrics 代理
+    [metrics]
+    type = tcp
+    local_ip = 127.0.0.1
+    local_port = 9090
+    remote_port = {{ .Values.frpc.ports.metrics }}
+{{- end }}

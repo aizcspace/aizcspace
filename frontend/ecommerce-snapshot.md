@@ -1,0 +1,253 @@
+- generic [ref=e1]:
+  - generic [ref=e92]:
+    - generic [ref=e93]:
+      - generic [ref=e94]:
+        - generic [ref=e95]:
+          - img [ref=e97]
+          - generic [ref=e99]: AI智创空间
+        - button "折叠侧栏" [ref=e100] [cursor=pointer]:
+          - img [ref=e101]
+      - navigation [ref=e103]:
+        - generic [ref=e104]:
+          - button "仪表板" [ref=e105] [cursor=pointer]:
+            - img [ref=e107]
+            - generic [ref=e112]: 仪表板
+          - button "AI模型市场" [ref=e114] [cursor=pointer]:
+            - img [ref=e117]
+            - generic [ref=e127]: AI模型市场
+          - button "项目" [ref=e128] [cursor=pointer]:
+            - img [ref=e131]
+            - generic [ref=e133]: 项目
+          - button "开发工作台" [ref=e134] [cursor=pointer]:
+            - img [ref=e137]
+            - generic [ref=e139]: 开发工作台
+          - button "金融工作台" [ref=e140] [cursor=pointer]:
+            - img [ref=e143]
+            - generic [ref=e146]: 金融工作台
+          - button "视频工作台" [ref=e147] [cursor=pointer]:
+            - img [ref=e150]
+            - generic [ref=e153]: 视频工作台
+          - button "电商工作台" [active] [ref=e154] [cursor=pointer]:
+            - img [ref=e157]
+            - generic [ref=e160]: 电商工作台
+          - button "工作流" [ref=e161] [cursor=pointer]:
+            - img [ref=e164]
+            - generic [ref=e168]: 工作流
+          - button "知识与数据" [ref=e169] [cursor=pointer]:
+            - img [ref=e172]
+            - generic [ref=e174]: 知识与数据
+          - button "代币市场" [ref=e175] [cursor=pointer]:
+            - img [ref=e178]
+            - generic [ref=e183]: 代币市场
+          - button "集成市场" [ref=e184] [cursor=pointer]:
+            - img [ref=e187]
+            - generic [ref=e189]: 集成市场
+          - button "人才市场" [ref=e190] [cursor=pointer]:
+            - img [ref=e193]
+            - generic [ref=e198]: 人才市场
+          - button "矿工中心" [ref=e199] [cursor=pointer]:
+            - img [ref=e202]
+            - generic [ref=e205]: 矿工中心
+          - button "代币经济" [ref=e206] [cursor=pointer]:
+            - img [ref=e209]
+            - generic [ref=e214]: 代币经济
+          - button "组织" [ref=e215] [cursor=pointer]:
+            - img [ref=e218]
+            - generic [ref=e221]: 组织
+          - button "社区" [ref=e222] [cursor=pointer]:
+            - img [ref=e225]
+            - generic [ref=e228]: 社区
+          - button "部署" [ref=e229] [cursor=pointer]:
+            - img [ref=e232]
+            - generic [ref=e235]: 部署
+    - generic [ref=e236]:
+      - generic [ref=e238]:
+        - generic [ref=e240]:
+          - img [ref=e489]
+          - generic [ref=e244]:
+            - heading "电商工作台" [level=1] [ref=e492]
+            - paragraph [ref=e246]: 管理工作空间
+        - generic [ref=e248]:
+          - generic:
+            - img
+          - searchbox "搜索功能、项目或文档..." [ref=e249]
+        - generic [ref=e250]:
+          - button "中文" [ref=e251] [cursor=pointer]
+          - generic [ref=e252]:
+            - img [ref=e253]
+            - generic [ref=e257]: 在线
+          - button "3" [ref=e258] [cursor=pointer]:
+            - img [ref=e259]
+            - generic [ref=e262]: "3"
+          - button [ref=e263] [cursor=pointer]:
+            - img [ref=e264]
+          - button "L" [ref=e267] [cursor=pointer]:
+            - generic [ref=e269]: L
+      - main [ref=e270]:
+        - generic [ref=e494]:
+          - generic [ref=e495]:
+            - generic [ref=e496]:
+              - generic [ref=e497]:
+                - img [ref=e499]
+                - heading "电商工作台" [level=2] [ref=e502]
+              - button "新建项目" [ref=e503] [cursor=pointer]:
+                - img [ref=e504]
+                - text: 新建项目
+            - generic [ref=e506]:
+              - button "AI代理" [ref=e507] [cursor=pointer]:
+                - img [ref=e508]
+                - generic [ref=e518]: AI代理
+              - button "工作流" [ref=e519] [cursor=pointer]:
+                - img [ref=e520]
+                - generic [ref=e524]: 工作流
+              - button "知识库" [ref=e525] [cursor=pointer]:
+                - img [ref=e526]
+                - generic [ref=e530]: 知识库
+            - generic [ref=e532]:
+              - generic [ref=e533] [cursor=pointer]:
+                - generic [ref=e534]:
+                  - generic [ref=e535]: 🏪
+                  - generic [ref=e536]:
+                    - generic [ref=e538]: 店铺运营
+                    - paragraph [ref=e540]: 店铺运营和商品上架
+                - generic [ref=e541]:
+                  - generic [ref=e542]: 商品上架
+                  - generic [ref=e543]: 库存管理
+                  - generic [ref=e544]: 价格优化
+              - generic [ref=e545] [cursor=pointer]:
+                - generic [ref=e546]:
+                  - generic [ref=e547]: 📦
+                  - generic [ref=e548]:
+                    - generic [ref=e550]: 商品专家
+                    - paragraph [ref=e552]: 商品标题、描述和SEO优化
+                - generic [ref=e553]:
+                  - generic [ref=e554]: 标题优化
+                  - generic [ref=e555]: 描述生成
+                  - generic [ref=e556]: 图片建议
+              - generic [ref=e557] [cursor=pointer]:
+                - generic [ref=e558]:
+                  - generic [ref=e559]: 🎯
+                  - generic [ref=e560]:
+                    - generic [ref=e562]: 活动策划
+                    - paragraph [ref=e564]: 促销活动和营销策略
+                - generic [ref=e565]:
+                  - generic [ref=e566]: 活动策划
+                  - generic [ref=e567]: 优惠券
+                  - generic [ref=e568]: 秒杀
+              - generic [ref=e569] [cursor=pointer]:
+                - generic [ref=e570]:
+                  - generic [ref=e571]: 💬
+                  - generic [ref=e572]:
+                    - generic [ref=e574]: 智能客服
+                    - paragraph [ref=e576]: 自动回复和订单处理
+                - generic [ref=e577]:
+                  - generic [ref=e578]: 自动回复
+                  - generic [ref=e579]: 订单查询
+                  - generic [ref=e580]: 退换货
+            - generic [ref=e581]:
+              - paragraph [ref=e582]: 总营收
+              - generic [ref=e583]: $66,500
+              - generic [ref=e584]:
+                - generic [ref=e585]:
+                  - img [ref=e586]
+                  - text: 290 订单
+                - generic [ref=e590]:
+                  - img [ref=e591]
+                  - text: +23.5%
+          - generic [ref=e594]:
+            - generic [ref=e595]:
+              - generic [ref=e596]:
+                - img [ref=e598]
+                - generic [ref=e603]:
+                  - heading "AI工具旗舰店" [level=3] [ref=e604]
+                  - paragraph [ref=e605]: 4个AI助手在线
+              - generic [ref=e607]:
+                - button "工作台" [ref=e608] [cursor=pointer]:
+                  - img [ref=e609]
+                  - text: 工作台
+                - button "CODER" [ref=e611] [cursor=pointer]:
+                  - img [ref=e612]
+                  - text: CODER
+                - button "浏览器" [ref=e615] [cursor=pointer]:
+                  - img [ref=e616]
+                  - text: 浏览器
+                - button "参数" [ref=e619] [cursor=pointer]:
+                  - img [ref=e620]
+                  - text: 参数
+            - generic [ref=e625]:
+              - generic [ref=e627]: 🏪
+              - generic [ref=e628]:
+                - generic [ref=e629]:
+                  - generic [ref=e630]: 店铺运营
+                  - generic [ref=e631]: AI
+                - generic [ref=e633]: 你好！我是你的AI电商运营团队。我可以帮你： 1. 🏪 店铺运营和商品管理 2. 📢 智能营销和活动策划 3. 💬 客服对话和订单处理 4. 📊 数据分析和选品建议 请告诉我今天想做什么？
+                - generic [ref=e634]: 22:09
+            - generic [ref=e636]:
+              - generic [ref=e637]:
+                - generic [ref=e639]:
+                  - textbox "输入您的问题，例如\"帮我优化商品标题\"..." [ref=e640]
+                  - generic [ref=e641]:
+                    - button [ref=e642] [cursor=pointer]:
+                      - img [ref=e643]
+                    - button [ref=e646] [cursor=pointer]:
+                      - img [ref=e647]
+                - button [disabled]:
+                  - img
+              - paragraph [ref=e650]: AI助手可以帮您管理店铺、优化商品、策划活动和处理客服
+          - generic [ref=e651]:
+            - generic [ref=e653]:
+              - button "AI团队" [ref=e654] [cursor=pointer]:
+                - img [ref=e655]
+                - generic [ref=e660]: AI团队
+              - button "商品库" [ref=e661] [cursor=pointer]:
+                - img [ref=e662]
+                - generic [ref=e664]: 商品库
+              - button "订单" [ref=e665] [cursor=pointer]:
+                - img [ref=e666]
+                - generic [ref=e669]: 订单
+            - generic [ref=e671]:
+              - generic [ref=e672] [cursor=pointer]:
+                - generic [ref=e673]: 🏪
+                - generic [ref=e674]:
+                  - generic [ref=e676]: 店铺运营
+                  - paragraph [ref=e678]: 店铺运营和商品上架
+              - generic [ref=e679] [cursor=pointer]:
+                - generic [ref=e680]: 📦
+                - generic [ref=e681]:
+                  - generic [ref=e683]: 商品专家
+                  - paragraph [ref=e685]: 商品标题、描述和SEO优化
+              - generic [ref=e686] [cursor=pointer]:
+                - generic [ref=e687]: 🎯
+                - generic [ref=e688]:
+                  - generic [ref=e690]: 活动策划
+                  - paragraph [ref=e692]: 促销活动和营销策略
+              - generic [ref=e693] [cursor=pointer]:
+                - generic [ref=e694]: 💬
+                - generic [ref=e695]:
+                  - generic [ref=e697]: 智能客服
+                  - paragraph [ref=e699]: 自动回复和订单处理
+            - generic [ref=e700]:
+              - generic [ref=e701]:
+                - generic [ref=e702]:
+                  - img [ref=e704]
+                  - generic [ref=e707]:
+                    - paragraph [ref=e708]: AI精准营销
+                    - paragraph [ref=e709]: 基于联邦学习
+                - switch [checked] [ref=e710] [cursor=pointer]
+              - heading "快捷操作" [level=3] [ref=e711]:
+                - img [ref=e712]
+                - text: 快捷操作
+              - generic [ref=e714]:
+                - button "优化标题" [ref=e715] [cursor=pointer]:
+                  - img [ref=e716]
+                  - text: 优化标题
+                - button "创建活动" [ref=e721] [cursor=pointer]:
+                  - img [ref=e722]
+                  - text: 创建活动
+                - button "客服" [ref=e725] [cursor=pointer]:
+                  - img [ref=e726]
+                  - text: 客服
+                - button "数据分析" [ref=e728] [cursor=pointer]:
+                  - img [ref=e729]
+                  - text: 数据分析
+  - generic [ref=e731]: "0"

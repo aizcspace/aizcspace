@@ -1,0 +1,204 @@
+openapi: 3.0.3
+info:
+  title: GAAS Platform API - Token Schema
+  version: 1.0.0
+
+components:
+  schemas:
+    Token:
+      type: object
+      description: 代币对象
+      properties:
+        symbol:
+          type: string
+          description: 代币符号
+          example: "AIZC"
+        name:
+          type: string
+          description: 代币名称
+          example: "AI ZC Token"
+        decimals:
+          type: integer
+          description: 小数位数
+          example: 9
+        total_supply:
+          type: string
+          description: 总供应量
+          example: "1000000000000000000"
+        circulating_supply:
+          type: string
+          description: 流通供应量
+          example: "500000000000000000"
+        max_supply:
+          type: string
+          description: 最大供应量
+        price_usd:
+          type: string
+          description: 美元价格
+          example: "2.50"
+        price_change_24h:
+          type: string
+          description: 24小时价格变化
+        market_cap_usd:
+          type: string
+          description: 市值（美元）
+          example: "1250000000"
+        volume_24h_usd:
+          type: string
+          description: 24小时交易量（美元）
+          example: "50000000"
+        contract_address:
+          type: string
+          description: 合约地址
+          example: "0xaizc..."
+        chain:
+          type: string
+          description: 所属链
+          example: "aptos"
+        token_type:
+          type: string
+          enum: [native, erc20, bep20, spl]
+          example: native
+        is_stakable:
+          type: boolean
+          description: 是否可质押
+          default: true
+        staking_apr:
+          type: number
+          description: 质押年化收益率
+          example: 0.15
+        icon_url:
+          type: string
+          format: uri
+        website:
+          type: string
+          format: uri
+        whitepaper:
+          type: string
+          format: uri
+        created_at:
+          type: string
+          format: date-time
+      required:
+        - symbol
+        - name
+        - decimals
+        - total_supply
+
+    TokenBalance:
+      type: object
+      description: 代币余额
+      properties:
+        symbol:
+          type: string
+          example: "AIZC"
+        balance:
+          type: string
+          description: 总余额
+          example: "10000.50"
+        staked:
+          type: string
+          description: 质押中
+          example: "5000.00"
+        unstaking:
+          type: string
+          description: 解除质押中
+          example: "0"
+        available:
+          type: string
+          description: 可用余额
+          example: "5000.50"
+        locked:
+          type: string
+          description: 锁定余额
+          example: "0"
+        usd_value:
+          type: string
+          description: 美元价值
+          example: "25001.25"
+        updated_at:
+          type: string
+          format: date-time
+
+    StakeInfo:
+      type: object
+      description: 质押信息
+      properties:
+        stake_id:
+          type: string
+          example: "stake_abc123"
+        symbol:
+          type: string
+          example: "AIZC"
+        amount:
+          type: string
+          example: "1000"
+        duration_days:
+          type: integer
+          example: 30
+        apy:
+          type: number
+          example: 0.15
+        start_time:
+          type: string
+          format: date-time
+        end_time:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [active, completed, withdrawn]
+          example: active
+        auto_compound:
+          type: boolean
+          example: true
+        expected_reward:
+          type: string
+          example: "12.33"
+        claimed_reward:
+          type: string
+          example: "0"
+        early_withdrawal_fee:
+          type: number
+          example: 0.05
+
+    Transaction:
+      type: object
+      description: 交易记录
+      properties:
+        id:
+          type: string
+          example: "tx_abc123"
+        type:
+          type: string
+          enum: [transfer, stake, unstake, reward, swap, deposit, withdrawal]
+          example: transfer
+        symbol:
+          type: string
+          example: "AIZC"
+        from_address:
+          type: string
+        to_address:
+          type: string
+        amount:
+          type: string
+          example: "100.50"
+        fee:
+          type: string
+          example: "0.01"
+        status:
+          type: string
+          enum: [pending, confirmed, failed]
+          example: confirmed
+        tx_hash:
+          type: string
+          description: 区块链交易哈希
+        block_number:
+          type: integer
+        confirmations:
+          type: integer
+        memo:
+          type: string
+        timestamp:
+          type: string
+          format: date-time

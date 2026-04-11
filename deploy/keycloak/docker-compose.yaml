@@ -1,0 +1,40 @@
+# Keycloak Authentication Server for GAAS Platform
+# Port: 7082
+# Using existing PostgreSQL at 0.0.0.0:35432
+
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0
+    command: start-dev --import-realm
+    container_name: gaas-keycloak
+    ports:
+      - "7082:8080"
+    environment:
+      - KEYCLOAK_ADMIN=admin
+      - KEYCLOAK_ADMIN_PASSWORD=admin
+      - KC_DB=postgres
+      - KC_DB_URL=jdbc:postgresql://172.17.0.1:35432/keycloak
+      - KC_DB_USERNAME=postgres
+      - KC_DB_PASSWORD=zXjjH5piL6mR3bEd
+      - KC_DB_SCHEMA=public
+      - KC_HOSTNAME=localhost
+      - KC_HTTP_ENABLED=true
+      - KC_PROXY=edge
+      - KC_FEATURES=token-exchange,admin-fine-grained-authz
+    volumes:
+      - ./realm-config.json:/opt/keycloak/data/import/realm-config.json:ro
+    networks:
+      - gaas-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health/live"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:172.17.0.1"
+
+networks:
+  gaas-network:
+    external: true

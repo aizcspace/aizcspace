@@ -1,0 +1,54 @@
+# DeerFlow Docker Compose 配置
+# 用于 GAAS Platform 集成
+
+version: '3.8'
+
+services:
+  deerflow:
+    build:
+      context: ../../references/deer-flow
+      dockerfile: Dockerfile
+    container_name: deerflow-agent
+    ports:
+      - "2026:2026"
+    environment:
+      - LITELLM_API_KEY=${LITELLM_API_KEY:-sk-49483041aAxa}
+      - TAVILY_API_KEY=${TAVILY_API_KEY}
+      - INFOQUEST_API_KEY=${INFOQUEST_API_KEY}
+      - REDIS_URL=redis://redis:6379
+    volumes:
+      - deerflow-data:/app/data
+      - ../../references/deer-flow/skills:/app/skills
+      - ../../references/deer-flow/config.yaml:/app/config.yaml:ro
+      - ../../references/deer-flow/.env:/app/.env:ro
+    depends_on:
+      - redis
+    networks:
+      - gaas-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:2026/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  redis:
+    image: redis:7-alpine
+    container_name: deerflow-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - gaas-network
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+
+volumes:
+  deerflow-data:
+  redis-data:
+
+networks:
+  gaas-network:
+    external: true

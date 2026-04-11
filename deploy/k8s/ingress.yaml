@@ -1,0 +1,116 @@
+apiVersion: v1
+items:
+- apiVersion: networking.k8s.io/v1
+  kind: Ingress
+  metadata:
+    annotations:
+      cert-manager.io/cluster-issuer: cloudflare-dns01
+      field.cattle.io/publicEndpoints: '[{"addresses":["10.54.1.14"],"port":443,"protocol":"HTTPS","serviceName":"gaas-platform:gaas-gateway","ingressName":"gaas-platform:gaas-gateway-ingress","hostname":"gateway.aizcspace.com","path":"/","allNodes":false}]'
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"networking.k8s.io/v1","kind":"Ingress","metadata":{"annotations":{"cert-manager.io/cluster-issuer":"letsencrypt-aliyun-dns01","kubernetes.io/ingress.class":"traefik","traefik.ingress.kubernetes.io/router.tls":"true"},"name":"gaas-gateway-ingress","namespace":"gaas-platform"},"spec":{"rules":[{"host":"gateway.aizcspace.com","http":{"paths":[{"backend":{"service":{"name":"gaas-gateway","port":{"number":8080}}},"path":"/","pathType":"Prefix"}]}}],"tls":[{"hosts":["gateway.aizcspace.com"],"secretName":"gaas-gateway-tls"}]}}
+      kubernetes.io/ingress.class: traefik
+      traefik.ingress.kubernetes.io/router.tls: "true"
+    creationTimestamp: "2026-04-02T11:50:32Z"
+    generation: 2
+    name: gaas-gateway-ingress
+    namespace: gaas-platform
+    resourceVersion: "128647694"
+    uid: 337f3a03-c1a5-441e-8f5e-19fbdb7a8768
+  spec:
+    ingressClassName: traefik
+    rules:
+    - host: gateway.aizcspace.com
+      http:
+        paths:
+        - backend:
+            service:
+              name: gaas-gateway
+              port:
+                number: 8080
+          path: /
+          pathType: Prefix
+    tls:
+    - hosts:
+      - gateway.aizcspace.com
+      secretName: gaas-gateway-tls
+  status:
+    loadBalancer:
+      ingress:
+      - ip: 10.54.1.14
+- apiVersion: networking.k8s.io/v1
+  kind: Ingress
+  metadata:
+    annotations:
+      cert-manager.io/cluster-issuer: cloudflare-dns01
+      field.cattle.io/publicEndpoints: '[{"addresses":["10.54.1.14"],"port":443,"protocol":"HTTPS","serviceName":"gaas-platform:gaas-gateway","ingressName":"gaas-platform:gaas-grpc-ingress","hostname":"grpc.aizcspace.com","path":"/","allNodes":false}]'
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"networking.k8s.io/v1","kind":"Ingress","metadata":{"annotations":{"cert-manager.io/cluster-issuer":"letsencrypt-aliyun-dns01","kubernetes.io/ingress.class":"traefik","traefik.ingress.kubernetes.io/router.tls":"true"},"name":"gaas-grpc-ingress","namespace":"gaas-platform"},"spec":{"rules":[{"host":"grpc.aizcspace.com","http":{"paths":[{"backend":{"service":{"name":"gaas-gateway","port":{"number":9090}}},"path":"/","pathType":"Prefix"}]}}],"tls":[{"hosts":["grpc.aizcspace.com"],"secretName":"gaas-grpc-tls"}]}}
+      kubernetes.io/ingress.class: traefik
+      traefik.ingress.kubernetes.io/router.tls: "true"
+    creationTimestamp: "2026-04-02T11:50:32Z"
+    generation: 2
+    name: gaas-grpc-ingress
+    namespace: gaas-platform
+    resourceVersion: "128647696"
+    uid: 6846efcf-dab0-4031-839a-60741be36764
+  spec:
+    ingressClassName: traefik
+    rules:
+    - host: grpc.aizcspace.com
+      http:
+        paths:
+        - backend:
+            service:
+              name: gaas-gateway
+              port:
+                number: 9090
+          path: /
+          pathType: Prefix
+    tls:
+    - hosts:
+      - grpc.aizcspace.com
+      secretName: gaas-grpc-tls
+  status:
+    loadBalancer:
+      ingress:
+      - ip: 10.54.1.14
+- apiVersion: networking.k8s.io/v1
+  kind: Ingress
+  metadata:
+    annotations:
+      cert-manager.io/cluster-issuer: cloudflare-dns01
+      field.cattle.io/publicEndpoints: '[{"addresses":["10.54.1.14"],"port":443,"protocol":"HTTPS","serviceName":"gaas-platform:keycloak","ingressName":"gaas-platform:keycloak-ingress","hostname":"auth.aizcspace.com","path":"/","allNodes":false}]'
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"networking.k8s.io/v1","kind":"Ingress","metadata":{"annotations":{"cert-manager.io/cluster-issuer":"letsencrypt-aliyun-dns01","kubernetes.io/ingress.class":"traefik","traefik.ingress.kubernetes.io/router.tls":"true"},"name":"keycloak-ingress","namespace":"gaas-platform"},"spec":{"rules":[{"host":"auth.aizcspace.com","http":{"paths":[{"backend":{"service":{"name":"keycloak","port":{"number":8080}}},"path":"/","pathType":"Prefix"}]}}],"tls":[{"hosts":["auth.aizcspace.com"],"secretName":"keycloak-tls"}]}}
+      kubernetes.io/ingress.class: traefik
+      traefik.ingress.kubernetes.io/router.tls: "true"
+    creationTimestamp: "2026-04-02T11:50:32Z"
+    generation: 2
+    name: keycloak-ingress
+    namespace: gaas-platform
+    resourceVersion: "128647704"
+    uid: 0d23b2aa-cf2e-4ae6-aee2-cca6c7ed72ad
+  spec:
+    ingressClassName: traefik
+    rules:
+    - host: auth.aizcspace.com
+      http:
+        paths:
+        - backend:
+            service:
+              name: keycloak
+              port:
+                number: 8080
+          path: /
+          pathType: Prefix
+    tls:
+    - hosts:
+      - auth.aizcspace.com
+      secretName: keycloak-tls
+  status:
+    loadBalancer:
+      ingress:
+      - ip: 10.54.1.14
+kind: List
+metadata:
+  resourceVersion: ""

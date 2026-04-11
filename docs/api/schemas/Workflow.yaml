@@ -1,0 +1,278 @@
+openapi: 3.0.3
+info:
+  title: GAAS Platform API - Workflow Schema
+  version: 1.0.0
+
+components:
+  schemas:
+    Workflow:
+      type: object
+      description: 工作流对象
+      properties:
+        id:
+          type: string
+          description: 工作流唯一标识
+          example: "wf_abc123"
+        name:
+          type: string
+          description: 工作流名称
+          example: "Data Processing Pipeline"
+        description:
+          type: string
+          description: 工作流描述
+          example: "Process and analyze data from multiple sources"
+        workspace_id:
+          type: string
+          description: 所属工作空间ID
+          example: "ws_9xY4mN2kP8qL6vB3"
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkflowNode'
+          description: 工作流节点列表
+        edges:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkflowEdge'
+          description: 工作流边（连接）列表
+        status:
+          type: string
+          enum: [draft, active, archived]
+          description: 工作流状态
+          example: active
+        trigger_type:
+          type: string
+          enum: [manual, scheduled, webhook, event]
+          description: 触发类型
+          example: manual
+        schedule:
+          type: object
+          description: 定时触发配置
+          properties:
+            cron:
+              type: string
+              example: "0 0 * * *"
+            timezone:
+              type: string
+              example: "Asia/Shanghai"
+        version:
+          type: integer
+          description: 版本号
+          example: 3
+        tags:
+          type: array
+          items:
+            type: string
+          description: 标签
+          example: ["data", "analysis"]
+        created_by:
+          type: string
+          description: 创建者ID
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - workspace_id
+        - nodes
+        - status
+        - created_at
+        - updated_at
+
+    WorkflowNode:
+      type: object
+      description: 工作流节点
+      properties:
+        id:
+          type: string
+          description: 节点唯一标识
+          example: "node_1"
+        type:
+          type: string
+          enum: [trigger, llm, code, condition, loop, delay, webhook, database, file, notification]
+          description: 节点类型
+          example: llm
+        position:
+          type: object
+          description: 节点位置坐标
+          properties:
+            x:
+              type: number
+              example: 300
+            y:
+              type: number
+              example: 100
+        data:
+          type: object
+          description: 节点配置数据
+          properties:
+            label:
+              type: string
+              example: "AI Processing"
+            model:
+              type: string
+              example: "claude-sonnet-4.5"
+            prompt:
+              type: string
+              example: "Analyze the following data: {{input.data}}"
+            temperature:
+              type: number
+              example: 0.7
+            max_tokens:
+              type: integer
+              example: 2000
+            code:
+              type: string
+              description: 代码节点内容
+            condition:
+              type: string
+              description: 条件表达式
+            webhook_url:
+              type: string
+              description: Webhook URL
+            database_query:
+              type: string
+              description: 数据库查询
+        inputs:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              type:
+                type: string
+              required:
+                type: boolean
+        outputs:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              type:
+                type: string
+        error_handling:
+          type: object
+          properties:
+            retry_count:
+              type: integer
+              default: 3
+            retry_delay:
+              type: integer
+              default: 1000
+            on_error:
+              type: string
+              enum: [continue, stop, notify]
+              default: notify
+
+    WorkflowEdge:
+      type: object
+      description: 工作流边（连接）
+      properties:
+        id:
+          type: string
+          description: 边唯一标识
+        source:
+          type: string
+          description: 源节点ID
+          example: "node_1"
+        target:
+          type: string
+          description: 目标节点ID
+          example: "node_2"
+        source_handle:
+          type: string
+          description: 源节点连接点
+          example: "output"
+        target_handle:
+          type: string
+          description: 目标节点连接点
+          example: "input"
+        type:
+          type: string
+          enum: [default, true, false]
+          description: 边类型（用于条件分支）
+          default: default
+        animated:
+          type: boolean
+          description: 是否显示动画
+          default: false
+        label:
+          type: string
+          description: 边标签
+
+    WorkflowExecution:
+      type: object
+      description: 工作流执行记录
+      properties:
+        id:
+          type: string
+          description: 执行ID
+          example: "exec_123456"
+        workflow_id:
+          type: string
+          description: 工作流ID
+        status:
+          type: string
+          enum: [pending, running, completed, failed, cancelled, paused]
+          description: 执行状态
+          example: completed
+        trigger:
+          type: object
+          properties:
+            type:
+              type: string
+            user_id:
+              type: string
+            timestamp:
+              type: string
+              format: date-time
+        inputs:
+          type: object
+          description: 执行输入参数
+        outputs:
+          type: object
+          description: 执行输出结果
+        node_executions:
+          type: array
+          items:
+            type: object
+            properties:
+              node_id:
+                type: string
+              status:
+                type: string
+                enum: [pending, running, completed, failed, skipped]
+              started_at:
+                type: string
+                format: date-time
+              completed_at:
+                type: string
+                format: date-time
+              inputs:
+                type: object
+              outputs:
+                type: object
+              error:
+                type: string
+              logs:
+                type: array
+                items:
+                  type: string
+        started_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+        duration_ms:
+          type: integer
+          description: 执行耗时（毫秒）
+        created_by:
+          type: string

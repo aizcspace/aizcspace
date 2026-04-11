@@ -1,0 +1,217 @@
+module: market
+description: 市场模块 - 定义资源市场、人才市场、二手市场的数据结构
+
+entities:
+  - name: Resource
+    description: 市场资源
+    fields:
+      - name: id
+        type: u64
+        description: 资源ID
+      - name: resource_type
+        type: ResourceType
+        description: 资源类型
+      - name: name
+        type: string
+        description: 资源名称
+      - name: description
+        type: string
+        description: 资源描述
+      - name: owner
+        type: address
+        description: 所有者地址
+      - name: price
+        type: u64
+        description: 一次性购买价格
+      - name: monthly_price
+        type: u64
+        description: 月付价格
+      - name: yearly_price
+        type: u64
+        description: 年付价格
+      - name: downloads
+        type: u64
+        description: 下载次数
+      - name: rating
+        type: u64
+        description: 评分（*100）
+      - name: review_count
+        type: u64
+        description: 评价数量
+      - name: created_at
+        type: u64
+        description: 创建时间
+
+  - name: Purchase
+    description: 购买记录
+    fields:
+      - name: id
+        type: u64
+        description: 购买ID
+      - name: resource_id
+        type: u64
+        description: 资源ID
+      - name: buyer
+        type: address
+        description: 购买者地址
+      - name: amount
+        type: u64
+        description: 购买金额
+      - name: payment_type
+        type: PaymentType
+        description: 支付方式
+      - name: purchase_time
+        type: u64
+        description: 购买时间
+
+  - name: Project
+    description: 人才市场项目
+    fields:
+      - name: id
+        type: u64
+        description: 项目ID
+      - name: client
+        type: address
+        description: 需求方地址
+      - name: title
+        type: string
+        description: 项目标题
+      - name: description
+        type: string
+        description: 项目描述
+      - name: category
+        type: ProjectCategory
+        description: 项目类别
+      - name: skills
+        type: "[]string"
+        description: 所需技能
+      - name: budget_min
+        type: u64
+        description: 最低预算
+      - name: budget_max
+        type: u64
+        description: 最高预算
+      - name: status
+        type: ProjectStatus
+        description: 项目状态
+      - name: created_at
+        type: u64
+        description: 创建时间
+
+  - name: Proposal
+    description: 投标
+    fields:
+      - name: id
+        type: u64
+        description: 投标ID
+      - name: project_id
+        type: u64
+        description: 项目ID
+      - name: talent
+        type: address
+        description: 投标人才地址
+      - name: cover_letter
+        type: string
+        description: 投标信
+      - name: proposed_budget
+        type: u64
+        description: 投标金额
+      - name: proposed_duration
+        type: u64
+        description: 预计工期（天）
+      - name: status
+        type: ProposalStatus
+        description: 投标状态
+
+  - name: Contract
+    description: 链上合同
+    fields:
+      - name: id
+        type: u64
+        description: 合同ID
+      - name: client
+        type: address
+        description: 客户地址
+      - name: talent
+        type: address
+        description: 人才地址
+      - name: total_amount
+        type: u64
+        description: 总金额
+      - name: milestones
+        type: "[]Milestone"
+        description: 里程碑列表
+      - name: status
+        type: ContractStatus
+        description: 合同状态
+
+  - name: Milestone
+    description: 里程碑
+    fields:
+      - name: id
+        type: u64
+        description: 里程碑ID
+      - name: description
+        type: string
+        description: 描述
+      - name: amount
+        type: u64
+        description: 金额
+      - name: deadline
+        type: u64
+        description: 截止日期
+      - name: status
+        type: MilestoneStatus
+        description: 状态
+
+enums:
+  - name: ResourceType
+    values:
+      - RECIPE
+      - MCP
+      - API
+      - SKILL
+      - CLI
+
+  - name: PaymentType
+    values:
+      - ONE_TIME
+      - MONTHLY
+      - YEARLY
+
+  - name: ProjectCategory
+    values:
+      - AI
+      - BLOCKCHAIN
+      - QUANT
+      - DATA
+      - DEV
+
+  - name: ProjectStatus
+    values:
+      - DRAFT
+      - OPEN
+      - IN_PROGRESS
+      - COMPLETED
+      - CANCELLED
+
+  - name: ProposalStatus
+    values:
+      - PENDING
+      - ACCEPTED
+      - REJECTED
+      - WITHDRAWN
+
+  - name: ContractStatus
+    values:
+      - ACTIVE
+      - COMPLETED
+      - DISPUTED
+      - CANCELLED
+
+  - name: MilestoneStatus
+    values:
+      - PENDING
+      - SUBMITTED
+      - APPROVED
+      - PAID

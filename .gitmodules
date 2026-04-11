@@ -1,0 +1,6 @@
+[submodule "aizc"]
+	path = aizc
+	url = git@gitlab.aizcspace.com:anzhe/aizc-coder.git
+[submodule "contracts"]
+	path = contracts
+	url = git@gitlab.aizcspace.com:anzhe/dex.git

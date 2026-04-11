@@ -1,0 +1,173 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  annotations:
+    deployment.kubernetes.io/revision: "11"
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"annotations":{},"labels":{"app":"gaas-workflow-svc","component":"workflow-service","version":"v1.0.0"},"name":"gaas-workflow-svc","namespace":"gaas-platform"},"spec":{"replicas":2,"selector":{"matchLabels":{"app":"gaas-workflow-svc"}},"strategy":{"rollingUpdate":{"maxSurge":1,"maxUnavailable":0},"type":"RollingUpdate"},"template":{"metadata":{"annotations":{"prometheus.io/path":"/metrics","prometheus.io/port":"8080","prometheus.io/scrape":"true"},"labels":{"app":"gaas-workflow-svc","component":"workflow-service"}},"spec":{"affinity":{"podAntiAffinity":{"preferredDuringSchedulingIgnoredDuringExecution":[{"podAffinityTerm":{"labelSelector":{"matchExpressions":[{"key":"app","operator":"In","values":["gaas-workflow-svc"]}]},"topologyKey":"kubernetes.io/hostname"},"weight":100}]}},"containers":[{"env":[{"name":"SERVICE_NAME","value":"workflow-svc"},{"name":"LOG_LEVEL","value":"info"},{"name":"PORT","value":"8080"},{"name":"DATABASE_URL","valueFrom":{"secretKeyRef":{"key":"url","name":"gaas-db-credentials"}}},{"name":"DATABASE_MAX_CONNS","value":"10"},{"name":"REDIS_URL","valueFrom":{"secretKeyRef":{"key":"url","name":"gaas-redis-credentials"}}},{"name":"NATS_URL","valueFrom":{"secretKeyRef":{"key":"url","name":"gaas-nats-credentials"}}},{"name":"WORKFLOW_MAX_CONCURRENT","value":"100"},{"name":"WORKFLOW_TIMEOUT_DEFAULT","value":"3600"},{"name":"WORKFLOW_RETRY_MAX","value":"3"},{"name":"WORKFLOW_RETRY_INTERVAL","value":"60"},{"name":"WORKER_POOL_SIZE","value":"10"},{"name":"WORKER_QUEUE_SIZE","value":"1000"},{"name":"SCHEDULER_INTERVAL","value":"5"},{"name":"SCHEDULER_BATCH_SIZE","value":"100"},{"name":"EVENT_RETENTION_DAYS","value":"30"}],"image":"10.54.0.2:5000/gaas/workflow-svc:latest","imagePullPolicy":"Always","livenessProbe":{"httpGet":{"path":"/health/live","port":8080},"initialDelaySeconds":10,"periodSeconds":10},"name":"workflow-svc","ports":[{"containerPort":8080,"name":"http","protocol":"TCP"}],"readinessProbe":{"httpGet":{"path":"/health/ready","port":8080},"initialDelaySeconds":5,"periodSeconds":5},"resources":{"limits":{"cpu":"500m","memory":"512Mi"},"requests":{"cpu":"200m","memory":"256Mi"}},"volumeMounts":[{"mountPath":"/tmp","name":"tmp"}]}],"securityContext":{"runAsNonRoot":true,"runAsUser":65534},"serviceAccountName":"gaas-workflow-svc","volumes":[{"emptyDir":{},"name":"tmp"}]}}}}
+  creationTimestamp: "2026-04-02T10:35:42Z"
+  generation: 11
+  labels:
+    app: gaas-workflow-svc
+    component: workflow-service
+    version: v1.0.0
+  name: gaas-workflow-svc
+  namespace: gaas-platform
+  resourceVersion: "128780444"
+  uid: bac5ebea-1783-473f-9703-ce729268cd0a
+spec:
+  progressDeadlineSeconds: 600
+  replicas: 2
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app: gaas-workflow-svc
+  strategy:
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+    type: RollingUpdate
+  template:
+    metadata:
+      annotations:
+        kubectl.kubernetes.io/restartedAt: "2026-04-02T22:28:08+08:00"
+        prometheus.io/path: /metrics
+        prometheus.io/port: "8080"
+        prometheus.io/scrape: "true"
+      creationTimestamp: null
+      labels:
+        app: gaas-workflow-svc
+        component: workflow-service
+    spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - gaas-workflow-svc
+              topologyKey: kubernetes.io/hostname
+            weight: 100
+      containers:
+      - env:
+        - name: SERVICE_NAME
+          value: workflow-svc
+        - name: LOG_LEVEL
+          value: info
+        - name: PORT
+          value: "8080"
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              key: url
+              name: gaas-db-credentials
+        - name: DATABASE_MAX_CONNS
+          value: "10"
+        - name: REDIS_URL
+          valueFrom:
+            secretKeyRef:
+              key: url
+              name: gaas-redis-credentials
+        - name: NATS_URL
+          valueFrom:
+            secretKeyRef:
+              key: url
+              name: gaas-nats-credentials
+        - name: WORKFLOW_MAX_CONCURRENT
+          value: "100"
+        - name: WORKFLOW_TIMEOUT_DEFAULT
+          value: "3600"
+        - name: WORKFLOW_RETRY_MAX
+          value: "3"
+        - name: WORKFLOW_RETRY_INTERVAL
+          value: "60"
+        - name: WORKER_POOL_SIZE
+          value: "10"
+        - name: WORKER_QUEUE_SIZE
+          value: "1000"
+        - name: SCHEDULER_INTERVAL
+          value: "5"
+        - name: SCHEDULER_BATCH_SIZE
+          value: "100"
+        - name: EVENT_RETENTION_DAYS
+          value: "30"
+        - name: KEYCLOAK_URL
+          value: https://auth.aizcspace.com
+        - name: KEYCLOAK_REALM
+          value: gaas-platform
+        - name: KEYCLOAK_CLIENT_ID
+          value: gaas-backend
+        - name: KEYCLOAK_CLIENT_SECRET
+          value: gaas-backend-secret
+        image: registry.aizcspace.com/gaas/workflow-svc:latest
+        imagePullPolicy: Always
+        livenessProbe:
+          failureThreshold: 3
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          successThreshold: 1
+          tcpSocket:
+            port: 8080
+          timeoutSeconds: 1
+        name: workflow-svc
+        ports:
+        - containerPort: 8080
+          name: http
+          protocol: TCP
+        - containerPort: 9090
+          name: grpc
+          protocol: TCP
+        readinessProbe:
+          failureThreshold: 3
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          successThreshold: 1
+          tcpSocket:
+            port: 8080
+          timeoutSeconds: 1
+        resources:
+          limits:
+            cpu: 500m
+            memory: 512Mi
+          requests:
+            cpu: 200m
+            memory: 256Mi
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+        volumeMounts:
+        - mountPath: /tmp
+          name: tmp
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+      serviceAccount: gaas-workflow-svc
+      serviceAccountName: gaas-workflow-svc
+      terminationGracePeriodSeconds: 30
+      volumes:
+      - emptyDir: {}
+        name: tmp
+status:
+  availableReplicas: 2
+  conditions:
+  - lastTransitionTime: "2026-04-02T13:59:11Z"
+    lastUpdateTime: "2026-04-02T13:59:11Z"
+    message: Deployment has minimum availability.
+    reason: MinimumReplicasAvailable
+    status: "True"
+    type: Available
+  - lastTransitionTime: "2026-04-02T11:38:52Z"
+    lastUpdateTime: "2026-04-02T14:45:02Z"
+    message: ReplicaSet "gaas-workflow-svc-74469895c7" has successfully progressed.
+    reason: NewReplicaSetAvailable
+    status: "True"
+    type: Progressing
+  observedGeneration: 11
+  readyReplicas: 2
+  replicas: 2
+  updatedReplicas: 2

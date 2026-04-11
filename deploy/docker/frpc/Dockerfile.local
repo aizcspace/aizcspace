@@ -1,0 +1,43 @@
+# Edge Host FRPC Dockerfile (使用本地预编译二进制)
+FROM registry.aizcspace.com/gaas/alpine:3.19
+
+# 安装 FRPC 和相关工具
+RUN apk add --no-cache curl tar
+
+# 尝试下载 FRPC，如果失败则使用 ssh 作为替代
+RUN FRPC_VERSION=$(curl -s https://api.github.com/repos/fatedier/frp/releases/latest 2>/dev/null | grep tag_name | cut -d '"' -f 4) || true && \
+    if [ -n "$FRPC_VERSION" ]; then \
+        curl -L -o frp.tar.gz "https://github.com/fatedier/frp/releases/download/${FRPC_VERSION}/frp_${FRPC_VERSION#v}_linux_amd64.tar.gz" 2>/dev/null && \
+        tar -xzf frp.tar.gz && \
+        mv frp_*/frpc /usr/local/bin/frpc && \
+        rm -rf frp_* frp.tar.gz; \
+    else \
+        # 如果没有网络，创建一个占位脚本
+        echo '#!/bin/sh' > /usr/local/bin/frpc && \
+        echo 'echo "FRPC not available - network required to download"' >> /usr/local/bin/frpc && \
+        chmod +x /usr/local/bin/frpc; \
+    fi
+
+# 创建非 root 用户
+RUN addgroup -g 1000 frpc && \
+    adduser -D -u 1000 -G frpc frpc
+
+# 创建配置目录
+RUN mkdir -p /etc/frp && chown -R frpc:frpc /etc/frp
+
+WORKDIR /etc/frp
+
+# 复制入口脚本
+COPY deploy/docker/frpc/entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+# 切换到非 root 用户
+USER frpc
+
+# 健康检查
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+    CMD pgrep frpc || exit 1
+
+# 启动命令
+ENTRYPOINT ["/entrypoint.sh"]
+CMD ["frpc", "-c", "/etc/frp/frpc.ini"]

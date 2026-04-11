@@ -1,0 +1,17 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: knowledge-svc
+  namespace: gaas-platform
+  labels:
+    app: knowledge-svc
+    version: v1.2.2
+spec:
+  selector:
+    matchLabels:
+      app: knowledge-svc
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s

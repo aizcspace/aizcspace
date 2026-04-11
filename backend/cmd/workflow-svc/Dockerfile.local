@@ -1,0 +1,31 @@
+# Final stage only - using pre-built binary
+FROM alpine:3.19
+
+# Install runtime dependencies
+RUN apk add --no-cache ca-certificates tzdata wget
+
+# Create non-root user
+RUN addgroup -g 1000 -S workflow && \
+    adduser -u 1000 -S workflow -G workflow
+
+# Set working directory
+WORKDIR /app
+
+# Copy pre-built binary
+COPY workflow-svc .
+
+# Set ownership
+RUN chown -R workflow:workflow /app && chmod +x /app/workflow-svc
+
+# Switch to non-root user
+USER workflow
+
+# Expose port
+EXPOSE 8080
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD wget --no-verbose --tries=1 --spider http://localhost:8080/health || exit 1
+
+# Run the binary
+ENTRYPOINT ["/app/workflow-svc"]

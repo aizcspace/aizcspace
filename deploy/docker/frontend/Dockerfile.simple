@@ -1,0 +1,37 @@
+# Frontend Web Application Dockerfile (简化版 - 使用预构建的 dist)
+# React 19 + Vite 7 + TypeScript 5.8
+
+FROM registry.aizcspace.com/gaas/nginx:alpine
+
+# 安装安全更新
+RUN apk upgrade --no-cache
+
+# 复制 Nginx 配置
+COPY deploy/docker/frontend/nginx.conf /etc/nginx/nginx.conf
+COPY deploy/docker/frontend/default.conf /etc/nginx/conf.d/default.conf
+
+# 复制预构建的静态文件
+COPY frontend/dist /usr/share/nginx/html
+
+# 创建非 root 用户运行 Nginx
+RUN addgroup -g 1000 -S gaas && \
+    adduser -u 1000 -S gaas -G gaas && \
+    chown -R gaas:gaas /usr/share/nginx/html && \
+    chown -R gaas:gaas /var/cache/nginx && \
+    chown -R gaas:gaas /var/log/nginx && \
+    chown -R gaas:gaas /etc/nginx/conf.d && \
+    touch /var/run/nginx.pid && \
+    chown -R gaas:gaas /var/run/nginx.pid
+
+# 切换到非 root 用户
+USER gaas
+
+# 暴露端口
+EXPOSE 8080
+
+# 健康检查
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+    CMD wget --no-verbose --tries=1 --spider http://localhost:8080/ || exit 1
+
+# 启动 Nginx
+CMD ["nginx", "-g", "daemon off;"]

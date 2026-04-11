@@ -1,0 +1,48 @@
+# VPhone Service Dockerfile
+FROM golang:1.23-alpine AS builder
+
+WORKDIR /app
+
+# 安装依赖
+RUN apk add --no-cache git ca-certificates tzdata
+
+# 复制依赖文件
+COPY go.mod go.sum ./
+RUN go mod download
+
+# 复制源代码
+COPY . .
+
+# 编译 VPhone Service
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
+    go build -ldflags="-w -s" \
+    -o vphone-svc cmd/vphone-svc/main.go
+
+# 运行时镜像
+FROM alpine:3.19
+
+# 安装运行时依赖
+RUN apk --no-cache add ca-certificates tzdata
+
+# 创建非 root 用户
+RUN addgroup -g 1000 gaas && \
+    adduser -D -u 1000 -G gaas gaas
+
+WORKDIR /app
+
+# 从 builder 复制编译产物
+COPY --from=builder /app/vphone-svc .
+COPY --from=builder /usr/share/zoneinfo /usr/share/zoneinfo
+
+# 切换到非 root 用户
+USER gaas
+
+# 暴露端口
+EXPOSE 8080 9090
+
+# 健康检查
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+    CMD wget --no-verbose --tries=1 --spider http://localhost:8080/health || exit 1
+
+# 启动
+CMD ["./vphone-svc"]

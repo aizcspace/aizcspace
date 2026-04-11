@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gaas-platform
+  labels:
+    name: gaas-platform
+    istio-injection: enabled

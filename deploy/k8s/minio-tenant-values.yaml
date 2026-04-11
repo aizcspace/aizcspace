@@ -1,0 +1,83 @@
+# MinIO Tenant 配置 - 自定义域名
+# 文档: https://min.io/docs/minio/kubernetes/upstream/index.html
+
+tenant:
+  name: myminio
+
+  # 配置自定义域名
+  domains:
+    # S3 API 域名
+    minio:
+      - s3.aizcspace.com
+    # 控制台域名
+    console: console-s3.aizcspace.com
+
+  # 证书配置 - 使用 cert-manager 自动签发
+  certificate:
+    # 启用外部证书
+    externalCertSecret:
+      - name: minio-s3-tls
+        type: kubernetes.io/tls
+    # 请求自动证书
+    requestAutoCert: true
+
+  # 池配置
+  pools:
+    - name: pool-0
+      servers: 4
+      volumesPerServer: 4
+      size: 10Gi
+      storageClassName: local-path
+
+  # 挂载配置
+  mountPath: /export
+  subPath: /data
+
+  # 镜像配置
+  image:
+    repository: quay.io/minio/minio
+    tag: RELEASE.2025-04-08T15-41-24Z
+    pullPolicy: IfNotPresent
+
+  # 安全配置
+  securityContext:
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    runAsNonRoot: true
+
+  # 容器安全上下文
+  containerSecurityContext:
+    runAsUser: 1000
+    runAsGroup: 1000
+    runAsNonRoot: true
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+    seccompProfile:
+      type: RuntimeDefault
+
+  # 配置 Secret 引用
+  configuration:
+    name: myminio-env-configuration
+
+  # 功能开关
+  features:
+    # 启用 bucket DNS
+    bucketDNS: false
+    # 启用 SFTP
+    enableSFTP: false
+
+  # Prometheus 监控
+  prometheusOperator: false
+
+  # Pod 管理策略
+  podManagementPolicy: Parallel
+
+# Ingress 配置 (可选 - 我们也可以手动创建)
+ingress:
+  api:
+    enabled: false
+  console:
+    enabled: false

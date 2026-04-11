@@ -1,0 +1,72 @@
+# Git
+.git
+.gitignore
+
+# Node.js
+frontend/node_modules
+frontend/dist
+frontend/.cache
+frontend/coverage
+frontend/*.log
+
+# Go
+backend/vendor
+backend/bin
+backend/*.test
+backend/*.out
+backend/coverage.out
+
+# IDE
+.idea
+.vscode
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Large files
+*.tar.gz
+*.zip
+*.rar
+
+# References (太大了) - 但保留我们需要的
+references/
+!references/bifrost/
+!references/deer-flow/
+
+# AIZC (Python环境)
+aizc/__pycache__
+aizc/*.pyc
+aizc/.venv
+aizc/venv
+
+# Documentation
+docs/
+*.md
+!README.md
+
+# Test files
+*test*
+*spec*
+tests/
+__tests__/
+
+# Build artifacts
+build/
+!frontend/dist/
+*.exe
+*.dll
+*.so
+*.dylib

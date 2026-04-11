@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: gaas-deerflow
+  namespace: gaas-platform
+  labels:
+    app: gaas-deerflow
+    component: ai-agent
+spec:
+  type: ClusterIP
+  ports:
+    - port: 2026
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    app: gaas-deerflow

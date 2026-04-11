@@ -1,0 +1,80 @@
+# DeerFlow 配置
+# GAAS Platform 定制版
+
+app:
+  name: "GAAS-DeerFlow"
+  version: "2.0.0"
+
+# 模型配置 - 使用 LiteLLM 代理的 MiniMax
+models:
+  - name: minimax-m2.7
+    display_name: "MiniMax-M2.7"
+    use: langchain_openai:ChatOpenAI
+    model: litellm/MiniMax-M2.7
+    api_key: ${LITELLM_API_KEY}
+    base_url: http://192.168.15.239:4000/v1
+    max_tokens: 8192
+    temperature: 0.7
+    supports_thinking: true
+    supports_vision: true
+
+  - name: minimax-m2.7-highspeed
+    display_name: "MiniMax-M2.7-HighSpeed"
+    use: langchain_openai:ChatOpenAI
+    model: litellm/MiniMax-M2.7-highspeed
+    api_key: ${LITELLM_API_KEY}
+    base_url: http://192.168.15.239:4000/v1
+    max_tokens: 8192
+    temperature: 0.7
+    supports_thinking: false
+    supports_vision: true
+
+# 技能配置
+skills:
+  enabled: true
+  paths:
+    - ./skills/public
+    - ./skills/custom
+
+# 沙箱配置
+sandbox:
+  enabled: true
+  mode: docker
+  image: deerflow-sandbox:latest
+  timeout: 300
+
+# 内存配置
+memory:
+  enabled: true
+  store: redis
+  redis_url: ${REDIS_URL}
+
+# 子代理配置
+subagents:
+  enabled: true
+  max_concurrent: 5
+
+# MCP 配置
+mcp:
+  enabled: true
+  servers:
+    - name: filesystem
+      command: npx
+      args: ["-y", "@modelcontextprotocol/server-filesystem", "/app/data"]
+
+# 日志配置
+logging:
+  level: info
+  format: json
+  output: stdout
+
+# 网关配置
+gateway:
+  host: 0.0.0.0
+  port: 2026
+  cors:
+    enabled: true
+    origins:
+      - "http://localhost:3000"
+      - "http://localhost:5173"
+      - "https://*.gaas-platform.com"

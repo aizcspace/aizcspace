@@ -1,0 +1,509 @@
+openapi: 3.0.3
+info:
+  title: GAAS Platform API - Knowledge
+  version: 1.0.0
+
+paths:
+  /knowledge/bases:
+    get:
+      summary: 获取知识库列表
+      description: 获取工作空间下的知识库列表
+      tags:
+        - Knowledge
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: workspace_id
+          in: query
+          required: true
+          description: 工作空间ID
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          description: 分页游标
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: 每页数量
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: 知识库列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 0
+                  message:
+                    type: string
+                    example: success
+                  data:
+                    type: array
+                    items:
+                      $ref: '../openapi.yaml#/components/schemas/KnowledgeBase'
+
+    post:
+      summary: 创建知识库
+      description: 创建新的知识库
+      tags:
+        - Knowledge
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+                workspace_id:
+                  type: string
+                config:
+                  type: object
+                  properties:
+                    embedding_model:
+                      type: string
+                      default: "text-embedding-3-large"
+                    chunk_size:
+                      type: integer
+                      default: 1000
+                    chunk_overlap:
+                      type: integer
+                      default: 200
+              required:
+                - name
+                - workspace_id
+            example:
+              name: "Product Documentation"
+              description: "All product related documents"
+              workspace_id: "ws_9xY4mN2kP8qL6vB3"
+              config:
+                embedding_model: "text-embedding-3-large"
+                chunk_size: 1000
+                chunk_overlap: 200
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '../openapi.yaml#/components/schemas/KnowledgeBase'
+
+  /knowledge/bases/{id}:
+    get:
+      summary: 获取知识库详情
+      description: 获取知识库的详细信息
+      tags:
+        - Knowledge
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 知识库ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 知识库详情
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '../openapi.yaml#/components/schemas/KnowledgeBase'
+                  - type: object
+                    properties:
+                      documents:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                            name:
+                              type: string
+                            type:
+                              type: string
+                            size:
+                              type: integer
+                            status:
+                              type: string
+                            created_at:
+                              type: string
+                              format: date-time
+
+    patch:
+      summary: 更新知识库
+      description: 更新知识库配置
+      tags:
+        - Knowledge
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 知识库ID
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+                config:
+                  type: object
+      responses:
+        '200':
+          description: 更新成功
+
+    delete:
+      summary: 删除知识库
+      description: 删除知识库及其所有文档
+      tags:
+        - Knowledge
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 知识库ID
+          schema:
+            type: string
+      responses:
+        '204':
+          description: 删除成功
+
+  /knowledge/bases/{id}/documents:
+    get:
+      summary: 获取文档列表
+      description: 获取知识库中的文档列表
+      tags:
+        - Knowledge
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 知识库ID
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          description: 分页游标
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: 每页数量
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: 文档列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        name:
+                          type: string
+                        type:
+                          type: string
+                          enum: [pdf, doc, txt, md, html]
+                        size:
+                          type: integer
+                        chunks_count:
+                          type: integer
+                        status:
+                          type: string
+                          enum: [processing, indexed, error]
+                        error_message:
+                          type: string
+                        created_at:
+                          type: string
+                          format: date-time
+                        indexed_at:
+                          type: string
+                          format: date-time
+
+    post:
+      summary: 上传文档
+      description: 上传文档到知识库
+      tags:
+        - Knowledge
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 知识库ID
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                metadata:
+                  type: object
+                  properties:
+                    title:
+                      type: string
+                    author:
+                      type: string
+                    tags:
+                      type: array
+                      items:
+                        type: string
+            encoding:
+              file:
+                contentType: application/pdf, text/plain, text/markdown
+      responses:
+        '201':
+          description: 上传成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  name:
+                    type: string
+                  status:
+                    type: string
+
+    delete:
+      summary: 删除文档
+      description: 从知识库删除文档
+      tags:
+        - Knowledge
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 知识库ID
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                document_id:
+                  type: string
+              required:
+                - document_id
+      responses:
+        '204':
+          description: 删除成功
+
+  /knowledge/bases/{id}/query:
+    post:
+      summary: 查询知识库
+      description: 向知识库发起语义查询
+      tags:
+        - Knowledge
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 知识库ID
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                query:
+                  type: string
+                  description: 查询文本
+                top_k:
+                  type: integer
+                  default: 5
+                  description: 返回结果数量
+                filters:
+                  type: object
+                  properties:
+                    document_ids:
+                      type: array
+                      items:
+                        type: string
+                    tags:
+                      type: array
+                      items:
+                        type: string
+                include_metadata:
+                  type: boolean
+                  default: true
+              required:
+                - query
+            example:
+              query: "What are the main features?"
+              top_k: 5
+              filters:
+                tags: ["features", "overview"]
+              include_metadata: true
+      responses:
+        '200':
+          description: 查询结果
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 0
+                  message:
+                    type: string
+                    example: success
+                  data:
+                    type: object
+                    properties:
+                      query:
+                        type: string
+                      results:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            content:
+                              type: string
+                            score:
+                              type: number
+                            document:
+                              type: object
+                              properties:
+                                id:
+                                  type: string
+                                name:
+                                  type: string
+                                metadata:
+                                  type: object
+                      total_results:
+                        type: integer
+              example:
+                code: 0
+                message: success
+                data:
+                  query: "What are the main features?"
+                  results:
+                    - content: "The main features include AI model deployment..."
+                      score: 0.95
+                      document:
+                        id: "doc_123"
+                        name: "Features Guide.pdf"
+                        metadata:
+                          tags: ["features"]
+                    - content: "Additional capabilities include..."
+                      score: 0.87
+                      document:
+                        id: "doc_456"
+                        name: "Overview.md"
+                  total_results: 2
+
+  /knowledge/bases/{id}/ingest:
+    post:
+      summary: 摄取内容
+      description: 从URL或文本摄取内容到知识库
+      tags:
+        - Knowledge
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 知识库ID
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                type:
+                  type: string
+                  enum: [url, text]
+                content:
+                  type: string
+                  description: URL或文本内容
+                metadata:
+                  type: object
+                  properties:
+                    title:
+                      type: string
+                    tags:
+                      type: array
+                      items:
+                        type: string
+              required:
+                - type
+                - content
+            example:
+              type: url
+              content: "https://example.com/docs"
+              metadata:
+                title: "External Documentation"
+                tags: ["external", "docs"]
+      responses:
+        '201':
+          description: 摄取成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  status:
+                    type: string
+                  chunks_created:
+                    type: integer

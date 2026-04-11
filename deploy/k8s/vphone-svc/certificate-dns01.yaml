@@ -1,0 +1,48 @@
+---
+# VPhone 服务 SSL 证书 - DNS-01 验证方式
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: vphone-aizcspace-cert
+  namespace: gaas-platform
+  labels:
+    app: gaas-vphone-svc
+spec:
+  secretName: vphone-aizcspace-tls
+  issuerRef:
+    name: cloudflare-dns01
+    kind: ClusterIssuer
+  dnsNames:
+    - vphone.aizcspace.com
+  # 证书有效期和续期
+  duration: 2160h  # 90天
+  renewBefore: 720h  # 30天前续期
+  privateKey:
+    algorithm: RSA
+    encoding: PKCS1
+    size: 2048
+    rotationPolicy: Always
+  usages:
+    - digital signature
+    - key encipherment
+
+---
+# 备用：使用 Staging 证书（测试用）
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: vphone-aizcspace-cert-staging
+  namespace: gaas-platform
+  labels:
+    app: gaas-vphone-svc
+spec:
+  secretName: vphone-aizcspace-tls-staging
+  issuerRef:
+    name: cloudflare-dns01
+    kind: ClusterIssuer
+  dnsNames:
+    - vphone.aizcspace.com
+  duration: 2160h
+  renewBefore: 720h
+  privateKey:
+    rotationPolicy: Always

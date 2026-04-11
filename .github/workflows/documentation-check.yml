@@ -1,0 +1,66 @@
+name: Documentation Check
+
+on:
+  push:
+    branches: [ main, develop ]
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'CLAUDE.md'
+      - '.claude/**'
+  pull_request:
+    branches: [ main, develop ]
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'CLAUDE.md'
+      - '.claude/**'
+
+jobs:
+  check-documentation:
+    runs-on: ubuntu-latest
+    name: Check CLAUDE.md Documentation
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Run documentation check
+      run: |
+        chmod +x scripts/ci/check-claude-docs.sh
+        ./scripts/ci/check-claude-docs.sh
+
+    - name: Check for TODO/FIXME in docs
+      run: |
+        echo "🔍 检查文档中的 TODO/FIXME..."
+        TODO_COUNT=$(grep -r "TODO\|FIXME" backend/internal/*/CLAUDE.md frontend/src/features/*/CLAUDE.md 2>/dev/null | wc -l)
+        if [ "$TODO_COUNT" -gt 0 ]; then
+          echo "⚠️ 发现 $TODO_COUNT 个 TODO/FIXME 标记:"
+          grep -r "TODO\|FIXME" backend/internal/*/CLAUDE.md frontend/src/features/*/CLAUDE.md 2>/dev/null || true
+        else
+          echo "✅ 没有发现 TODO/FIXME 标记"
+        fi
+
+    - name: Generate documentation report
+      if: always()
+      run: |
+        echo "📊 文档统计报告"
+        echo "==============="
+        echo ""
+        echo "后端模块文档:"
+        ls backend/internal/*/CLAUDE.md 2>/dev/null | wc -l
+        echo ""
+        echo "前端Features文档:"
+        ls frontend/src/features/*/CLAUDE.md 2>/dev/null | wc -l
+        echo ""
+        echo "Console子功能文档:"
+        ls frontend/src/features/console/*/CLAUDE.md 2>/dev/null | wc -l
+
+    - name: Upload report
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: documentation-report
+        path: |
+          backend/internal/*/CLAUDE.md
+          frontend/src/features/*/CLAUDE.md

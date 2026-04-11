@@ -1,0 +1,470 @@
+// Package service provides workflow business logic
+package service
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"gaas-platform/backend/internal/hub/repository"
+	"gaas-platform/backend/internal/hub/types"
+
+	"github.com/google/uuid"
+)
+
+// WorkflowService provides workflow template business logic
+type WorkflowService struct {
+	repo *repository.WorkflowRepository
+}
+
+// NewWorkflowService creates a new workflow service
+func NewWorkflowService(repo *repository.WorkflowRepository) *WorkflowService {
+	return &WorkflowService{repo: repo}
+}
+
+// Create creates a new workflow template
+func (s *WorkflowService) Create(ctx context.Context, req *types.WorkflowCreateRequest, userID string) (*types.WorkflowTemplate, error) {
+	// Check if workflow with same name exists
+	existing, _ := s.repo.GetByName(ctx, userID, req.Name)
+	if existing != nil {
+		return nil, fmt.Errorf("workflow with name '%s' already exists", req.Name)
+	}
+
+	workflow := &types.WorkflowTemplate{
+		ID:          uuid.New().String(),
+		UserID:      userID,
+		WorkbenchID: req.WorkbenchID,
+		Name:        req.Name,
+		Category:    req.Category,
+		Description: req.Description,
+		Graph:       req.Graph,
+		Variables:   req.Variables,
+		Version:     1,
+		IsPublic:    req.IsPublic,
+		Status:      types.WorkflowStatusDraft,
+		CreatedAt:   time.Now(),
+		UpdatedAt:   time.Now(),
+	}
+
+	if err := s.repo.Create(ctx, workflow); err != nil {
+		return nil, fmt.Errorf("failed to create workflow: %w", err)
+	}
+
+	// Create initial version
+	version := &types.WorkflowVersion{
+		ID:          uuid.New().String(),
+		WorkflowID:  workflow.ID,
+		Version:     1,
+		Graph:       req.Graph,
+		Variables:   req.Variables,
+		Description: "Initial version",
+		CreatedAt:   time.Now(),
+	}
+	s.repo.CreateVersion(ctx, version)
+
+	return workflow, nil
+}
+
+// Get retrieves a workflow template by ID
+func (s *WorkflowService) Get(ctx context.Context, id string, userID string) (*types.WorkflowTemplate, error) {
+	workflow, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("workflow not found: %w", err)
+	}
+
+	// Check permission (owner or public)
+	if workflow.UserID != userID && !workflow.IsPublic {
+		return nil, fmt.Errorf("permission denied")
+	}
+
+	return workflow, nil
+}
+
+// List lists workflow templates for a user
+func (s *WorkflowService) List(ctx context.Context, userID string, category string, status string) ([]*types.WorkflowTemplate, error) {
+	return s.repo.List(ctx, userID, category, status)
+}
+
+// ListByWorkbench lists workflow templates for a workbench
+func (s *WorkflowService) ListByWorkbench(ctx context.Context, userID string, workbenchID string) ([]*types.WorkflowTemplate, error) {
+	return s.repo.ListByWorkbench(ctx, userID, workbenchID)
+}
+
+// ListPublic lists public workflow templates
+func (s *WorkflowService) ListPublic(ctx context.Context, category string) ([]*types.WorkflowTemplate, error) {
+	return s.repo.ListPublic(ctx, category)
+}
+
+// Update updates a workflow template
+func (s *WorkflowService) Update(ctx context.Context, id string, req *types.WorkflowUpdateRequest, userID string) (*types.WorkflowTemplate, error) {
+	workflow, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("workflow not found: %w", err)
+	}
+
+	// Check permission
+	if workflow.UserID != userID {
+		return nil, fmt.Errorf("permission denied")
+	}
+
+	// Can only update draft workflows
+	if workflow.Status != types.WorkflowStatusDraft {
+		return nil, fmt.Errorf("can only update draft workflows")
+	}
+
+	// Update fields
+	if req.Name != "" {
+		workflow.Name = req.Name
+	}
+	if req.Category != "" {
+		workflow.Category = req.Category
+	}
+	if req.Description != "" {
+		workflow.Description = req.Description
+	}
+	if req.Graph != nil {
+		workflow.Graph = req.Graph
+	}
+	if req.Variables != nil {
+		workflow.Variables = req.Variables
+	}
+	if req.IsPublic != nil {
+		workflow.IsPublic = *req.IsPublic
+	}
+
+	workflow.UpdatedAt = time.Now()
+
+	if err := s.repo.Update(ctx, workflow); err != nil {
+		return nil, fmt.Errorf("failed to update workflow: %w", err)
+	}
+
+	return workflow, nil
+}
+
+// Delete deletes a workflow template
+func (s *WorkflowService) Delete(ctx context.Context, id string, userID string) error {
+	workflow, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return fmt.Errorf("workflow not found: %w", err)
+	}
+
+	// Check permission
+	if workflow.UserID != userID {
+		return fmt.Errorf("permission denied")
+	}
+
+	return s.repo.Delete(ctx, id)
+}
+
+// Publish publishes a workflow template to marketplace
+func (s *WorkflowService) Publish(ctx context.Context, id string, userID string) (*types.WorkflowTemplate, error) {
+	workflow, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("workflow not found: %w", err)
+	}
+
+	// Check permission
+	if workflow.UserID != userID {
+		return nil, fmt.Errorf("permission denied")
+	}
+
+	// Validate workflow before publishing
+	if err := s.validateWorkflow(workflow); err != nil {
+		return nil, fmt.Errorf("workflow validation failed: %w", err)
+	}
+
+	workflow.Status = types.WorkflowStatusPublished
+	workflow.IsPublic = true
+	workflow.UpdatedAt = time.Now()
+
+	if err := s.repo.Update(ctx, workflow); err != nil {
+		return nil, fmt.Errorf("failed to publish workflow: %w", err)
+	}
+
+	return workflow, nil
+}
+
+// Unpublish unpublishes a workflow template
+func (s *WorkflowService) Unpublish(ctx context.Context, id string, userID string) (*types.WorkflowTemplate, error) {
+	workflow, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("workflow not found: %w", err)
+	}
+
+	// Check permission
+	if workflow.UserID != userID {
+		return nil, fmt.Errorf("permission denied")
+	}
+
+	workflow.Status = types.WorkflowStatusArchived
+	workflow.IsPublic = false
+	workflow.UpdatedAt = time.Now()
+
+	if err := s.repo.Update(ctx, workflow); err != nil {
+		return nil, fmt.Errorf("failed to unpublish workflow: %w", err)
+	}
+
+	return workflow, nil
+}
+
+// CreateVersion creates a new version of a workflow
+func (s *WorkflowService) CreateVersion(ctx context.Context, id string, req *types.WorkflowVersionRequest, userID string) (*types.WorkflowVersion, error) {
+	workflow, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("workflow not found: %w", err)
+	}
+
+	// Check permission
+	if workflow.UserID != userID {
+		return nil, fmt.Errorf("permission denied")
+	}
+
+	// Increment version
+	newVersion := workflow.Version + 1
+
+	// Update workflow
+	workflow.Version = newVersion
+	workflow.Graph = req.Graph
+	workflow.Variables = req.Variables
+	workflow.UpdatedAt = time.Now()
+
+	if err := s.repo.Update(ctx, workflow); err != nil {
+		return nil, fmt.Errorf("failed to update workflow: %w", err)
+	}
+
+	// Create version record
+	version := &types.WorkflowVersion{
+		ID:          uuid.New().String(),
+		WorkflowID:  id,
+		Version:     newVersion,
+		Graph:       req.Graph,
+		Variables:   req.Variables,
+		Description: req.Description,
+		CreatedAt:   time.Now(),
+	}
+
+	if err := s.repo.CreateVersion(ctx, version); err != nil {
+		return nil, fmt.Errorf("failed to create version: %w", err)
+	}
+
+	return version, nil
+}
+
+// GetVersion retrieves a specific version of a workflow
+func (s *WorkflowService) GetVersion(ctx context.Context, id string, version int, userID string) (*types.WorkflowVersion, error) {
+	workflow, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("workflow not found: %w", err)
+	}
+
+	// Check permission
+	if workflow.UserID != userID && !workflow.IsPublic {
+		return nil, fmt.Errorf("permission denied")
+	}
+
+	return s.repo.GetVersion(ctx, id, version)
+}
+
+// ListVersions lists all versions of a workflow
+func (s *WorkflowService) ListVersions(ctx context.Context, id string, userID string) ([]*types.WorkflowVersion, error) {
+	workflow, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("workflow not found: %w", err)
+	}
+
+	// Check permission
+	if workflow.UserID != userID && !workflow.IsPublic {
+		return nil, fmt.Errorf("permission denied")
+	}
+
+	return s.repo.ListVersions(ctx, id)
+}
+
+// Rollback rolls back to a specific version
+func (s *WorkflowService) Rollback(ctx context.Context, id string, version int, userID string) (*types.WorkflowTemplate, error) {
+	workflow, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("workflow not found: %w", err)
+	}
+
+	// Check permission
+	if workflow.UserID != userID {
+		return nil, fmt.Errorf("permission denied")
+	}
+
+	// Get the version to rollback to
+	v, err := s.repo.GetVersion(ctx, id, version)
+	if err != nil {
+		return nil, fmt.Errorf("version not found: %w", err)
+	}
+
+	// Update workflow with version data
+	workflow.Graph = v.Graph
+	workflow.Variables = v.Variables
+	workflow.Version = workflow.Version + 1 // Still increment version
+	workflow.UpdatedAt = time.Now()
+
+	if err := s.repo.Update(ctx, workflow); err != nil {
+		return nil, fmt.Errorf("failed to rollback workflow: %w", err)
+	}
+
+	// Create new version record for rollback
+	newVersion := &types.WorkflowVersion{
+		ID:          uuid.New().String(),
+		WorkflowID:  id,
+		Version:     workflow.Version,
+		Graph:       v.Graph,
+		Variables:   v.Variables,
+		Description: fmt.Sprintf("Rollback to version %d", version),
+		CreatedAt:   time.Now(),
+	}
+	s.repo.CreateVersion(ctx, newVersion)
+
+	return workflow, nil
+}
+
+// Clone clones a workflow template
+func (s *WorkflowService) Clone(ctx context.Context, id string, req *types.WorkflowCloneRequest, userID string) (*types.WorkflowTemplate, error) {
+	workflow, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("workflow not found: %w", err)
+	}
+
+	// Check permission (can clone public workflows)
+	if workflow.UserID != userID && !workflow.IsPublic {
+		return nil, fmt.Errorf("permission denied")
+	}
+
+	// Create new workflow based on existing
+	newWorkflow := &types.WorkflowTemplate{
+		ID:          uuid.New().String(),
+		UserID:      userID,
+		WorkbenchID: req.WorkbenchID,
+		Name:        req.Name,
+		Category:    workflow.Category,
+		Description: req.Description,
+		Graph:       workflow.Graph,
+		Variables:   workflow.Variables,
+		Version:     1,
+		IsPublic:    false,
+		Status:      types.WorkflowStatusDraft,
+		CreatedAt:   time.Now(),
+		UpdatedAt:   time.Now(),
+	}
+
+	if err := s.repo.Create(ctx, newWorkflow); err != nil {
+		return nil, fmt.Errorf("failed to clone workflow: %w", err)
+	}
+
+	// Create initial version
+	version := &types.WorkflowVersion{
+		ID:          uuid.New().String(),
+		WorkflowID:  newWorkflow.ID,
+		Version:     1,
+		Graph:       workflow.Graph,
+		Variables:   workflow.Variables,
+		Description: fmt.Sprintf("Cloned from workflow %s", id),
+		CreatedAt:   time.Now(),
+	}
+	s.repo.CreateVersion(ctx, version)
+
+	return newWorkflow, nil
+}
+
+// Execute executes a workflow
+func (s *WorkflowService) Execute(ctx context.Context, id string, req *types.WorkflowExecuteRequest, userID string) (*types.WorkflowExecution, error) {
+	workflow, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("workflow not found: %w", err)
+	}
+
+	// Check permission
+	if workflow.UserID != userID && !workflow.IsPublic {
+		return nil, fmt.Errorf("permission denied")
+	}
+
+	// Can only execute published workflows
+	if workflow.Status != types.WorkflowStatusPublished {
+		return nil, fmt.Errorf("can only execute published workflows")
+	}
+
+	execution := &types.WorkflowExecution{
+		ID:         uuid.New().String(),
+		WorkflowID: id,
+		UserID:     userID,
+		Input:      req.Input,
+		Status:     types.WorkflowExecutionStatusPending,
+		CreatedAt:  time.Now(),
+		UpdatedAt:  time.Now(),
+	}
+
+	if err := s.repo.CreateExecution(ctx, execution); err != nil {
+		return nil, fmt.Errorf("failed to create execution: %w", err)
+	}
+
+	// TODO: Trigger actual workflow execution
+	// This would integrate with the workflow engine
+
+	return execution, nil
+}
+
+// GetExecution retrieves a workflow execution
+func (s *WorkflowService) GetExecution(ctx context.Context, executionID string, userID string) (*types.WorkflowExecution, error) {
+	execution, err := s.repo.GetExecution(ctx, executionID)
+	if err != nil {
+		return nil, fmt.Errorf("execution not found: %w", err)
+	}
+
+	// Check permission
+	if execution.UserID != userID {
+		return nil, fmt.Errorf("permission denied")
+	}
+
+	return execution, nil
+}
+
+// ListExecutions lists workflow executions
+func (s *WorkflowService) ListExecutions(ctx context.Context, workflowID string, userID string, limit int) ([]*types.WorkflowExecution, error) {
+	return s.repo.ListExecutions(ctx, workflowID, userID, limit)
+}
+
+// GetStats gets workflow statistics
+func (s *WorkflowService) GetStats(ctx context.Context, userID string) (*types.WorkflowStats, error) {
+	workflows, err := s.repo.List(ctx, userID, "", "")
+	if err != nil {
+		return nil, err
+	}
+
+	stats := &types.WorkflowStats{
+		Total:    len(workflows),
+		ByStatus: make(map[string]int),
+		ByCategory: make(map[string]int),
+	}
+
+	for _, w := range workflows {
+		stats.ByStatus[w.Status]++
+		stats.ByCategory[w.Category]++
+		if w.IsPublic {
+			stats.Public++
+		}
+	}
+
+	return stats, nil
+}
+
+// validateWorkflow validates a workflow before publishing
+func (s *WorkflowService) validateWorkflow(workflow *types.WorkflowTemplate) error {
+	if workflow.Name == "" {
+		return fmt.Errorf("workflow name is required")
+	}
+	if workflow.Graph == nil || len(workflow.Graph) == 0 {
+		return fmt.Errorf("workflow graph is required")
+	}
+	// TODO: Add more validation logic
+	return nil
+}
+
+// AutoMigrate runs database migration
+func (s *WorkflowService) AutoMigrate() error {
+	return s.repo.AutoMigrate()
+}

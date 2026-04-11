@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gaas-services-config
+  namespace: gaas-platform
+data:
+  # 微服务地址配置
+  USER_SVC_URL: "http://gaas-user-svc:8080"
+  PROJECT_SVC_URL: "http://gaas-project-svc:8080"
+  WORKSPACE_SVC_URL: "http://gaas-workspace-svc:8080"
+  BILLING_SVC_URL: "http://gaas-billing-svc:8080"
+  ADMIN_SVC_URL: "http://gaas-admin-svc:8080"
+  WORKFLOW_SVC_URL: "http://gaas-workflow-svc:8080"
+  MINER_SVC_URL: "http://gaas-miner-svc:8080"
+  TOKEN_SVC_URL: "http://gaas-token-svc:8080"
+  GATEWAY_SVC_URL: "http://gaas-gateway:8080"
+  KEYCLOAK_SVC_URL: "http://keycloak:8080"
+
+  # 服务发现配置
+  SERVICE_DISCOVERY_ENABLED: "true"
+  SERVICE_MESH_ENABLED: "false"
+
+  # 超时和重试配置
+  HTTP_TIMEOUT: "30s"
+  HTTP_RETRY_COUNT: "3"
+  HTTP_RETRY_DELAY: "1s"
+
+  # 健康检查配置
+  HEALTH_CHECK_INTERVAL: "10s"
+  HEALTH_CHECK_TIMEOUT: "5s"

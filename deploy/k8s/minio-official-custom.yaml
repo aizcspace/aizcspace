@@ -1,0 +1,123 @@
+# 基于官方 values.yaml 修改的 MinIO 配置
+
+tenant:
+  name: myminio
+
+  image:
+    repository: quay.io/minio/minio
+    tag: RELEASE.2025-04-08T15-41-24Z
+    pullPolicy: IfNotPresent
+
+  imagePullSecret: {}
+  initContainers: []
+  sideCars: {}
+  scheduler: {}
+
+  # Root 凭证配置
+  configSecret:
+    name: myminio-env-configuration
+    accessKey: minio
+    secretKey: minio123
+
+  poolsMetadata:
+    annotations: {}
+    labels: {}
+
+  # 存储池配置
+  pools:
+    - servers: 4
+      name: pool-0
+      volumesPerServer: 4
+      size: 10Gi
+
+  # 挂载配置
+  mountPath: /export
+  subPath: /data
+
+  # 安全上下文
+  securityContext:
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    runAsNonRoot: true
+
+  containerSecurityContext:
+    runAsUser: 1000
+    runAsGroup: 1000
+    runAsNonRoot: true
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+    seccompProfile:
+      type: RuntimeDefault
+
+  # 证书配置 - 禁用内部 HTTPS
+  certificate:
+    requestAutoCert: false
+    certConfig: {}
+
+  # 功能配置 - 关键：配置自定义域名
+  features:
+    bucketDNS: false
+    domains:
+      minio:
+        - s3.aizcspace.com
+      console: console-s3.aizcspace.com
+    enableSFTP: false
+
+  buckets: []
+  users: []
+  podManagementPolicy: Parallel
+  liveness: {}
+  readiness: {}
+  startup: {}
+  lifecycle: {}
+  exposeServices: {}
+  serviceAccountName: ""
+  prometheusOperator: false
+  logging: {}
+  serviceMetadata: {}
+  env: []
+  priorityClassName: ""
+  additionalVolumes: []
+  additionalVolumeMounts: []
+
+# Ingress 配置 - 关键：启用并配置域名
+ingress:
+  api:
+    enabled: true
+    ingressClassName: "traefik"
+    labels:
+      app: minio
+      component: s3-api
+    annotations:
+      cert-manager.io/cluster-issuer: cloudflare-dns01
+      traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+      traefik.ingress.kubernetes.io/router.tls: "true"
+    tls:
+      - hosts:
+          - s3.aizcspace.com
+        secretName: minio-s3-tls
+    host: s3.aizcspace.com
+    path: /
+    pathType: Prefix
+  console:
+    enabled: true
+    ingressClassName: "traefik"
+    labels:
+      app: minio
+      component: console
+    annotations:
+      cert-manager.io/cluster-issuer: cloudflare-dns01
+      traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+      traefik.ingress.kubernetes.io/router.tls: "true"
+    tls:
+      - hosts:
+          - console-s3.aizcspace.com
+        secretName: minio-console-tls
+    host: console-s3.aizcspace.com
+    path: /
+    pathType: Prefix
+
+extraResources: []

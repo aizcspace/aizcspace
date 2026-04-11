@@ -1,0 +1,57 @@
+# 环境变量
+.env
+.env.local
+
+# 数据目录
+data/
+*.db
+*.sqlite
+
+# 日志
+logs/
+*.log
+
+# 临时文件
+tmp/
+temp/
+*.tmp
+
+# 加密密钥
+*.key
+*.pem
+*.crt
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# OpenClaw (大目录，排除)
+openclaw/
+openclaw.backup/
+
+# Docker
+docker-compose.override.yml
+
+# 构建产物
+dist/
+build/
+bin/
+*.exe
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# Go
+vendor/
+*.test
+*.out

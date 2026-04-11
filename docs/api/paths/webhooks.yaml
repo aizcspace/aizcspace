@@ -1,0 +1,320 @@
+openapi: 3.0.3
+info:
+  title: GAAS Platform API - Webhooks
+  version: 1.0.0
+
+paths:
+  /webhooks:
+    get:
+      summary: 获取Webhook列表
+      description: 获取用户的Webhook配置列表
+      tags:
+        - Webhooks
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: cursor
+          in: query
+          description: 分页游标
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: 每页数量
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Webhook列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 0
+                  message:
+                    type: string
+                    example: success
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        url:
+                          type: string
+                          format: uri
+                        events:
+                          type: array
+                          items:
+                            type: string
+                        status:
+                          type: string
+                          enum: [active, inactive]
+                        created_at:
+                          type: string
+                          format: date-time
+
+    post:
+      summary: 创建Webhook
+      description: 创建新的Webhook配置
+      tags:
+        - Webhooks
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                url:
+                  type: string
+                  format: uri
+                  description: Webhook接收URL
+                events:
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                      - user.created
+                      - user.updated
+                      - workspace.created
+                      - workspace.updated
+                      - workflow.executed
+                      - miner.registered
+                      - order.created
+                      - order.filled
+                      - token.transfer
+                      - invoice.paid
+                  description: 订阅的事件类型
+                secret:
+                  type: string
+                  description: 用于签名验证的密钥
+              required:
+                - url
+                - events
+            example:
+              url: "https://example.com/webhooks/gaas"
+              events:
+                - workflow.executed
+                - order.filled
+              secret: "whsec_1234567890abcdef"
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  url:
+                    type: string
+                  events:
+                    type: array
+                    items:
+                      type: string
+                  status:
+                    type: string
+                  secret:
+                    type: string
+
+  /webhooks/{id}:
+    get:
+      summary: 获取Webhook详情
+      description: 获取指定Webhook的详细信息
+      tags:
+        - Webhooks
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Webhook ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Webhook详情
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  url:
+                    type: string
+                  events:
+                    type: array
+                    items:
+                      type: string
+                  status:
+                    type: string
+                  created_at:
+                    type: string
+                    format: date-time
+                  stats:
+                    type: object
+                    properties:
+                      total_deliveries:
+                        type: integer
+                      successful_deliveries:
+                        type: integer
+                      failed_deliveries:
+                        type: integer
+
+    patch:
+      summary: 更新Webhook
+      description: 更新Webhook配置
+      tags:
+        - Webhooks
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Webhook ID
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                url:
+                  type: string
+                events:
+                  type: array
+                  items:
+                    type: string
+                status:
+                  type: string
+                  enum: [active, inactive]
+      responses:
+        '200':
+          description: 更新成功
+
+    delete:
+      summary: 删除Webhook
+      description: 删除Webhook配置
+      tags:
+        - Webhooks
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Webhook ID
+          schema:
+            type: string
+      responses:
+        '204':
+          description: 删除成功
+
+  /webhooks/events:
+    get:
+      summary: 获取事件类型列表
+      description: 获取所有可用的事件类型
+      tags:
+        - Webhooks
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: 事件类型列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        event:
+                          type: string
+                        description:
+                          type: string
+                        payload_schema:
+                          type: object
+
+  /webhooks/deliveries:
+    get:
+      summary: 获取投递记录
+      description: 获取Webhook的投递历史
+      tags:
+        - Webhooks
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: webhook_id
+          in: query
+          description: Webhook ID
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          description: 分页游标
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: 每页数量
+          schema:
+            type: integer
+            default: 20
+        - name: status
+          in: query
+          description: 按状态筛选
+          schema:
+            type: string
+            enum: [success, failed, pending]
+      responses:
+        '200':
+          description: 投递记录
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        webhook_id:
+                          type: string
+                        event:
+                          type: string
+                        status:
+                          type: string
+                        http_status:
+                          type: integer
+                        request_body:
+                          type: object
+                        response_body:
+                          type: string
+                        error_message:
+                          type: string
+                        created_at:
+                          type: string
+                          format: date-time
+                        completed_at:
+                          type: string
+                          format: date-time

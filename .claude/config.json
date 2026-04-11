@@ -1,0 +1,134 @@
+{
+  "projectName": "GAAS Platform",
+  "projectType": "decentralized-ai-ecosystem",
+  "description": "General AI Application Service - 去中心化 AI 生态平台，三端统一架构（Web + Edge + Desktop）",
+  "version": "2.0.0",
+  "lastUpdated": "2026-04-07",
+
+  "techStack": {
+    "backend": {
+      "language": "Go",
+      "version": "1.24",
+      "framework": "Gin 1.11",
+      "database": "PostgreSQL 15",
+      "cache": "Redis 7",
+      "storage": "MinIO",
+      "messageQueue": "NATS 1.49",
+      "orm": "GORM",
+      "logging": "zap",
+      "container": "Docker + Kubernetes (client-go 0.29)"
+    },
+    "frontend": {
+      "framework": "React 19.1.1",
+      "language": "TypeScript 5.8.3",
+      "buildTool": "Vite 7.1.2",
+      "router": "React Router 7.9.1",
+      "stateManagement": "Zustand 5.0.3 + TanStack Query 5.74.0",
+      "ui": "shadcn/ui + Radix UI + Tailwind CSS 3.4.17",
+      "animation": "Framer Motion 11.0.3",
+      "workflow": "React Flow 11.11",
+      "web3": "Wagmi 2.17 + Viem 2.37 + @aptos-labs/ts-sdk 1.22"
+    },
+    "blockchain": {
+      "chain": "Aptos",
+      "language": "Move",
+      "sdk": "@aptos-labs/ts-sdk 1.22"
+    },
+    "aiGateway": {
+      "gateway": "Bifrost + LiteLLM",
+      "endpoint": "http://192.168.15.239:4000",
+      "defaultModel": "kimi-k2.5"
+    }
+  },
+
+  "architecture": {
+    "pattern": "Clean Architecture + Feature-based",
+    "backend": {
+      "structure": "Clean Architecture",
+      "layers": ["handler", "service", "repository", "model", "dto"],
+      "entryPoints": ["server", "gateway", "marketplace-svc", "miner-svc", "token-svc", "user-svc", "workflow-svc"]
+    },
+    "frontend": {
+      "structure": "Feature-based",
+      "port": 3003
+    },
+    "multiPlatform": ["Web (React 19)", "Edge-Host (ARM64)", "Desktop (Tauri 2)", "Mobile"]
+  },
+
+  "backendModules": {
+    "total": 58,
+    "coreInfra": ["auth", "config", "gateway", "api", "common", "shared", "domain", "interfaces", "i18n", "eventbus"],
+    "aiCapability": ["aizc", "rag", "knowledge", "workflow", "flowengine", "rl", "federated", "agent", "openclaw"],
+    "marketplace": ["marketplace", "agent_marketplace", "modelmarket", "talent", "skill", "hub"],
+    "blockchain": ["dex", "matching", "token", "wallet", "launchpad", "oracle", "protocol", "rewards", "payment", "investment"],
+    "workbench": ["financial", "video", "ecommerce", "ecommerce-workbench", "marketing", "workspace", "projects"],
+    "mining": ["miner", "usage", "billing", "store"],
+    "community": ["forum", "community", "organization", "activity", "ad"],
+    "edge": ["edge-host", "vphone", "harvester", "http402"],
+    "management": ["admin", "user", "apikey", "kyc", "organization"]
+  },
+
+  "frontendModules": {
+    "note": "frontend/src/features/ 下约90+个功能目录",
+    "core": ["auth", "console", "workspace", "workflow", "dex", "wallet", "token-economy", "launchpad"],
+    "marketplace": ["marketplace", "modelmarket", "mcp", "skill", "talent", "ai-models", "ai-agents"],
+    "workbench": ["finance", "video", "aizc", "rag", "cliproxy"],
+    "community": ["forum", "community", "notifications", "chat"],
+    "system": ["admin", "organization", "personal", "settings", "routing-stats", "exchange-rates"],
+    "misc": ["mentoring", "learning", "investment", "governance", "analytics"]
+  },
+
+  "contracts": {
+    "language": "Move",
+    "chain": "Aptos",
+    "modules": ["agent", "dex", "ecommerce", "escrow", "federated", "governance", "launchpad", "marketplace", "oracle", "payment", "staking", "token", "x402"]
+  },
+
+  "edgeHost": {
+    "description": "ARM64 边缘计算节点",
+    "components": ["cliproxyapi", "frpc", "models", "openclaw", "vphone-controller"]
+  },
+
+  "services": {
+    "vectorDB": "Weaviate @ http://10.54.0.17:8080",
+    "embedding": "BGE-M3 @ http://10.54.0.17:8010/v1/embeddings",
+    "rerank": "BGE-Rerank @ http://10.54.0.17:8004/rerank",
+    "crawler": "Firecrawl @ http://192.168.15.237:3002",
+    "search": "SearXNG @ http://192.168.15.237:8080",
+    "agentPlatform": "DeerFlow (Docker Compose)"
+  },
+
+  "conventions": {
+    "naming": {
+      "files": "kebab-case",
+      "components": "PascalCase",
+      "functions": "camelCase",
+      "constants": "UPPER_SNAKE_CASE",
+      "goPackages": "lowercase-single-word"
+    },
+    "git": {
+      "branch": "feature/xxx, fix/xxx, refactor/xxx, hotfix/xxx",
+      "commit": "type(scope): message (Conventional Commits)"
+    },
+    "ports": {
+      "frontend": 3003,
+      "backendGateway": 8051,
+      "marketGateway": 8083,
+      "aiRouter": 8052,
+      "perpetual": 8006
+    },
+    "codeStyle": {
+      "go": "see .claude/rules/go.md",
+      "typescript": "see .claude/rules/typescript.md",
+      "move": "see .claude/rules/move.md"
+    }
+  },
+
+  "development": {
+    "status": "Phase 1 核心服务 + Phase 4 金融工作台 MVP",
+    "overallCompletion": "~35%",
+    "p0Priorities": ["矿工中心重构", "工作流引擎实现", "DEX撮合引擎"],
+    "p1Priorities": ["RAG引擎完善", "视频工作台", "智能合约开发"],
+    "references": "references/ 目录含33个开源参考项目 (~5.7GB)"
+  }
+}

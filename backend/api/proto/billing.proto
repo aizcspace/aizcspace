@@ -1,0 +1,70 @@
+syntax = "proto3";
+
+package billing;
+
+option go_package = "gaas-platform/backend/api/proto/billingpb";
+
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+// BillingService 计费服务
+service BillingService {
+  // HealthCheck 健康检查
+  rpc HealthCheck(google.protobuf.Empty) returns (HealthResponse);
+
+  // GetStatus 获取服务状态
+  rpc GetStatus(google.protobuf.Empty) returns (StatusResponse);
+
+  // GetBalance 获取余额
+  rpc GetBalance(GetBalanceRequest) returns (BalanceResponse);
+
+  // CreateTransaction 创建交易
+  rpc CreateTransaction(CreateTransactionRequest) returns (TransactionResponse);
+}
+
+// HealthResponse 健康检查响应
+message HealthResponse {
+  string status = 1;
+  string service = 2;
+  string version = 3;
+}
+
+// StatusResponse 状态响应
+message StatusResponse {
+  string service = 1;
+  string version = 2;
+  int64 uptime = 3;
+}
+
+// GetBalanceRequest 获取余额请求
+message GetBalanceRequest {
+  string user_id = 1;
+  string currency = 2;
+}
+
+// BalanceResponse 余额响应
+message BalanceResponse {
+  string user_id = 1;
+  string currency = 2;
+  double balance = 3;
+  google.protobuf.Timestamp updated_at = 4;
+}
+
+// CreateTransactionRequest 创建交易请求
+message CreateTransactionRequest {
+  string user_id = 1;
+  string type = 2;
+  double amount = 3;
+  string currency = 4;
+  string description = 5;
+}
+
+// TransactionResponse 交易响应
+message TransactionResponse {
+  string id = 1;
+  string user_id = 2;
+  string type = 3;
+  double amount = 4;
+  string status = 5;
+  google.protobuf.Timestamp created_at = 6;
+}

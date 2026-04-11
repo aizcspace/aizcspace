@@ -1,0 +1,484 @@
+# GAAS Platform Helm Values
+# 全局配置和所有组件的默认值
+
+## 全局配置
+global:
+  # 域名配置
+  domain: aizcspace.com
+
+  # 镜像仓库
+  imageRegistry: docker.io
+  imagePullSecrets: []
+
+  # 存储类
+  storageClass: fast-ssd
+
+  # 时区
+  timezone: UTC
+
+  # 环境
+  environment: production
+
+## Backend API 服务
+backend:
+  enabled: true
+  replicaCount: 3
+
+  image:
+    repository: aizcspace/gaas-backend
+    tag: "latest"
+    pullPolicy: IfNotPresent
+
+  service:
+    type: ClusterIP
+    port: 8080
+
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: 2000m
+      memory: 4Gi
+
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+
+  env:
+    - name: GO_ENV
+      value: "production"
+    - name: LOG_LEVEL
+      value: "info"
+    - name: SERVER_PORT
+      value: "8080"
+
+  # 健康检查
+  livenessProbe:
+    httpGet:
+      path: /health
+      port: 8080
+    initialDelaySeconds: 30
+    periodSeconds: 10
+
+  readinessProbe:
+    httpGet:
+      path: /ready
+      port: 8080
+    initialDelaySeconds: 10
+    periodSeconds: 5
+
+## Frontend 应用
+frontend:
+  enabled: true
+  replicaCount: 2
+
+  image:
+    repository: aizcspace/gaas-frontend
+    tag: "latest"
+    pullPolicy: IfNotPresent
+
+  service:
+    type: ClusterIP
+    port: 80
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 70
+
+## PostgreSQL 数据库
+postgresql:
+  enabled: true
+  auth:
+    username: gaas
+    password: changeme
+    database: gaas
+    postgresPassword: changeme
+
+  primary:
+    persistence:
+      enabled: true
+      size: 100Gi
+      storageClass: fast-ssd
+
+    resources:
+      requests:
+        cpu: 1000m
+        memory: 2Gi
+      limits:
+        cpu: 4000m
+        memory: 8Gi
+
+    # PostgreSQL 配置
+    extendedConfiguration: |
+      max_connections = 200
+      shared_buffers = 2GB
+      effective_cache_size = 6GB
+      maintenance_work_mem = 512MB
+      checkpoint_completion_target = 0.9
+      wal_buffers = 16MB
+      default_statistics_target = 100
+      random_page_cost = 1.1
+      effective_io_concurrency = 200
+      work_mem = 10485kB
+      min_wal_size = 1GB
+      max_wal_size = 4GB
+
+## Redis 缓存
+redis:
+  enabled: true
+  architecture: standalone
+  auth:
+    enabled: true
+    password: changeme
+
+  master:
+    persistence:
+      enabled: true
+      size: 10Gi
+      storageClass: fast-ssd
+
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 500m
+        memory: 1Gi
+
+## MinIO 对象存储
+minio:
+  enabled: true
+  mode: standalone
+
+  rootUser: admin
+  rootPassword: changeme
+
+  persistence:
+    enabled: true
+    size: 500Gi
+    storageClass: standard
+
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: 2000m
+      memory: 4Gi
+
+  # 默认 Buckets
+  buckets:
+    - name: gaas
+      policy: none
+      purge: false
+    - name: models
+      policy: download
+      purge: false
+    - name: workflows
+      policy: none
+      purge: false
+
+## NATS 消息队列
+nats:
+  enabled: true
+
+  nats:
+    jetstream:
+      enabled: true
+      memStorage:
+        enabled: true
+        size: 10Gi
+      fileStorage:
+        enabled: true
+        size: 50Gi
+        storageClass: fast-ssd
+
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: 2000m
+      memory: 4Gi
+
+## LiteLLM AI 路由
+litellm:
+  enabled: true
+  replicaCount: 2
+
+  image:
+    repository: ghcr.io/berriai/litellm
+    tag: "latest"
+    pullPolicy: IfNotPresent
+
+  service:
+    type: ClusterIP
+    port: 4000
+
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: 2000m
+      memory: 4Gi
+
+  # LiteLLM 配置
+  config:
+    general_settings:
+      master_key: sk-1234
+      database_url: postgresql://gaas:changeme@postgresql:5432/litellm
+
+    model_list:
+      - model_name: gpt-4
+        litellm_params:
+          model: openai/gpt-4
+          api_key: ${OPENAI_API_KEY}
+
+      - model_name: claude-3-opus
+        litellm_params:
+          model: anthropic/claude-3-opus-20240229
+          api_key: ${ANTHROPIC_API_KEY}
+
+      - model_name: gemini-pro
+        litellm_params:
+          model: gemini/gemini-pro
+          api_key: ${GOOGLE_API_KEY}
+
+## Aptos 区块链节点（可选）
+aptos:
+  enabled: false
+
+  image:
+    repository: aptoslabs/validator
+    tag: "latest"
+
+  service:
+    type: ClusterIP
+    port: 8080
+
+  persistence:
+    enabled: true
+    size: 1000Gi
+    storageClass: fast-ssd
+
+  resources:
+    requests:
+      cpu: 2000m
+      memory: 8Gi
+    limits:
+      cpu: 8000m
+      memory: 32Gi
+
+## Ingress 配置
+ingress:
+  enabled: true
+  className: nginx
+
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "100m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+
+  hosts:
+    - host: api.aizcspace.com
+      paths:
+        - path: /
+          pathType: Prefix
+          backend:
+            service:
+              name: backend
+              port: 8080
+
+    - host: aizcspace.com
+      paths:
+        - path: /
+          pathType: Prefix
+          backend:
+            service:
+              name: frontend
+              port: 80
+
+    - host: auth.aizcspace.com
+      paths:
+        - path: /
+          pathType: Prefix
+          backend:
+            service:
+              name: keycloak
+              port: 8080
+
+    - host: litellm.aizcspace.com
+      paths:
+        - path: /
+          pathType: Prefix
+          backend:
+            service:
+              name: litellm
+              port: 4000
+
+  tls:
+    - secretName: gaas-tls
+      hosts:
+        - api.aizcspace.com
+        - aizcspace.com
+        - auth.aizcspace.com
+        - litellm.aizcspace.com
+
+## 监控配置
+monitoring:
+  enabled: true
+
+  prometheus:
+    enabled: true
+    retention: 30d
+    storageSize: 100Gi
+    storageClass: fast-ssd
+
+    resources:
+      requests:
+        cpu: 500m
+        memory: 2Gi
+      limits:
+        cpu: 2000m
+        memory: 8Gi
+
+  grafana:
+    enabled: true
+    adminPassword: changeme
+
+    persistence:
+      enabled: true
+      size: 10Gi
+
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 500m
+        memory: 1Gi
+
+    dashboards:
+      - gaas-overview
+      - gaas-backend
+      - gaas-miner
+      - gaas-token
+
+## 日志配置
+logging:
+  enabled: true
+
+  loki:
+    enabled: true
+    persistence:
+      enabled: true
+      size: 100Gi
+      storageClass: fast-ssd
+
+    resources:
+      requests:
+        cpu: 500m
+        memory: 1Gi
+      limits:
+        cpu: 2000m
+        memory: 4Gi
+
+## 备份配置
+backup:
+  enabled: true
+
+  schedule: "0 2 * * *"  # 每天凌晨2点
+
+  postgresql:
+    enabled: true
+    retention: 30  # 保留30天
+    storageClass: standard
+    storageSize: 200Gi
+
+  minio:
+    enabled: true
+    retention: 30
+    storageClass: standard
+    storageSize: 1000Gi
+
+## 网络策略
+networkPolicy:
+  enabled: true
+
+  policyTypes:
+    - Ingress
+    - Egress
+
+  ingress:
+    - from:
+      - namespaceSelector:
+          matchLabels:
+            name: ingress-nginx
+      ports:
+      - protocol: TCP
+        port: 8080
+      - protocol: TCP
+        port: 80
+
+## Pod 安全策略
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+    - ALL
+  readOnlyRootFilesystem: false
+
+## 服务账户
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+## RBAC
+rbac:
+  create: true
+
+## 节点选择器
+nodeSelector: {}
+
+## 容忍度
+tolerations: []
+
+## 亲和性
+affinity:
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values:
+                  - backend
+                  - frontend
+          topologyKey: kubernetes.io/hostname

@@ -1,0 +1,71 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ingestion-worker
+  namespace: gaas-platform
+  labels:
+    app: ingestion-worker
+    version: v1.2.2
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: ingestion-worker
+  template:
+    metadata:
+      labels:
+        app: ingestion-worker
+        version: v1.2.2
+    spec:
+      serviceAccountName: ingestion-worker
+      containers:
+        - name: ingestion-worker
+          image: registry.aizcspace.com/gaas/ingestion-worker:v1.2.2
+          imagePullPolicy: Always
+          envFrom:
+            - configMapRef:
+                name: ingestion-worker-config
+            - secretRef:
+                name: ingestion-worker-secrets
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "500m"
+            limits:
+              memory: "2Gi"
+              cpu: "2000m"
+          livenessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - "ps aux | grep '[i]ngestion-worker' || exit 1"
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          readinessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - "ps aux | grep '[i]ngestion-worker' || exit 1"
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ingestion-worker
+  namespace: gaas-platform
+  labels:
+    app: ingestion-worker

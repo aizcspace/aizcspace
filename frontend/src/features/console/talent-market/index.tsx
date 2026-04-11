@@ -1,0 +1,1 @@
+export { TalentMarketPage } from './TalentMarketPage';

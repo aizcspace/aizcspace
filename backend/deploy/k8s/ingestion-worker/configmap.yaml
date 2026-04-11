@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ingestion-worker-config
+  namespace: gaas-platform
+  labels:
+    app: ingestion-worker
+    version: v1.2.2
+data:
+  # Worker Configuration
+  WORKER_ID: "ingestion-worker-1"
+  LOG_LEVEL: "info"
+
+  # Weaviate Configuration
+  WEAVIATE_SCHEME: "http"
+  WEAVIATE_HOST: "10.54.0.17:8080"
+
+  # Workflow Service
+  WORKFLOW_SVC_URL: "http://gaas-workflow-svc.gaas-platform.svc.cluster.local:8080"
+
+  # MinIO Configuration (for document storage)
+  MINIO_ENDPOINT: "minio.gaas-platform.svc.cluster.local:9000"
+  MINIO_BUCKET: "documents"
+  MINIO_USE_SSL: "false"
+
+  # Embedding Configuration
+  EMBEDDING_MODEL: "text-embedding-3-small"
+  EMBEDDING_DIMENSIONS: "1536"
+
+  # Processing Configuration
+  MAX_CONCURRENT_JOBS: "5"
+  POLL_INTERVAL_SECONDS: "5"

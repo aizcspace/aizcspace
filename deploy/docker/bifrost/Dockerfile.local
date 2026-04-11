@@ -1,0 +1,54 @@
+# Bifrost AI Gateway Dockerfile (使用本地代码)
+FROM registry.aizcspace.com/gaas/golang:1.24-alpine AS builder
+
+WORKDIR /app
+
+# 安装依赖
+RUN apk add --no-cache git ca-certificates tzdata
+
+# 设置 Go 代理
+ENV GOPROXY=https://goproxy.cn,https://proxy.golang.org,direct
+ENV GOSUMDB=off
+
+# 复制本地 bifrost 代码
+COPY references/bifrost/ .
+
+# 下载依赖并编译
+RUN go mod download || true
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
+    go build -ldflags="-w -s" \
+    -o bifrost-gateway cmd/server/main.go 2>/dev/null || \
+    go build -ldflags="-w -s" \
+    -o bifrost-gateway main.go 2>/dev/null || \
+    go build -ldflags="-w -s" \
+    -o bifrost-gateway .
+
+# 运行时镜像
+FROM registry.aizcspace.com/gaas/alpine:3.19
+
+RUN apk --no-cache add ca-certificates tzdata curl
+
+# 创建非 root 用户
+RUN addgroup -g 1000 bifrost && \
+    adduser -D -u 1000 -G bifrost bifrost
+
+WORKDIR /app
+
+# 复制编译产物
+COPY --from=builder /app/bifrost-gateway .
+
+# 创建数据目录
+RUN mkdir -p /app/data && chown -R bifrost:bifrost /app
+
+# 切换到非 root 用户
+USER bifrost
+
+# 暴露端口
+EXPOSE 8080
+
+# 健康检查
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+    CMD wget --no-verbose --tries=1 --spider http://localhost:8080/health || exit 1
+
+# 启动命令
+CMD ["./bifrost-gateway"]

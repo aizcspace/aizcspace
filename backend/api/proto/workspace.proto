@@ -1,0 +1,203 @@
+syntax = "proto3";
+
+package workspace;
+
+option go_package = "gaas-platform/backend/api/proto/workspacepb";
+
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/struct.proto";
+
+// WorkspaceService 工作空间服务
+service WorkspaceService {
+  // HealthCheck 健康检查
+  rpc HealthCheck(google.protobuf.Empty) returns (HealthResponse);
+
+  // GetStatus 获取服务状态
+  rpc GetStatus(google.protobuf.Empty) returns (StatusResponse);
+
+  // CreateWorkspace 创建工作空间
+  rpc CreateWorkspace(CreateWorkspaceRequest) returns (WorkspaceResponse);
+
+  // GetWorkspace 获取工作空间
+  rpc GetWorkspace(GetWorkspaceRequest) returns (WorkspaceResponse);
+
+  // UpdateWorkspace 更新工作空间
+  rpc UpdateWorkspace(UpdateWorkspaceRequest) returns (WorkspaceResponse);
+
+  // DeleteWorkspace 删除工作空间
+  rpc DeleteWorkspace(DeleteWorkspaceRequest) returns (DeleteResponse);
+
+  // ListWorkspaces 列出工作空间
+  rpc ListWorkspaces(ListWorkspacesRequest) returns (ListWorkspacesResponse);
+
+  // AddCollaborator 添加协作者
+  rpc AddCollaborator(AddCollaboratorRequest) returns (CollaboratorResponse);
+
+  // RemoveCollaborator 移除协作者
+  rpc RemoveCollaborator(RemoveCollaboratorRequest) returns (DeleteResponse);
+
+  // ListCollaborators 列出协作者
+  rpc ListCollaborators(ListCollaboratorsRequest) returns (ListCollaboratorsResponse);
+
+  // SaveState 保存工作空间状态
+  rpc SaveState(SaveStateRequest) returns (StateResponse);
+
+  // GetState 获取工作空间状态
+  rpc GetState(GetStateRequest) returns (StateResponse);
+}
+
+// HealthResponse 健康检查响应
+message HealthResponse {
+  string status = 1;
+  string service = 2;
+  string version = 3;
+}
+
+// StatusResponse 状态响应
+message StatusResponse {
+  string service = 1;
+  string version = 2;
+  int64 uptime = 3;
+  int32 total_workspaces = 4;
+  int32 active_sessions = 5;
+}
+
+// CreateWorkspaceRequest 创建工作空间请求
+message CreateWorkspaceRequest {
+  string name = 1;
+  string description = 2;
+  string owner_id = 3;
+  string organization_id = 4;
+  string type = 5;
+  map<string, google.protobuf.Value> config = 6;
+}
+
+// GetWorkspaceRequest 获取工作空间请求
+message GetWorkspaceRequest {
+  string workspace_id = 1;
+}
+
+// UpdateWorkspaceRequest 更新工作空间请求
+message UpdateWorkspaceRequest {
+  string workspace_id = 1;
+  string name = 2;
+  string description = 3;
+  map<string, google.protobuf.Value> config = 4;
+  string status = 5;
+}
+
+// DeleteWorkspaceRequest 删除工作空间请求
+message DeleteWorkspaceRequest {
+  string workspace_id = 1;
+}
+
+// DeleteResponse 删除响应
+message DeleteResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+// ListWorkspacesRequest 列出工作空间请求
+message ListWorkspacesRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+  string owner_id = 3;
+  string organization_id = 4;
+  string type = 5;
+  string status = 6;
+}
+
+// ListWorkspacesResponse 列出工作空间响应
+message ListWorkspacesResponse {
+  repeated Workspace workspaces = 1;
+  int32 total = 2;
+}
+
+// WorkspaceResponse 工作空间响应
+message WorkspaceResponse {
+  Workspace workspace = 1;
+}
+
+// Workspace 工作空间定义
+message Workspace {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  string owner_id = 4;
+  string organization_id = 5;
+  string type = 6;
+  map<string, google.protobuf.Value> config = 7;
+  string status = 8;
+  google.protobuf.Timestamp last_accessed_at = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+}
+
+// AddCollaboratorRequest 添加协作者请求
+message AddCollaboratorRequest {
+  string workspace_id = 1;
+  string user_id = 2;
+  string role = 3;
+  map<string, google.protobuf.Value> permissions = 4;
+}
+
+// RemoveCollaboratorRequest 移除协作者请求
+message RemoveCollaboratorRequest {
+  string workspace_id = 1;
+  string user_id = 2;
+}
+
+// ListCollaboratorsRequest 列出协作者请求
+message ListCollaboratorsRequest {
+  string workspace_id = 1;
+}
+
+// ListCollaboratorsResponse 列出协作者响应
+message ListCollaboratorsResponse {
+  repeated Collaborator collaborators = 1;
+}
+
+// CollaboratorResponse 协作者响应
+message CollaboratorResponse {
+  Collaborator collaborator = 1;
+}
+
+// Collaborator 协作者定义
+message Collaborator {
+  string workspace_id = 1;
+  string user_id = 2;
+  string role = 3;
+  map<string, google.protobuf.Value> permissions = 4;
+  google.protobuf.Timestamp added_at = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+// SaveStateRequest 保存状态请求
+message SaveStateRequest {
+  string workspace_id = 1;
+  string session_id = 2;
+  map<string, google.protobuf.Value> state = 3;
+  string snapshot_name = 4;
+}
+
+// GetStateRequest 获取状态请求
+message GetStateRequest {
+  string workspace_id = 1;
+  string session_id = 2;
+}
+
+// StateResponse 状态响应
+message StateResponse {
+  WorkspaceState state = 1;
+}
+
+// WorkspaceState 工作空间状态
+message WorkspaceState {
+  string workspace_id = 1;
+  string session_id = 2;
+  map<string, google.protobuf.Value> state = 3;
+  string snapshot_name = 4;
+  string created_by = 5;
+  google.protobuf.Timestamp created_at = 6;
+}

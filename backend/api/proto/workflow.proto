@@ -1,0 +1,272 @@
+syntax = "proto3";
+
+package workflow;
+
+option go_package = "gaas-platform/backend/api/proto/workflowpb";
+
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/struct.proto";
+
+// WorkflowService 工作流服务
+service WorkflowService {
+  // HealthCheck 健康检查
+  rpc HealthCheck(google.protobuf.Empty) returns (HealthResponse);
+
+  // GetStatus 获取服务状态
+  rpc GetStatus(google.protobuf.Empty) returns (StatusResponse);
+
+  // CreateWorkflow 创建工作流
+  rpc CreateWorkflow(CreateWorkflowRequest) returns (WorkflowResponse);
+
+  // GetWorkflow 获取工作流
+  rpc GetWorkflow(GetWorkflowRequest) returns (WorkflowResponse);
+
+  // UpdateWorkflow 更新工作流
+  rpc UpdateWorkflow(UpdateWorkflowRequest) returns (WorkflowResponse);
+
+  // DeleteWorkflow 删除工作流
+  rpc DeleteWorkflow(DeleteWorkflowRequest) returns (DeleteResponse);
+
+  // ListWorkflows 列出工作流
+  rpc ListWorkflows(ListWorkflowsRequest) returns (ListWorkflowsResponse);
+
+  // ExecuteWorkflow 执行工作流
+  rpc ExecuteWorkflow(ExecuteWorkflowRequest) returns (ExecutionResponse);
+
+  // GetExecution 获取执行详情
+  rpc GetExecution(GetExecutionRequest) returns (ExecutionResponse);
+
+  // ListExecutions 列出执行记录
+  rpc ListExecutions(ListExecutionsRequest) returns (ListExecutionsResponse);
+
+  // CancelExecution 取消执行
+  rpc CancelExecution(CancelExecutionRequest) returns (CancelResponse);
+
+  // GetNodeTypes 获取节点类型
+  rpc GetNodeTypes(google.protobuf.Empty) returns (NodeTypesResponse);
+}
+
+// HealthResponse 健康检查响应
+message HealthResponse {
+  string status = 1;
+  string service = 2;
+  string version = 3;
+}
+
+// StatusResponse 状态响应
+message StatusResponse {
+  string service = 1;
+  string version = 2;
+  int64 uptime = 3;
+  int32 total_workflows = 4;
+  int32 active_executions = 5;
+}
+
+// CreateWorkflowRequest 创建工作流请求
+message CreateWorkflowRequest {
+  string name = 1;
+  string description = 2;
+  string owner_id = 3;
+  string organization_id = 4;
+  WorkflowDefinition definition = 5;
+}
+
+// GetWorkflowRequest 获取工作流请求
+message GetWorkflowRequest {
+  string workflow_id = 1;
+}
+
+// UpdateWorkflowRequest 更新工作流请求
+message UpdateWorkflowRequest {
+  string workflow_id = 1;
+  string name = 2;
+  string description = 3;
+  WorkflowDefinition definition = 4;
+  bool is_active = 5;
+}
+
+// DeleteWorkflowRequest 删除工作流请求
+message DeleteWorkflowRequest {
+  string workflow_id = 1;
+}
+
+// DeleteResponse 删除响应
+message DeleteResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+// ListWorkflowsRequest 列出工作流请求
+message ListWorkflowsRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+  string owner_id = 3;
+  string organization_id = 4;
+  bool is_active = 5;
+}
+
+// ListWorkflowsResponse 列出工作流响应
+message ListWorkflowsResponse {
+  repeated Workflow workflows = 1;
+  int32 total = 2;
+}
+
+// WorkflowResponse 工作流响应
+message WorkflowResponse {
+  Workflow workflow = 1;
+}
+
+// Workflow 工作流定义
+message Workflow {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  string owner_id = 4;
+  string organization_id = 5;
+  WorkflowDefinition definition = 6;
+  bool is_active = 7;
+  int64 execution_count = 8;
+  google.protobuf.Timestamp last_executed_at = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+}
+
+// WorkflowDefinition 工作流定义结构
+message WorkflowDefinition {
+  repeated Node nodes = 1;
+  repeated Edge edges = 2;
+  map<string, google.protobuf.Value> variables = 3;
+}
+
+// Node 工作流节点
+message Node {
+  string id = 1;
+  string type = 2;
+  string name = 3;
+  Position position = 4;
+  map<string, google.protobuf.Value> data = 5;
+}
+
+// Position 节点位置
+message Position {
+  double x = 1;
+  double y = 2;
+}
+
+// Edge 工作流边
+message Edge {
+  string id = 1;
+  string source = 2;
+  string target = 3;
+  string source_handle = 4;
+  string target_handle = 5;
+  string label = 6;
+}
+
+// ExecuteWorkflowRequest 执行工作流请求
+message ExecuteWorkflowRequest {
+  string workflow_id = 1;
+  string trigger_id = 2;
+  map<string, google.protobuf.Value> inputs = 3;
+  string trigger_type = 4;
+}
+
+// ExecutionResponse 执行响应
+message ExecutionResponse {
+  WorkflowExecution execution = 1;
+}
+
+// GetExecutionRequest 获取执行请求
+message GetExecutionRequest {
+  string execution_id = 1;
+}
+
+// ListExecutionsRequest 列出执行请求
+message ListExecutionsRequest {
+  string workflow_id = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+  string status = 4;
+}
+
+// ListExecutionsResponse 列出执行响应
+message ListExecutionsResponse {
+  repeated WorkflowExecution executions = 1;
+  int32 total = 2;
+}
+
+// CancelExecutionRequest 取消执行请求
+message CancelExecutionRequest {
+  string execution_id = 1;
+}
+
+// CancelResponse 取消响应
+message CancelResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+// WorkflowExecution 工作流执行
+message WorkflowExecution {
+  string id = 1;
+  string workflow_id = 2;
+  string trigger_id = 3;
+  string status = 4;
+  map<string, google.protobuf.Value> inputs = 5;
+  map<string, google.protobuf.Value> outputs = 6;
+  repeated NodeExecution node_executions = 7;
+  string error_message = 8;
+  google.protobuf.Timestamp started_at = 9;
+  google.protobuf.Timestamp completed_at = 10;
+  int32 duration_ms = 11;
+}
+
+// NodeExecution 节点执行
+message NodeExecution {
+  string node_id = 1;
+  string node_type = 2;
+  string status = 3;
+  map<string, google.protobuf.Value> inputs = 4;
+  map<string, google.protobuf.Value> outputs = 5;
+  string error_message = 6;
+  google.protobuf.Timestamp started_at = 7;
+  google.protobuf.Timestamp completed_at = 8;
+  int32 duration_ms = 9;
+}
+
+// NodeTypesResponse 节点类型响应
+message NodeTypesResponse {
+  repeated NodeType node_types = 1;
+}
+
+// NodeType 节点类型
+message NodeType {
+  string type = 1;
+  string name = 2;
+  string description = 3;
+  string category = 4;
+  string icon = 5;
+  string color = 6;
+  repeated Port input_ports = 7;
+  repeated Port output_ports = 8;
+  map<string, PropertySchema> properties = 9;
+}
+
+// Port 端口定义
+message Port {
+  string id = 1;
+  string name = 2;
+  string type = 3;
+  bool required = 4;
+}
+
+// PropertySchema 属性模式
+message PropertySchema {
+  string type = 1;
+  string label = 2;
+  string description = 3;
+  google.protobuf.Value default_value = 4;
+  bool required = 5;
+  repeated string options = 6;
+}

@@ -1,0 +1,418 @@
+// Package service provides RAG (Retrieval-Augmented Generation) functionality
+package service
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"gaas-platform/backend/internal/knowledge/domain"
+)
+
+// RAGService provides RAG functionality
+type RAGService struct {
+	kbRepo      domain.KnowledgeBaseRepository
+	docRepo     domain.DocumentRepository
+	chunkRepo   domain.ChunkRepository
+	vectorStore domain.VectorStore
+	embedding   EmbeddingService
+}
+
+// EmbeddingService defines embedding generation interface
+type EmbeddingService interface {
+	// GenerateEmbedding generates embedding for text
+	GenerateEmbedding(ctx context.Context, text string) ([]float32, error)
+	// GenerateEmbeddings generates embeddings for multiple texts
+	GenerateEmbeddings(ctx context.Context, texts []string) ([][]float32, error)
+}
+
+// NewRAGService creates a new RAG service
+func NewRAGService(
+	kbRepo domain.KnowledgeBaseRepository,
+	docRepo domain.DocumentRepository,
+	chunkRepo domain.ChunkRepository,
+	vectorStore domain.VectorStore,
+	embedding EmbeddingService,
+) *RAGService {
+	return &RAGService{
+		kbRepo:      kbRepo,
+		docRepo:     docRepo,
+		chunkRepo:   chunkRepo,
+		vectorStore: vectorStore,
+		embedding:   embedding,
+	}
+}
+
+// Search performs semantic search in a knowledge base
+func (s *RAGService) Search(ctx context.Context, req *SearchRequest) (*SearchResponse, error) {
+	startTime := time.Now()
+
+	// Verify knowledge base exists
+	kb, err := s.kbRepo.GetByID(ctx, req.KnowledgeBaseID)
+	if err != nil {
+		return nil, fmt.Errorf("knowledge base not found: %w", err)
+	}
+
+	// Use config defaults if not specified
+	topK := req.TopK
+	if topK <= 0 {
+		topK = kb.Config.RetrievalTopK
+	}
+	if topK <= 0 {
+		topK = 10
+	}
+
+	threshold := req.SimilarityThreshold
+	if threshold <= 0 {
+		threshold = kb.Config.SimilarityThreshold
+	}
+
+	// Generate query embedding
+	queryVector, err := s.embedding.GenerateEmbedding(ctx, req.Query)
+	if err != nil {
+		slog.Error("failed to generate query embedding", "error", err)
+		return nil, fmt.Errorf("failed to process query: %w", err)
+	}
+
+	// Search in vector store
+	vectorResults, err := s.vectorStore.Search(ctx, req.KnowledgeBaseID, queryVector, topK*2, threshold)
+	if err != nil {
+		slog.Error("vector search failed", "error", err)
+		return nil, fmt.Errorf("search failed: %w", err)
+	}
+
+	// Fetch chunk details
+	results := make([]*SearchResultItem, 0, len(vectorResults))
+	for _, vr := range vectorResults {
+		// Get chunk details
+		chunks, err := s.chunkRepo.GetByDocumentID(ctx, vr.DocID)
+		if err != nil {
+			slog.Warn("failed to get chunk details", "error", err, "doc_id", vr.DocID)
+			continue
+		}
+
+		// Find matching chunk
+		var chunk *domain.Chunk
+		for _, c := range chunks {
+			if c.ID == vr.ChunkID {
+				chunk = c
+				break
+			}
+		}
+		if chunk == nil {
+			continue
+		}
+
+		// Get document details
+		doc, err := s.docRepo.GetByID(ctx, vr.DocID)
+		if err != nil {
+			slog.Warn("failed to get document details", "error", err, "doc_id", vr.DocID)
+			continue
+		}
+
+		results = append(results, &SearchResultItem{
+			ChunkID:      chunk.ID,
+			DocumentID:   doc.ID,
+			DocumentName: doc.Name,
+			Content:      chunk.Content,
+			Score:        vr.Score,
+			Position:     chunk.Position,
+			Metadata:     chunk.Metadata,
+		})
+	}
+
+	// Rerank if enabled
+	if req.Rerank && kb.Config.RerankEnabled && len(results) > 0 {
+		results = s.rerankResults(req.Query, results)
+	}
+
+	// Limit to topK
+	if len(results) > topK {
+		results = results[:topK]
+	}
+
+	latency := time.Since(startTime).Milliseconds()
+
+	response := &SearchResponse{
+		Results: results,
+		Total:   len(results),
+		Query:   req.Query,
+		Latency: latency,
+	}
+
+	slog.Info("search completed",
+		"kb_id", req.KnowledgeBaseID,
+		"query", req.Query,
+		"results", len(results),
+		"latency_ms", latency,
+	)
+
+	return response, nil
+}
+
+// rerankResults reranks search results using cross-encoder
+func (s *RAGService) rerankResults(query string, results []*SearchResultItem) []*SearchResultItem {
+	// Simple reranking based on keyword matching
+	// In production, use a proper cross-encoder model
+	type scoredResult struct {
+		result *SearchResultItem
+		score  float64
+	}
+
+	scored := make([]scoredResult, 0, len(results))
+	for _, r := range results {
+		// Combine vector score with keyword match score
+		keywordScore := calculateKeywordScore(query, r.Content)
+		combinedScore := r.Score*0.7 + keywordScore*0.3
+
+		scored = append(scored, scoredResult{
+			result: r,
+			score:  combinedScore,
+		})
+	}
+
+	// Sort by combined score
+	for i := 0; i < len(scored)-1; i++ {
+		for j := i + 1; j < len(scored); j++ {
+			if scored[j].score > scored[i].score {
+				scored[i], scored[j] = scored[j], scored[i]
+			}
+		}
+	}
+
+	// Update results with rerank scores
+	reranked := make([]*SearchResultItem, 0, len(scored))
+	for _, s := range scored {
+		s.result.RerankScore = s.score
+		reranked = append(reranked, s.result)
+	}
+
+	return reranked
+}
+
+// calculateKeywordScore calculates keyword match score
+func calculateKeywordScore(query, content string) float64 {
+	// Simple keyword matching
+	// In production, use TF-IDF or BM25
+	queryWords := tokenize(query)
+	contentWords := tokenize(content)
+
+	if len(queryWords) == 0 {
+		return 0
+	}
+
+	matchCount := 0
+	contentWordSet := make(map[string]bool)
+	for _, w := range contentWords {
+		contentWordSet[w] = true
+	}
+
+	for _, qw := range queryWords {
+		if contentWordSet[qw] {
+			matchCount++
+		}
+	}
+
+	return float64(matchCount) / float64(len(queryWords))
+}
+
+// tokenize simple word tokenization
+func tokenize(text string) []string {
+	// Simple tokenization - split by spaces and remove punctuation
+	// In production, use proper NLP tokenization
+	words := make([]string, 0)
+	current := ""
+	for _, r := range text {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
+			current += string(r)
+		} else if current != "" {
+			words = append(words, current)
+			current = ""
+		}
+	}
+	if current != "" {
+		words = append(words, current)
+	}
+	return words
+}
+
+// QueryRequest represents RAG query request
+type QueryRequest struct {
+	KnowledgeBaseID string                 `json:"knowledge_base_id" binding:"required"`
+	Query           string                 `json:"query" binding:"required"`
+	TopK            int                    `json:"top_k,omitempty"`
+	SimilarityThreshold float64            `json:"similarity_threshold,omitempty"`
+	Rerank          bool                   `json:"rerank,omitempty"`
+	Filters         map[string]interface{} `json:"filters,omitempty"`
+	// LLM configuration
+	LLMConfig       *LLMConfig             `json:"llm_config,omitempty"`
+}
+
+// LLMConfig represents LLM configuration for generation
+type LLMConfig struct {
+	Model       string  `json:"model,omitempty"`
+	Temperature float64 `json:"temperature,omitempty"`
+	MaxTokens   int     `json:"max_tokens,omitempty"`
+	SystemPrompt string `json:"system_prompt,omitempty"`
+}
+
+// QueryResponse represents RAG query response
+type QueryResponse struct {
+	Answer      string              `json:"answer"`
+	Sources     []*SourceReference  `json:"sources"`
+	Query       string              `json:"query"`
+	Latency     int64               `json:"latency_ms"`
+	TokenUsage  TokenUsage          `json:"token_usage"`
+}
+
+// SourceReference represents a source reference
+type SourceReference struct {
+	DocumentID   string  `json:"document_id"`
+	DocumentName string  `json:"document_name"`
+	ChunkID      string  `json:"chunk_id"`
+	Content      string  `json:"content"`
+	Score        float64 `json:"score"`
+}
+
+// TokenUsage represents token usage
+type TokenUsage struct {
+	PromptTokens     int `json:"prompt_tokens"`
+	CompletionTokens int `json:"completion_tokens"`
+	TotalTokens      int `json:"total_tokens"`
+}
+
+// Query performs RAG query (retrieve + generate)
+func (s *RAGService) Query(ctx context.Context, req *QueryRequest) (*QueryResponse, error) {
+	startTime := time.Now()
+
+	// Step 1: Retrieve relevant chunks
+	searchReq := &SearchRequest{
+		KnowledgeBaseID:     req.KnowledgeBaseID,
+		Query:               req.Query,
+		TopK:                req.TopK,
+		SimilarityThreshold: req.SimilarityThreshold,
+		Rerank:              req.Rerank,
+		Filters:             req.Filters,
+	}
+
+	searchResp, err := s.Search(ctx, searchReq)
+	if err != nil {
+		return nil, err
+	}
+
+	// Step 2: Build context from retrieved chunks
+	context := buildContext(searchResp.Results)
+
+	// Step 3: Generate answer using LLM
+	// TODO: Integrate with LLM service
+	answer := fmt.Sprintf("Based on the retrieved information:\n\n%s", context)
+
+	// Build source references
+	sources := make([]*SourceReference, 0, len(searchResp.Results))
+	for _, r := range searchResp.Results {
+		sources = append(sources, &SourceReference{
+			DocumentID:   r.DocumentID,
+			DocumentName: r.DocumentName,
+			ChunkID:      r.ChunkID,
+			Content:      r.Content,
+			Score:        r.Score,
+		})
+	}
+
+	latency := time.Since(startTime).Milliseconds()
+
+	return &QueryResponse{
+		Answer:  answer,
+		Sources: sources,
+		Query:   req.Query,
+		Latency: latency,
+		TokenUsage: TokenUsage{
+			PromptTokens:     len(context) / 4, // Rough estimate
+			CompletionTokens: len(answer) / 4,
+			TotalTokens:      (len(context) + len(answer)) / 4,
+		},
+	}, nil
+}
+
+// buildContext builds context string from search results
+func buildContext(results []*SearchResultItem) string {
+	var context string
+	for i, r := range results {
+		context += fmt.Sprintf("[%d] From %s:\n%s\n\n", i+1, r.DocumentName, r.Content)
+	}
+	return context
+}
+
+// SimpleEmbeddingService provides simple embedding generation (placeholder)
+type SimpleEmbeddingService struct{}
+
+// NewSimpleEmbeddingService creates a simple embedding service
+func NewSimpleEmbeddingService() *SimpleEmbeddingService {
+	return &SimpleEmbeddingService{}
+}
+
+// GenerateEmbedding generates a simple embedding (placeholder implementation)
+func (s *SimpleEmbeddingService) GenerateEmbedding(ctx context.Context, text string) ([]float32, error) {
+	// This is a placeholder - in production, use a real embedding model
+	// e.g., OpenAI text-embedding-3-large, BGE-M3, etc.
+
+	// Generate a deterministic pseudo-random vector based on text hash
+	// This is NOT for production use
+	vector := make([]float32, 1536) // OpenAI embedding dimension
+	hash := hashString(text)
+
+	for i := 0; i < len(vector); i++ {
+		vector[i] = float32((hash + uint64(i)*31) % 1000) / 1000.0
+	}
+
+	// Normalize
+	norm := float32(0)
+	for _, v := range vector {
+		norm += v * v
+	}
+	norm = float32(sqrt(float64(norm)))
+	if norm > 0 {
+		for i := range vector {
+			vector[i] /= norm
+		}
+	}
+
+	return vector, nil
+}
+
+// GenerateEmbeddings generates embeddings for multiple texts
+func (s *SimpleEmbeddingService) GenerateEmbeddings(ctx context.Context, texts []string) ([][]float32, error) {
+	embeddings := make([][]float32, 0, len(texts))
+	for _, text := range texts {
+		emb, err := s.GenerateEmbedding(ctx, text)
+		if err != nil {
+			return nil, err
+		}
+		embeddings = append(embeddings, emb)
+	}
+	return embeddings, nil
+}
+
+// hashString generates a simple hash for a string
+func hashString(s string) uint64 {
+	h := uint64(5381)
+	for _, c := range s {
+		h = ((h << 5) + h) + uint64(c)
+	}
+	return h
+}
+
+func sqrt(x float64) float64 {
+	if x == 0 {
+		return 0
+	}
+	z := x
+	for i := 0; i < 10; i++ {
+		z = (z + x/z) / 2
+	}
+	return z
+}
+
+// Ensure SimpleEmbeddingService implements EmbeddingService
+var _ EmbeddingService = (*SimpleEmbeddingService)(nil)

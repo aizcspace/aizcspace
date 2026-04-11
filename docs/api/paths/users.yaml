@@ -1,0 +1,489 @@
+openapi: 3.0.3
+info:
+  title: GAAS Platform API - Users
+  version: 1.0.0
+
+paths:
+  /users:
+    get:
+      summary: 获取用户列表
+      description: 获取平台用户列表，支持分页和筛选
+      tags:
+        - Users
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: cursor
+          in: query
+          description: 分页游标
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: 每页数量 (默认20，最大100)
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+        - name: role
+          in: query
+          description: 按角色筛选
+          schema:
+            type: string
+            enum: [admin, member, guest]
+        - name: status
+          in: query
+          description: 按状态筛选
+          schema:
+            type: string
+            enum: [active, suspended, inactive]
+      responses:
+        '200':
+          description: 用户列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 0
+                  message:
+                    type: string
+                    example: success
+                  data:
+                    type: array
+                    items:
+                      $ref: '../schemas/User.yaml'
+                  pagination:
+                    type: object
+                    properties:
+                      has_more:
+                        type: boolean
+                      next_cursor:
+                        type: string
+                      total:
+                        type: integer
+              example:
+                code: 0
+                message: success
+                data:
+                  - id: "usr_2vN8fKjM4pL5tR7w"
+                    email: "user@example.com"
+                    username: "johndoe"
+                    avatar: "https://cdn.gaas.platform/avatars/usr_2vN8fKjM4pL5tR7w.png"
+                    wallet_address: "0x1234567890abcdef"
+                    role: member
+                    status: active
+                    created_at: "2024-01-15T08:30:00Z"
+                    updated_at: "2024-03-20T14:22:00Z"
+                pagination:
+                  has_more: true
+                  next_cursor: "abc123"
+                  total: 150
+        '401':
+          description: 未授权
+          content:
+            application/json:
+              schema:
+                $ref: '../openapi.yaml#/components/schemas/Error'
+
+    post:
+      summary: 创建用户
+      description: 管理员创建新用户
+      tags:
+        - Users
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                username:
+                  type: string
+                password:
+                  type: string
+                  format: password
+                role:
+                  type: string
+                  enum: [admin, member, guest]
+                  default: member
+              required:
+                - email
+                - password
+            example:
+              email: "newuser@example.com"
+              username: "newuser"
+              password: "SecurePass123!"
+              role: member
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '../openapi.yaml#/components/schemas/User'
+        '409':
+          description: 用户已存在
+          content:
+            application/json:
+              schema:
+                $ref: '../openapi.yaml#/components/schemas/Error'
+              example:
+                code: 409
+                message: "User already exists"
+
+  /users/{id}:
+    get:
+      summary: 获取指定用户信息
+      description: 根据用户ID获取详细信息
+      tags:
+        - Users
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 用户ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 用户信息
+          content:
+            application/json:
+              schema:
+                $ref: '../schemas/User.yaml'
+        '404':
+          description: 用户不存在
+          content:
+            application/json:
+              schema:
+                $ref: '../openapi.yaml#/components/schemas/Error'
+              example:
+                code: 404
+                message: "User not found"
+
+    patch:
+      summary: 更新用户信息
+      description: 更新指定用户的信息
+      tags:
+        - Users
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 用户ID
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username:
+                  type: string
+                avatar:
+                  type: string
+                role:
+                  type: string
+                  enum: [admin, member, guest]
+                status:
+                  type: string
+                  enum: [active, suspended, inactive]
+            example:
+              username: "updated_name"
+              role: admin
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: '../schemas/User.yaml'
+        '403':
+          description: 权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '../openapi.yaml#/components/schemas/Error'
+
+    delete:
+      summary: 删除用户
+      description: 删除指定用户（仅管理员）
+      tags:
+        - Users
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 用户ID
+          schema:
+            type: string
+      responses:
+        '204':
+          description: 删除成功
+        '403':
+          description: 权限不足
+
+  /users/me:
+    get:
+      summary: 获取当前用户信息
+      description: 获取当前登录用户的详细信息
+      tags:
+        - Users
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: 当前用户信息
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '../schemas/User.yaml'
+                  - type: object
+                    properties:
+                      api_key_count:
+                        type: integer
+                      workspace_count:
+                        type: integer
+                      subscription:
+                        type: object
+                        properties:
+                          plan:
+                            type: string
+                          status:
+                            type: string
+              example:
+                id: "usr_2vN8fKjM4pL5tR7w"
+                email: "user@example.com"
+                username: "johndoe"
+                avatar: "https://cdn.gaas.platform/avatars/usr_2vN8fKjM4pL5tR7w.png"
+                wallet_address: "0x1234567890abcdef"
+                role: member
+                status: active
+                api_key_count: 3
+                workspace_count: 5
+                subscription:
+                  plan: pro
+                  status: active
+                created_at: "2024-01-15T08:30:00Z"
+                updated_at: "2024-03-20T14:22:00Z"
+
+    patch:
+      summary: 更新当前用户信息
+      description: 更新当前登录用户的个人资料
+      tags:
+        - Users
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../schemas/User.yaml#/components/schemas/UserProfile'
+            example:
+              username: "johndoe_updated"
+              avatar: "https://cdn.gaas.platform/avatars/new.png"
+              bio: "AI enthusiast and developer"
+              website: "https://johndoe.dev"
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: '../schemas/User.yaml'
+
+  /users/me/profile:
+    get:
+      summary: 获取用户完整资料
+      description: 获取当前用户的完整公开资料
+      tags:
+        - Users
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: 用户完整资料
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '../schemas/User.yaml'
+                  stats:
+                    type: object
+                    properties:
+                      total_workspaces:
+                        type: integer
+                      total_workflows:
+                        type: integer
+                      total_miners:
+                        type: integer
+                      total_earnings:
+                        type: string
+                  badges:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        name:
+                          type: string
+                        icon:
+                          type: string
+
+  /users/me/api-keys:
+    get:
+      summary: 获取API密钥列表
+      description: 获取当前用户的所有API密钥
+      tags:
+        - Users
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: API密钥列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '../schemas/User.yaml#/components/schemas/ApiKey'
+
+    post:
+      summary: 创建API密钥
+      description: 创建新的API密钥
+      tags:
+        - Users
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                permissions:
+                  type: array
+                  items:
+                    type: string
+                expires_at:
+                  type: string
+                  format: date-time
+              required:
+                - name
+            example:
+              name: "Production API Key"
+              permissions: ["read", "write"]
+              expires_at: "2025-01-01T00:00:00Z"
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  api_key:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      name:
+                        type: string
+                      key:
+                        type: string
+                      permissions:
+                        type: array
+                        items:
+                          type: string
+                      created_at:
+                        type: string
+                        format: date-time
+
+    delete:
+      summary: 删除API密钥
+      description: 删除指定的API密钥
+      tags:
+        - Users
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                key_id:
+                  type: string
+              required:
+                - key_id
+      responses:
+        '204':
+          description: 删除成功
+
+  /users/me/billing:
+    get:
+      summary: 获取用户账单信息
+      description: 获取当前用户的账单和订阅信息
+      tags:
+        - Users
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: 账单信息
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  subscription:
+                    $ref: '../openapi.yaml#/components/schemas/Subscription'
+                  payment_methods:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        type:
+                          type: string
+                        last4:
+                          type: string
+                        brand:
+                          type: string
+                  balance:
+                    type: object
+                    properties:
+                      aizc:
+                        type: string
+                      ait:
+                        type: string

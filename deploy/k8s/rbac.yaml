@@ -1,0 +1,6 @@
+E0402 22:47:47.716225  998399 memcache.go:287] couldn't get resource list for acme.cloudflare.webhook/v1alpha1: the server is currently unable to handle the request
+E0402 22:47:47.931876  998399 memcache.go:121] couldn't get resource list for acme.cloudflare.webhook/v1alpha1: the server is currently unable to handle the request
+E0402 22:47:47.979606  998399 memcache.go:121] couldn't get resource list for acme.cloudflare.webhook/v1alpha1: the server is currently unable to handle the request
+E0402 22:47:48.136240  998399 memcache.go:121] couldn't get resource list for acme.cloudflare.webhook/v1alpha1: the server is currently unable to handle the request
+E0402 22:47:48.285759  998399 memcache.go:121] couldn't get resource list for acme.cloudflare.webhook/v1alpha1: the server is currently unable to handle the request
+error: the server doesn't have a resource type "rbac"

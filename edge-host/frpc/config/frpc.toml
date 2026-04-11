@@ -1,0 +1,104 @@
+# FRPC 配置文件 - 边缘主机内网穿透客户端
+# 根据 frp v0.66+ TOML 格式编写
+
+# ===== 全局配置 =====
+
+# FRP 服务器地址
+serverAddr = "frps.gaas.ai"
+# FRP 服务器端口
+serverPort = 7000
+
+# 心跳配置
+# 发送心跳的时间间隔（秒），设置为 -1 禁用心跳
+transport.heartbeatInterval = 30
+# 心跳超时时间（秒），设置为 -1 禁用心跳
+transport.heartbeatTimeout = 90
+
+# 连接池配置
+# 预建立的连接数，默认值为 0
+transport.poolCount = 5
+
+# TLS 配置
+# 启用 TLS，默认值为 true
+transport.tls.enable = true
+
+# 认证配置
+# 认证方式：token, oidc
+auth.method = "token"
+# 认证 Token（请替换为你的实际 Token）
+auth.token = "your-frp-token-here"
+
+# 日志配置
+log.to = "/logs/frpc.log"
+log.level = "info"
+log.maxDays = 3
+
+# 客户端标识
+# clientID = "edge-host-001"
+# user = "gaas"
+
+# ===== 代理配置 =====
+
+# CLIProxyAPI HTTP 代理
+[[proxies]]
+name = "cliproxyapi"
+type = "http"
+localIP = "127.0.0.1"
+localPort = 8080
+subdomain = "cliproxyapi"
+customDomains = ["cliproxyapi.gaas.ai"]
+# HTTP 认证
+httpUser = "admin"
+httpPassword = "admin"
+# 请求头重写
+hostHeaderRewrite = "cliproxyapi.gaas.ai"
+# 健康检查
+[proxies.healthCheck]
+type = "http"
+path = "/health"
+intervalSeconds = 10
+maxFailed = 3
+timeoutSeconds = 3
+# 请求头设置
+[proxies.healthCheck.httpHeaders]
+name = "X-Health-Check"
+value = "frp"
+
+# OpenClaw API
+[[proxies]]
+name = "openclaw"
+type = "http"
+localIP = "127.0.0.1"
+localPort = 8081
+subdomain = "openclaw"
+customDomains = ["openclaw.gaas.ai"]
+# 健康检查
+[proxies.healthCheck]
+type = "http"
+path = "/health"
+intervalSeconds = 10
+maxFailed = 3
+timeoutSeconds = 3
+
+# 向量数据库 Weaviate
+[[proxies]]
+name = "vector-db"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 8082
+remotePort = 28082
+
+# 管理后台（可选）
+[[proxies]]
+name = "admin-panel"
+type = "http"
+localIP = "127.0.0.1"
+localPort = 3000
+subdomain = "admin"
+customDomains = ["admin.gaas.ai"]
+[proxies.healthCheck]
+type = "http"
+path = "/api/health"
+intervalSeconds = 10
+maxFailed = 3
+timeoutSeconds = 3

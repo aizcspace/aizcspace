@@ -1,0 +1,25 @@
+export const WALLET_TEXT = {
+  wallet: { zh: '钱包', en: 'Wallet' },
+  network: { zh: '网络', en: 'Network' },
+  disconnected: { zh: '未连接', en: 'Disconnected' },
+  selectNetwork: { zh: '选择网络', en: 'Select Network' },
+  connectToViewNetwork: { zh: '请连接钱包以查看网络状态', en: 'Please connect wallet to view status' },
+  copy: { zh: '复制', en: 'Copy' },
+  explorer: { zh: '浏览器', en: 'Explorer' },
+  walletAddress: { zh: '钱包地址', en: 'Wallet Address' },
+  overview: { zh: '我的代币概览', en: 'My Tokens Overview' },
+  totalValue: { zh: '总价值', en: 'Total Value' },
+  tokensHeld: { zh: '持有代币数', en: 'Tokens Held' },
+  change24h: { zh: '24小时变化', en: '24h Change' },
+  myTokensList: { zh: '我的代币清单', en: 'My Tokens List' },
+  token: { zh: '代币', en: 'Token' },
+  balance: { zh: '持币量', en: 'Balance' },
+  price: { zh: '当前价格', en: 'Price' },
+  allocation: { zh: '资产配置', en: 'Allocation' },
+  launchpad: { zh: '发射平台', en: 'Launchpad' },
+  staking: { zh: '质押', en: 'Staking' },
+  history: { zh: '交易历史', en: 'History' },
+  quickActions: { zh: '快速操作', en: 'Quick Actions' },
+};
+
+

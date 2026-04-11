@@ -1,0 +1,192 @@
+openapi: 3.0.3
+info:
+  title: GAAS Platform API - User Schema
+  version: 1.0.0
+
+components:
+  schemas:
+    User:
+      type: object
+      description: 用户对象
+      properties:
+        id:
+          type: string
+          description: 用户唯一标识
+          example: "usr_2vN8fKjM4pL5tR7w"
+        email:
+          type: string
+          format: email
+          description: 用户邮箱
+          example: "user@example.com"
+        username:
+          type: string
+          description: 用户名
+          example: "johndoe"
+        avatar:
+          type: string
+          format: uri
+          description: 头像URL
+          example: "https://cdn.gaas.platform/avatars/usr_2vN8fKjM4pL5tR7w.png"
+        wallet_address:
+          type: string
+          description: 绑定的钱包地址
+          example: "0x1234567890abcdef"
+        role:
+          type: string
+          enum: [admin, member, guest]
+          description: 用户角色
+          example: "member"
+        status:
+          type: string
+          enum: [active, suspended, inactive]
+          description: 账户状态
+          example: "active"
+        email_verified:
+          type: boolean
+          description: 邮箱是否验证
+          example: true
+        two_factor_enabled:
+          type: boolean
+          description: 是否启用双因素认证
+          example: false
+        last_login_at:
+          type: string
+          format: date-time
+          description: 最后登录时间
+          example: "2024-03-20T14:22:00Z"
+        created_at:
+          type: string
+          format: date-time
+          description: 创建时间
+          example: "2024-01-15T08:30:00Z"
+        updated_at:
+          type: string
+          format: date-time
+          description: 更新时间
+          example: "2024-03-20T14:22:00Z"
+      required:
+        - id
+        - email
+        - username
+        - role
+        - status
+        - created_at
+        - updated_at
+
+    UserProfile:
+      type: object
+      description: 用户个人资料
+      properties:
+        username:
+          type: string
+          description: 用户名
+          example: "johndoe"
+        avatar:
+          type: string
+          format: uri
+          description: 头像URL
+        bio:
+          type: string
+          description: 个人简介
+          maxLength: 500
+          example: "AI enthusiast and developer"
+        website:
+          type: string
+          format: uri
+          description: 个人网站
+          example: "https://johndoe.dev"
+        location:
+          type: string
+          description: 所在地区
+          example: "San Francisco, CA"
+        company:
+          type: string
+          description: 公司
+          example: "Tech Corp"
+        social_links:
+          type: object
+          properties:
+            github:
+              type: string
+            twitter:
+              type: string
+            linkedin:
+              type: string
+
+    ApiKey:
+      type: object
+      description: API密钥对象
+      properties:
+        id:
+          type: string
+          description: API密钥ID
+          example: "ak_1234567890"
+        name:
+          type: string
+          description: API密钥名称
+          example: "Production API Key"
+        key_preview:
+          type: string
+          description: API密钥预览（仅显示前8位）
+          example: "gaas_****1234"
+        permissions:
+          type: array
+          items:
+            type: string
+            enum: [read, write, admin]
+          description: 权限列表
+          example: ["read", "write"]
+        rate_limit:
+          type: integer
+          description: 每分钟请求限制
+          example: 1000
+        last_used_at:
+          type: string
+          format: date-time
+          description: 最后使用时间
+        expires_at:
+          type: string
+          format: date-time
+          description: 过期时间
+        created_at:
+          type: string
+          format: date-time
+          description: 创建时间
+        created_by:
+          type: string
+          description: 创建者ID
+      required:
+        - id
+        - name
+        - permissions
+        - created_at
+
+    UserPreferences:
+      type: object
+      description: 用户偏好设置
+      properties:
+        theme:
+          type: string
+          enum: [light, dark, system]
+          default: system
+        language:
+          type: string
+          default: "zh-CN"
+        notifications:
+          type: object
+          properties:
+            email:
+              type: boolean
+              default: true
+            push:
+              type: boolean
+              default: true
+            webhook:
+              type: boolean
+              default: false
+        default_workspace:
+          type: string
+          description: 默认工作空间ID
+        timezone:
+          type: string
+          default: "Asia/Shanghai"

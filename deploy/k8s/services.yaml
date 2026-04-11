@@ -1,0 +1,243 @@
+apiVersion: v1
+items:
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","kind":"Service","metadata":{"annotations":{},"name":"auth-aizcspace-com","namespace":"gaas-platform"},"spec":{"externalName":"keycloak.gaas-platform.svc.cluster.local","ports":[{"port":8080,"targetPort":8080}],"type":"ExternalName"}}
+    creationTimestamp: "2026-04-02T13:56:47Z"
+    name: auth-aizcspace-com
+    namespace: gaas-platform
+    resourceVersion: "128747646"
+    uid: f03f5849-4e14-4431-9813-16c336b44b61
+  spec:
+    externalName: keycloak.gaas-platform.svc.cluster.local
+    ports:
+    - port: 8080
+      protocol: TCP
+      targetPort: 8080
+    sessionAffinity: None
+    type: ExternalName
+  status:
+    loadBalancer: {}
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","kind":"Service","metadata":{"annotations":{},"labels":{"app":"gaas-gateway","component":"gateway"},"name":"gaas-gateway","namespace":"gaas-platform"},"spec":{"ports":[{"name":"http","port":8080,"protocol":"TCP","targetPort":8080},{"name":"grpc","port":9090,"protocol":"TCP","targetPort":9090}],"selector":{"app":"gaas-gateway"},"type":"ClusterIP"}}
+    creationTimestamp: "2026-04-02T10:35:38Z"
+    labels:
+      app: gaas-gateway
+      component: gateway
+    name: gaas-gateway
+    namespace: gaas-platform
+    resourceVersion: "128574335"
+    uid: 97a980b9-c78a-4218-9261-4f2c12dd324b
+  spec:
+    clusterIP: 10.53.197.227
+    clusterIPs:
+    - 10.53.197.227
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - name: http
+      port: 8080
+      protocol: TCP
+      targetPort: 8080
+    - name: grpc
+      port: 9090
+      protocol: TCP
+      targetPort: 9090
+    selector:
+      app: gaas-gateway
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","kind":"Service","metadata":{"annotations":{},"labels":{"app":"gaas-miner-svc","component":"miner-service"},"name":"gaas-miner-svc","namespace":"gaas-platform"},"spec":{"ports":[{"name":"http","port":8080,"protocol":"TCP","targetPort":8080},{"name":"ws","port":8081,"protocol":"TCP","targetPort":8081}],"selector":{"app":"gaas-miner-svc"},"type":"ClusterIP"}}
+    creationTimestamp: "2026-04-02T10:35:41Z"
+    labels:
+      app: gaas-miner-svc
+      component: miner-service
+    name: gaas-miner-svc
+    namespace: gaas-platform
+    resourceVersion: "128574484"
+    uid: 3d785514-656f-4591-bf4d-fb08ae3b57b0
+  spec:
+    clusterIP: 10.53.132.255
+    clusterIPs:
+    - 10.53.132.255
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - name: http
+      port: 8080
+      protocol: TCP
+      targetPort: 8080
+    - name: ws
+      port: 8081
+      protocol: TCP
+      targetPort: 8081
+    selector:
+      app: gaas-miner-svc
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","kind":"Service","metadata":{"annotations":{},"labels":{"app":"gaas-token-svc","component":"token-service"},"name":"gaas-token-svc","namespace":"gaas-platform"},"spec":{"ports":[{"name":"http","port":8080,"protocol":"TCP","targetPort":8080}],"selector":{"app":"gaas-token-svc"},"type":"ClusterIP"}}
+    creationTimestamp: "2026-04-02T10:35:40Z"
+    labels:
+      app: gaas-token-svc
+      component: token-service
+    name: gaas-token-svc
+    namespace: gaas-platform
+    resourceVersion: "128574432"
+    uid: 6151cce1-6957-4f76-a3ed-7c2837cb0413
+  spec:
+    clusterIP: 10.53.64.109
+    clusterIPs:
+    - 10.53.64.109
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - name: http
+      port: 8080
+      protocol: TCP
+      targetPort: 8080
+    - name: grpc
+      port: 9090
+      protocol: TCP
+      targetPort: 9090
+    selector:
+      app: gaas-token-svc
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","kind":"Service","metadata":{"annotations":{},"labels":{"app":"gaas-user-svc","component":"user-service"},"name":"gaas-user-svc","namespace":"gaas-platform"},"spec":{"ports":[{"name":"http","port":8080,"protocol":"TCP","targetPort":8080}],"selector":{"app":"gaas-user-svc"},"type":"ClusterIP"}}
+    creationTimestamp: "2026-04-02T10:35:39Z"
+    labels:
+      app: gaas-user-svc
+      component: user-service
+    name: gaas-user-svc
+    namespace: gaas-platform
+    resourceVersion: "128574383"
+    uid: b31421bb-f12c-4dfa-86f7-7bac15f5ed04
+  spec:
+    clusterIP: 10.53.218.24
+    clusterIPs:
+    - 10.53.218.24
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - name: http
+      port: 8080
+      protocol: TCP
+      targetPort: 8080
+    - name: grpc
+      port: 9090
+      protocol: TCP
+      targetPort: 9090
+    selector:
+      app: gaas-user-svc
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","kind":"Service","metadata":{"annotations":{},"labels":{"app":"gaas-workflow-svc","component":"workflow-service"},"name":"gaas-workflow-svc","namespace":"gaas-platform"},"spec":{"ports":[{"name":"http","port":8080,"protocol":"TCP","targetPort":8080}],"selector":{"app":"gaas-workflow-svc"},"type":"ClusterIP"}}
+    creationTimestamp: "2026-04-02T10:35:42Z"
+    labels:
+      app: gaas-workflow-svc
+      component: workflow-service
+    name: gaas-workflow-svc
+    namespace: gaas-platform
+    resourceVersion: "128574536"
+    uid: 5d5bb3c1-7fa3-48d6-a62c-6ff695933855
+  spec:
+    clusterIP: 10.53.213.11
+    clusterIPs:
+    - 10.53.213.11
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - name: http
+      port: 8080
+      protocol: TCP
+      targetPort: 8080
+    selector:
+      app: gaas-workflow-svc
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","kind":"Service","metadata":{"annotations":{},"labels":{"app":"keycloak"},"name":"keycloak","namespace":"gaas-platform"},"spec":{"ports":[{"name":"http","port":8080,"targetPort":8080},{"name":"https","port":8443,"targetPort":8443}],"selector":{"app":"keycloak"},"type":"ClusterIP"}}
+    creationTimestamp: "2026-04-02T11:06:53Z"
+    labels:
+      app: keycloak
+    name: keycloak
+    namespace: gaas-platform
+    resourceVersion: "128598611"
+    uid: a756c123-c8cd-4ec3-b155-9b244a267a47
+  spec:
+    clusterIP: 10.53.33.133
+    clusterIPs:
+    - 10.53.33.133
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - name: http
+      port: 8080
+      protocol: TCP
+      targetPort: 8080
+    - name: https
+      port: 8443
+      protocol: TCP
+      targetPort: 8443
+    selector:
+      app: keycloak
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+kind: List
+metadata:
+  resourceVersion: ""

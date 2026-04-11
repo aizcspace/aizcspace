@@ -1,0 +1,170 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gaas-admin-svc
+  namespace: gaas-platform
+  labels:
+    app: gaas-admin-svc
+    component: admin-service
+    version: v1.0.0
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: gaas-admin-svc
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: gaas-admin-svc
+        component: admin-service
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: gaas-admin-svc
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - gaas-admin-svc
+              topologyKey: kubernetes.io/hostname
+      containers:
+      - name: admin-svc
+        image: registry.aizcspace.com/gaas/admin-svc:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8080
+          name: http
+          protocol: TCP
+        - containerPort: 9090
+          name: grpc
+          protocol: TCP
+        env:
+        - name: SERVICE_NAME
+          value: admin-svc
+        - name: PORT
+          value: "8080"
+        - name: LOG_LEVEL
+          value: info
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: gaas-db-credentials
+              key: url
+        - name: DATABASE_MAX_CONNS
+          value: "10"
+        - name: REDIS_URL
+          valueFrom:
+            secretKeyRef:
+              name: gaas-redis-credentials
+              key: url
+        # Keycloak配置
+        - name: KEYCLOAK_URL
+          value: https://auth.aizcspace.com
+        - name: KEYCLOAK_REALM
+          value: gaas-platform
+        - name: KEYCLOAK_CLIENT_ID
+          value: gaas-backend
+        # 服务间调用配置
+        - name: USER_SVC_URL
+          value: http://gaas-user-svc:8080
+        - name: BILLING_SVC_URL
+          value: http://gaas-billing-svc:8080
+        - name: PROJECT_SVC_URL
+          value: http://gaas-project-svc:8080
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+        livenessProbe:
+          httpGet:
+            path: /health/live
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /health/ready
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          failureThreshold: 3
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gaas-admin-svc
+  namespace: gaas-platform
+  labels:
+    app: gaas-admin-svc
+    component: admin-service
+spec:
+  type: ClusterIP
+  ports:
+  - port: 8080
+    targetPort: 8080
+    protocol: TCP
+    name: http
+  - port: 9090
+    targetPort: 9090
+    protocol: TCP
+    name: grpc
+  selector:
+    app: gaas-admin-svc
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: gaas-admin-svc
+  namespace: gaas-platform
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: gaas-admin-svc
+  namespace: gaas-platform
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: gaas-admin-svc
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80

@@ -1,0 +1,325 @@
+# GAAS Platform Helm Chart 默认配置
+
+# 全局配置
+global:
+  imageRegistry: "gaas-registry"
+  imagePullSecrets: []
+  storageClass: ""
+
+  # 数据库配置
+  database:
+    host: "postgres"
+    port: 5432
+    name: "gaas"
+    username: "gaas"
+    password: ""
+
+  # Redis 配置
+  redis:
+    host: "redis"
+    port: 6379
+    password: ""
+
+  # NATS 配置
+  nats:
+    url: "nats://nats:4222"
+
+# Backend 单体应用配置
+backend:
+  enabled: true
+  replicaCount: 3
+
+  image:
+    repository: platform/backend
+    tag: v1.0.0
+    pullPolicy: Always
+
+  service:
+    type: ClusterIP
+    port: 8080
+    wsPort: 8081
+
+  ingress:
+    enabled: true
+    className: nginx
+    annotations:
+      nginx.ingress.kubernetes.io/rate-limit: "1000"
+      nginx.ingress.kubernetes.io/enable-cors: "true"
+      cert-manager.io/cluster-issuer: letsencrypt-prod
+    hosts:
+      - host: api.gaas-platform.io
+        paths:
+          - path: /
+            pathType: Prefix
+    tls:
+      - secretName: gaas-api-tls
+        hosts:
+          - api.gaas-platform.io
+
+  resources:
+    requests:
+      memory: 512Mi
+      cpu: 500m
+    limits:
+      memory: 1Gi
+      cpu: 1000m
+
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+
+  aptos:
+    nodeUrl: "https://fullnode.mainnet.aptoslabs.com"
+
+# Bifrost AI Gateway 配置
+bifrost:
+  enabled: true
+  replicaCount: 2
+
+  image:
+    repository: platform/bifrost
+    tag: v1.0.0
+    pullPolicy: Always
+
+  service:
+    type: ClusterIP
+    port: 8080
+
+  logLevel: info
+
+  cache:
+    enabled: true
+    ttl: 3600
+
+  providers:
+    - name: openai
+      type: openai
+      baseUrl: https://api.openai.com/v1
+      models:
+        - gpt-4
+        - gpt-4-turbo
+        - gpt-3.5-turbo
+    - name: anthropic
+      type: anthropic
+      baseUrl: https://api.anthropic.com
+      models:
+        - claude-3-opus
+        - claude-3-sonnet
+        - claude-3-haiku
+    - name: gemini
+      type: google
+      baseUrl: https://generativelanguage.googleapis.com
+      models:
+        - gemini-pro
+        - gemini-pro-vision
+
+  mcp:
+    enabled: true
+    servers:
+      - name: filesystem
+        url: http://mcp-filesystem:8080
+      - name: github
+        url: http://mcp-github:8080
+
+  resources:
+    requests:
+      memory: 512Mi
+      cpu: 500m
+    limits:
+      memory: 1Gi
+      cpu: 1000m
+
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+
+# DeerFlow AI Agent 平台配置
+deerflow:
+  enabled: true
+  replicaCount: 2
+
+  image:
+    repository: platform/deerflow
+    tag: v1.0.0
+    pullPolicy: Always
+
+  service:
+    type: ClusterIP
+    port: 2026
+
+  logLevel: info
+
+  resources:
+    requests:
+      memory: 1Gi
+      cpu: 500m
+    limits:
+      memory: 2Gi
+      cpu: 1000m
+
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 4
+    targetCPUUtilizationPercentage: 70
+
+# Frontend Web 应用配置
+frontend:
+  enabled: true
+  replicaCount: 3
+
+  image:
+    repository: platform/frontend
+    tag: v1.0.0
+    pullPolicy: Always
+
+  service:
+    type: ClusterIP
+    port: 8080
+
+  ingress:
+    enabled: true
+    className: nginx
+    annotations:
+      nginx.ingress.kubernetes.io/ssl-redirect: "true"
+      cert-manager.io/cluster-issuer: letsencrypt-prod
+    hosts:
+      - host: gaas-platform.io
+        paths:
+          - path: /
+            pathType: Prefix
+    tls:
+      - secretName: gaas-frontend-tls
+        hosts:
+          - gaas-platform.io
+
+  resources:
+    requests:
+      memory: 128Mi
+      cpu: 100m
+    limits:
+      memory: 256Mi
+      cpu: 200m
+
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+
+# Edge Host FRPC 配置
+frpc:
+  enabled: false
+
+  image:
+    repository: platform/frpc
+    tag: v1.0.0
+    pullPolicy: Always
+
+  server:
+    addr: ""
+    port: 7000
+    token: ""
+
+  logLevel: info
+
+  ports:
+    ssh: 6000
+    k8sApi: 6443
+    metrics: 9090
+
+  resources:
+    requests:
+      memory: 64Mi
+      cpu: 50m
+    limits:
+      memory: 128Mi
+      cpu: 100m
+
+# PostgreSQL 配置 (Bitnami)
+postgresql:
+  enabled: true
+  auth:
+    username: gaas
+    password: ""
+    database: gaas
+  primary:
+    persistence:
+      enabled: true
+      size: 100Gi
+    resources:
+      requests:
+        memory: 512Mi
+        cpu: 250m
+      limits:
+        memory: 1Gi
+        cpu: 500m
+
+# Redis 配置 (Bitnami)
+redis:
+  enabled: true
+  auth:
+    enabled: true
+    password: ""
+  master:
+    persistence:
+      enabled: true
+      size: 10Gi
+    resources:
+      requests:
+        memory: 256Mi
+        cpu: 100m
+      limits:
+        memory: 512Mi
+        cpu: 200m
+
+# NATS 配置
+nats:
+  enabled: true
+  nats:
+    jetstream:
+      enabled: true
+      memoryStore:
+        enabled: true
+        maxSize: 1Gi
+      fileStore:
+        enabled: true
+        pvc:
+          size: 50Gi
+
+# Elasticsearch 配置
+elasticsearch:
+  enabled: true
+  master:
+    replicaCount: 1
+    persistence:
+      enabled: true
+      size: 50Gi
+    resources:
+      requests:
+        memory: 1Gi
+        cpu: 500m
+      limits:
+        memory: 2Gi
+        cpu: 1000m
+
+# 监控配置
+monitoring:
+  enabled: true
+  prometheus:
+    enabled: true
+  grafana:
+    enabled: true
+
+# 网络策略
+networkPolicy:
+  enabled: true
+
+# Pod 安全策略
+podSecurityPolicy:
+  enabled: true

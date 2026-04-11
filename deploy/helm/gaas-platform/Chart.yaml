@@ -1,0 +1,35 @@
+apiVersion: v2
+name: gaas-platform
+description: GAAS Platform - 去中心化AI生态平台
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords:
+  - ai
+  - blockchain
+  - web3
+  - marketplace
+  - workflow
+home: https://gaas-platform.io
+sources:
+  - https://github.com/gaas-platform/gaas-platform
+maintainers:
+  - name: GAAS Team
+    email: team@gaas-platform.io
+dependencies:
+  - name: postgresql
+    version: 15.x.x
+    repository: https://charts.bitnami.com/bitnami
+    condition: postgresql.enabled
+  - name: redis
+    version: 19.x.x
+    repository: https://charts.bitnami.com/bitnami
+    condition: redis.enabled
+  - name: nats
+    version: 1.x.x
+    repository: https://nats-io.github.io/k8s/helm/charts/
+    condition: nats.enabled
+  - name: elasticsearch
+    version: 21.x.x
+    repository: https://charts.bitnami.com/bitnami
+    condition: elasticsearch.enabled

@@ -1,0 +1,249 @@
+syntax = "proto3";
+
+package token;
+
+option go_package = "gaas-platform/backend/api/proto/tokenpb";
+
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+// TokenService 代币服务
+service TokenService {
+  // HealthCheck 健康检查
+  rpc HealthCheck(google.protobuf.Empty) returns (HealthResponse);
+
+  // GetStatus 获取服务状态
+  rpc GetStatus(google.protobuf.Empty) returns (StatusResponse);
+
+  // GetTokenInfo 获取代币信息
+  rpc GetTokenInfo(GetTokenInfoRequest) returns (TokenInfoResponse);
+
+  // GetBalance 获取余额
+  rpc GetBalance(GetBalanceRequest) returns (BalanceResponse);
+
+  // GetTransactionHistory 获取交易历史
+  rpc GetTransactionHistory(GetTransactionHistoryRequest) returns (TransactionHistoryResponse);
+
+  // Transfer 转账
+  rpc Transfer(TransferRequest) returns (TransferResponse);
+
+  // Stake 质押
+  rpc Stake(StakeRequest) returns (StakeResponse);
+
+  // Unstake 解除质押
+  rpc Unstake(UnstakeRequest) returns (UnstakeResponse);
+
+  // GetStakingInfo 获取质押信息
+  rpc GetStakingInfo(GetStakingInfoRequest) returns (StakingInfoResponse);
+
+  // Mint 铸造代币
+  rpc Mint(MintRequest) returns (MintResponse);
+
+  // Burn 销毁代币
+  rpc Burn(BurnRequest) returns (BurnResponse);
+}
+
+// HealthResponse 健康检查响应
+message HealthResponse {
+  string status = 1;
+  string service = 2;
+  string version = 3;
+}
+
+// StatusResponse 状态响应
+message StatusResponse {
+  string service = 1;
+  string version = 2;
+  int64 uptime = 3;
+  int64 total_supply = 4;
+  int64 circulating_supply = 5;
+}
+
+// GetTokenInfoRequest 获取代币信息请求
+message GetTokenInfoRequest {
+  string token_symbol = 1; // AIZC or AIT
+}
+
+// TokenInfoResponse 代币信息响应
+message TokenInfoResponse {
+  TokenInfo info = 1;
+}
+
+// TokenInfo 代币信息
+message TokenInfo {
+  string symbol = 1;
+  string name = 2;
+  int32 decimals = 3;
+  int64 total_supply = 4;
+  int64 circulating_supply = 5;
+  int64 burned_amount = 6;
+  double price_usd = 7;
+  double market_cap = 8;
+  double volume_24h = 9;
+  google.protobuf.Timestamp created_at = 10;
+}
+
+// GetBalanceRequest 获取余额请求
+message GetBalanceRequest {
+  string user_id = 1;
+  string wallet_address = 2;
+  string token_symbol = 3;
+}
+
+// BalanceResponse 余额响应
+message BalanceResponse {
+  string user_id = 1;
+  string wallet_address = 2;
+  string token_symbol = 3;
+  double balance = 4;
+  double locked_balance = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+// GetTransactionHistoryRequest 获取交易历史请求
+message GetTransactionHistoryRequest {
+  string user_id = 1;
+  string wallet_address = 2;
+  string token_symbol = 3;
+  int32 page = 4;
+  int32 page_size = 5;
+  string transaction_type = 6;
+}
+
+// TransactionHistoryResponse 交易历史响应
+message TransactionHistoryResponse {
+  repeated Transaction transactions = 1;
+  int32 total = 2;
+}
+
+// Transaction 交易记录
+message Transaction {
+  string id = 1;
+  string tx_hash = 2;
+  string from_address = 3;
+  string to_address = 4;
+  double amount = 5;
+  string token_symbol = 6;
+  string transaction_type = 7;
+  string status = 8;
+  int64 block_number = 9;
+  double gas_fee = 10;
+  google.protobuf.Timestamp created_at = 11;
+}
+
+// TransferRequest 转账请求
+message TransferRequest {
+  string from_user_id = 1;
+  string from_address = 2;
+  string to_address = 3;
+  double amount = 4;
+  string token_symbol = 5;
+  string memo = 6;
+}
+
+// TransferResponse 转账响应
+message TransferResponse {
+  string tx_id = 1;
+  string tx_hash = 2;
+  string status = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+// StakeRequest 质押请求
+message StakeRequest {
+  string user_id = 1;
+  string wallet_address = 2;
+  double amount = 3;
+  string token_symbol = 4;
+  int32 duration_days = 5;
+}
+
+// StakeResponse 质押响应
+message StakeResponse {
+  string stake_id = 1;
+  string tx_hash = 2;
+  double amount = 3;
+  string token_symbol = 4;
+  int32 duration_days = 5;
+  double estimated_reward = 6;
+  string status = 7;
+  google.protobuf.Timestamp created_at = 8;
+}
+
+// UnstakeRequest 解除质押请求
+message UnstakeRequest {
+  string stake_id = 1;
+  string user_id = 2;
+}
+
+// UnstakeResponse 解除质押响应
+message UnstakeResponse {
+  string unstake_id = 1;
+  string tx_hash = 2;
+  double amount = 3;
+  double reward = 4;
+  string status = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+// GetStakingInfoRequest 获取质押信息请求
+message GetStakingInfoRequest {
+  string user_id = 1;
+  string wallet_address = 2;
+}
+
+// StakingInfoResponse 质押信息响应
+message StakingInfoResponse {
+  repeated StakingInfo stakes = 1;
+  double total_staked = 2;
+  double total_rewards = 3;
+}
+
+// StakingInfo 质押信息
+message StakingInfo {
+  string stake_id = 1;
+  string user_id = 2;
+  double amount = 3;
+  string token_symbol = 4;
+  int32 duration_days = 5;
+  int32 days_remaining = 6;
+  double reward = 7;
+  double apy = 8;
+  string status = 9;
+  google.protobuf.Timestamp started_at = 10;
+  google.protobuf.Timestamp ends_at = 11;
+}
+
+// MintRequest 铸造请求
+message MintRequest {
+  string to_address = 1;
+  double amount = 2;
+  string token_symbol = 3;
+  string reason = 4;
+}
+
+// MintResponse 铸造响应
+message MintResponse {
+  string tx_id = 1;
+  string tx_hash = 2;
+  double amount = 3;
+  string status = 4;
+  google.protobuf.Timestamp created_at = 5;
+}
+
+// BurnRequest 销毁请求
+message BurnRequest {
+  string from_address = 1;
+  double amount = 2;
+  string token_symbol = 3;
+  string reason = 4;
+}
+
+// BurnResponse 销毁响应
+message BurnResponse {
+  string tx_id = 1;
+  string tx_hash = 2;
+  double amount = 3;
+  string status = 4;
+  google.protobuf.Timestamp created_at = 5;
+}

@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: knowledge-svc
+  labels:
+    app: knowledge-svc
+    version: v1.2.2

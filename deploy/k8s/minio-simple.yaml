@@ -1,0 +1,71 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: minio
+
+---
+apiVersion: minio.min.io/v2
+kind: Tenant
+metadata:
+  name: minio
+  namespace: minio
+spec:
+  configuration:
+    name: minio-env-configuration
+  features:
+    bucketDNS: false
+    domains:
+      minio:
+        - s3.aizcspace.com
+      console: console-s3.aizcspace.com
+    enableSFTP: false
+  image: quay.io/minio/minio:RELEASE.2025-04-08T15-41-24Z
+  imagePullPolicy: IfNotPresent
+  mountPath: /export
+  podManagementPolicy: Parallel
+  pools:
+  - containerSecurityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+        - ALL
+      runAsGroup: 1000
+      runAsNonRoot: true
+      runAsUser: 1000
+      seccompProfile:
+        type: RuntimeDefault
+    name: pool-0
+    securityContext:
+      fsGroup: 1000
+      fsGroupChangePolicy: OnRootMismatch
+      runAsGroup: 1000
+      runAsNonRoot: true
+      runAsUser: 1000
+    servers: 4
+    volumeClaimTemplate:
+      metadata:
+        name: data
+      spec:
+        accessModes:
+        - ReadWriteOnce
+        resources:
+          requests:
+            storage: 10Gi
+    volumesPerServer: 4
+  prometheusOperator: false
+  requestAutoCert: false
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: minio-env-configuration
+  namespace: minio
+type: Opaque
+stringData:
+  config.env: |
+    export MINIO_ROOT_USER="minio"
+    export MINIO_ROOT_PASSWORD="minio123"
+    export MINIO_BROWSER="on"
+    export MINIO_SERVER_URL="http://s3.aizcspace.com"
+    export MINIO_BROWSER_REDIRECT_URL="http://console-s3.aizcspace.com"

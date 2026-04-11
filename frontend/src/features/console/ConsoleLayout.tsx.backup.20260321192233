@@ -1,0 +1,425 @@
+import { useEffect, useState } from 'react';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useLanguage } from '../../hooks/useLanguage';
+import {
+  LayoutDashboard,
+  Workflow,
+  Settings,
+  LogOut,
+  Menu,
+  X,
+  Search,
+  User,
+  Bot,
+  Book,
+  Puzzle,
+  MessageSquare,
+  RefreshCw,
+  Code,
+  LineChart,
+  Terminal,
+  type LucideIcon,
+} from 'lucide-react';
+
+// 简化的导航配置 - 只保留旧版核心功能
+interface NavItem {
+  name: string;
+  nameEn: string;
+  href: string;
+  icon: LucideIcon;
+  category?: string;
+}
+
+const navigation: NavItem[] = [
+  // 核心功能
+  { name: '概览', nameEn: 'Overview', href: '/console/dashboard', icon: LayoutDashboard, category: 'overview' },
+  { name: '对话助手', nameEn: 'Chat', href: '/console/workspace', icon: MessageSquare, category: 'overview' },
+  { name: '知识库', nameEn: 'Knowledge', href: '/console/knowledge', icon: Book, category: 'overview' },
+  { name: '技能', nameEn: 'Skills', href: '/console/skill-market', icon: Puzzle, category: 'overview' },
+  { name: '工作流', nameEn: 'Workflows', href: '/console/workflows', icon: Workflow, category: 'overview' },
+  { name: '设置', nameEn: 'Settings', href: '/console/personal-settings', icon: Settings, category: 'settings' },
+];
+
+// AI 代理列表 - 模拟旧版
+const aiAgents = [
+  { id: 'code', name: '代码助手', nameEn: 'Code Assistant', icon: Code },
+  { id: 'analyst', name: '分析专家', nameEn: 'Analyst', icon: LineChart },
+  { id: 'chat', name: '对话助手', nameEn: 'Chat Assistant', icon: Bot },
+];
+
+// 工作流列表 - 模拟旧版
+const workflows = [
+  { id: 'ai-collab', name: 'AI协同助手', nameEn: 'AI Collaboration' },
+  { id: 'kg-build', name: '知识图谱构建', nameEn: 'Knowledge Graph' },
+  { id: 'auto-compile', name: '自动化编译', nameEn: 'Auto Compile' },
+];
+
+// 模拟 useAuth hook
+const useAuth = () => ({
+  user: {
+    id: '1',
+    email: 'user@example.com',
+    name: 'User',
+    role: 'user',
+  },
+  logout: () => console.log('Logout'),
+});
+
+// 模拟系统事件日志
+const useSystemLogs = () => {
+  const [logs, setLogs] = useState<string[]>(['等待事件...']);
+
+  const addLog = (message: string) => {
+    const now = new Date().toLocaleTimeString();
+    setLogs(prev => [`[${now}] ${message}`, ...prev].slice(0, 20));
+  };
+
+  return { logs, addLog };
+};
+
+// UI 组件
+interface ButtonProps {
+  children: React.ReactNode;
+  onClick?: () => void;
+  className?: string;
+  variant?: 'default' | 'ghost' | 'secondary' | 'primary';
+  size?: 'sm' | 'md';
+}
+
+const Button = ({ children, onClick, className = '', variant = 'default', size = 'md' }: ButtonProps) => {
+  const baseStyles = 'font-medium transition-colors inline-flex items-center justify-center';
+  const sizeStyles = size === 'sm' ? 'px-3 py-1.5 text-xs rounded' : 'px-4 py-2 rounded-md';
+
+  const variantStyles = {
+    default: 'bg-blue-600 text-white hover:bg-blue-700',
+    primary: 'bg-primary-600 text-white hover:bg-primary-700',
+    ghost: 'hover:bg-gray-100 text-gray-700',
+    secondary: 'bg-gray-200 text-gray-800 hover:bg-gray-300',
+  };
+
+  return (
+    <button
+      onClick={onClick}
+      className={`${baseStyles} ${sizeStyles} ${variantStyles[variant]} ${className}`}
+    >
+      {children}
+    </button>
+  );
+};
+
+interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
+  className?: string;
+}
+
+const Input = ({ className = '', ...props }: InputProps) => (
+  <input
+    className={`px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent ${className}`}
+    {...props}
+  />
+);
+
+export function ConsoleLayout() {
+  const { isZh } = useLanguage();
+  const { user, logout } = useAuth();
+  const { logs, addLog } = useSystemLogs();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [selectedAgent, setSelectedAgent] = useState<string | null>(null);
+  const [selectedProject, setSelectedProject] = useState('AI Innovation Hub');
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const handleLogout = () => {
+    logout();
+    navigate('/auth/login');
+  };
+
+  const handleRefresh = () => {
+    setIsRefreshing(true);
+    addLog('刷新页面...');
+    setTimeout(() => {
+      window.location.reload();
+    }, 500);
+  };
+
+  const currentPath = location.pathname;
+
+  return (
+    <div className="flex h-screen bg-gray-100">
+      {/* Mobile sidebar overlay */}
+      {sidebarOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <div className="fixed inset-0 bg-gray-600 bg-opacity-75" onClick={() => setSidebarOpen(false)} />
+          <div className="fixed inset-y-0 left-0 flex w-64 flex-col bg-white border-r border-gray-200">
+            {/* Mobile Sidebar Header */}
+            <div className="flex h-14 items-center justify-between px-4 border-b border-gray-200 bg-gray-50">
+              <span className="text-sm font-semibold text-gray-700">AIZC Console</span>
+              <button onClick={() => setSidebarOpen(false)}>
+                <X className="h-5 w-5 text-gray-500" />
+              </button>
+            </div>
+            {/* Mobile Sidebar Content */}
+            <SidebarContent
+              isZh={isZh}
+              selectedProject={selectedProject}
+              setSelectedProject={setSelectedProject}
+              selectedAgent={selectedAgent}
+              setSelectedAgent={setSelectedAgent}
+              currentPath={currentPath}
+              navigate={navigate}
+              logs={logs}
+              closeSidebar={() => setSidebarOpen(false)}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Desktop sidebar */}
+      <aside className="hidden lg:flex w-64 bg-gray-50 border-r border-gray-200 flex-col h-full">
+        <SidebarContent
+          isZh={isZh}
+          selectedProject={selectedProject}
+          setSelectedProject={setSelectedProject}
+          selectedAgent={selectedAgent}
+          setSelectedAgent={setSelectedAgent}
+          currentPath={currentPath}
+          navigate={navigate}
+          logs={logs}
+        />
+      </aside>
+
+      {/* Main content */}
+      <div className="flex-1 flex flex-col overflow-hidden">
+        {/* Header - 旧版风格 */}
+        <header className="flex-shrink-0 h-14 bg-white border-b border-gray-200">
+          <div className="flex items-center justify-between h-full px-4">
+            {/* Left: Mobile menu + Project info */}
+            <div className="flex items-center space-x-4">
+              <Button
+                variant="ghost"
+                className="lg:hidden"
+                onClick={() => setSidebarOpen(true)}
+              >
+                <Menu className="h-5 w-5" />
+              </Button>
+
+              <div className="flex items-center space-x-2">
+                <span className="text-sm font-semibold text-gray-700">
+                  {isZh ? '当前项目' : 'Project'}:
+                </span>
+                <span className="text-sm text-gray-900">{selectedProject}</span>
+              </div>
+            </div>
+
+            {/* Center: Search */}
+            <div className="hidden md:flex flex-1 max-w-md mx-4">
+              <div className="relative w-full">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                <Input
+                  className="w-full pl-9 pr-4 py-1.5 text-sm bg-gray-50"
+                  placeholder={isZh ? '搜索...' : 'Search...'}
+                  type="search"
+                />
+              </div>
+            </div>
+
+            {/* Right: Refresh + User */}
+            <div className="flex items-center space-x-3">
+              {/* Refresh button - 旧版特色 */}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleRefresh}
+                className={isRefreshing ? 'animate-spin' : ''}
+              >
+                <RefreshCw className="h-4 w-4" />
+              </Button>
+
+              {/* User menu */}
+              <div className="relative">
+                <button
+                  onClick={() => setUserMenuOpen(!userMenuOpen)}
+                  className="flex items-center space-x-2 focus:outline-none hover:bg-gray-100 rounded px-2 py-1"
+                >
+                  <div className="w-7 h-7 rounded-full bg-blue-500 text-white text-xs flex items-center justify-center font-medium">
+                    {user?.name?.charAt(0) || user?.email?.charAt(0) || 'U'}
+                  </div>
+                  <span className="hidden sm:block text-sm text-gray-700">{user?.name || user?.email}</span>
+                </button>
+
+                {userMenuOpen && (
+                  <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-50">
+                    <button
+                      onClick={() => {
+                        navigate('/console/personal-settings');
+                        setUserMenuOpen(false);
+                      }}
+                      className="w-full flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                    >
+                      <User className="mr-2 h-4 w-4" />
+                      {isZh ? '设置' : 'Settings'}
+                    </button>
+                    <div className="border-t my-1"></div>
+                    <button
+                      onClick={handleLogout}
+                      className="w-full flex items-center px-4 py-2 text-sm text-red-600 hover:bg-red-50"
+                    >
+                      <LogOut className="mr-2 h-4 w-4" />
+                      {isZh ? '退出' : 'Logout'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </header>
+
+        {/* Page content */}
+        <main className="flex-1 overflow-y-auto p-6">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}
+
+// 侧边栏内容组件
+interface SidebarContentProps {
+  isZh: boolean;
+  selectedProject: string;
+  setSelectedProject: (project: string) => void;
+  selectedAgent: string | null;
+  setSelectedAgent: (agent: string | null) => void;
+  currentPath: string;
+  navigate: (path: string) => void;
+  logs: string[];
+  closeSidebar?: () => void;
+}
+
+function SidebarContent({
+  isZh,
+  selectedProject,
+  setSelectedProject,
+  selectedAgent,
+  setSelectedAgent,
+  currentPath,
+  navigate,
+  logs,
+  closeSidebar,
+}: SidebarContentProps) {
+  const handleNavClick = (href: string) => {
+    navigate(href);
+    closeSidebar?.();
+  };
+
+  return (
+    <>
+      {/* Project Selector - 旧版特色 */}
+      <div className="p-4 border-b border-gray-200">
+        <label className="block text-xs font-semibold text-gray-500 uppercase mb-2">
+          {isZh ? '选择项目' : 'Select Project'}
+        </label>
+        <select
+          className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
+          value={selectedProject}
+          onChange={(e) => setSelectedProject(e.target.value)}
+        >
+          <option>AI Innovation Hub</option>
+          <option>GAAS Platform</option>
+          <option>Personal Project</option>
+        </select>
+      </div>
+
+      {/* Main Navigation */}
+      <div className="p-4 border-b border-gray-200">
+        <div className="text-xs font-semibold text-gray-500 uppercase mb-2">
+          {isZh ? '主菜单' : 'Main Menu'}
+        </div>
+        <nav className="space-y-1">
+          {navigation.map((item) => {
+            const Icon = item.icon;
+            const isActive = currentPath === item.href || currentPath.startsWith(item.href + '/');
+            return (
+              <button
+                key={item.name}
+                onClick={() => handleNavClick(item.href)}
+                className={`w-full flex items-center px-3 py-2 text-sm rounded-lg transition-colors ${
+                  isActive
+                    ? 'bg-blue-50 text-blue-700 font-medium'
+                    : 'text-gray-700 hover:bg-gray-100'
+                }`}
+              >
+                <Icon className="mr-2 h-4 w-4" />
+                {isZh ? item.name : item.nameEn}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+
+      {/* AI Agents Section - 旧版特色 */}
+      <div className="p-4 border-b border-gray-200">
+        <div className="text-xs font-semibold text-gray-500 uppercase mb-2">
+          {isZh ? 'AI 代理' : 'AI Agents'}
+        </div>
+        <div className="space-y-1">
+          {aiAgents.map((agent) => {
+            const Icon = agent.icon;
+            const isSelected = selectedAgent === agent.id;
+            return (
+              <button
+                key={agent.id}
+                onClick={() => {
+                  setSelectedAgent(agent.id);
+                  handleNavClick('/console/workspace');
+                }}
+                className={`w-full flex items-center px-3 py-2 text-sm rounded-lg transition-colors ${
+                  isSelected
+                    ? 'bg-primary-50 text-primary-700 font-medium'
+                    : 'text-gray-700 hover:bg-gray-100'
+                }`}
+              >
+                <Icon className="mr-2 h-4 w-4" />
+                {isZh ? agent.name : agent.nameEn}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Workflows Section - 旧版特色 */}
+      <div className="p-4 border-b border-gray-200">
+        <div className="text-xs font-semibold text-gray-500 uppercase mb-2">
+          {isZh ? '工作流程' : 'Workflows'}
+        </div>
+        <div className="space-y-1">
+          {workflows.map((wf) => (
+            <button
+              key={wf.id}
+              onClick={() => handleNavClick('/console/workflows')}
+              className="w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-gray-100 text-gray-700 transition-colors"
+            >
+              {isZh ? wf.name : wf.nameEn}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* System Events - 旧版特色 */}
+      <div className="flex-1 p-4 overflow-hidden min-h-0">
+        <div className="text-xs font-semibold text-gray-500 uppercase mb-2">
+          {isZh ? '系统事件' : 'System Events'}
+        </div>
+        <div className="h-full overflow-y-auto bg-gray-100 rounded p-2">
+          <pre className="text-xs text-gray-600 font-mono whitespace-pre-wrap break-words">
+            {logs.length > 0 ? logs.join('\n') : (isZh ? '等待事件...' : 'Waiting for events...')}
+          </pre>
+        </div>
+      </div>
+    </>
+  );
+}
+
+export default ConsoleLayout;

@@ -1,0 +1,220 @@
+syntax = "proto3";
+
+package miner;
+
+option go_package = "gaas-platform/backend/api/proto/minerpb";
+
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+// MinerService 矿工服务
+service MinerService {
+  // HealthCheck 健康检查
+  rpc HealthCheck(google.protobuf.Empty) returns (HealthResponse);
+
+  // GetStatus 获取服务状态
+  rpc GetStatus(google.protobuf.Empty) returns (StatusResponse);
+
+  // RegisterMiner 注册矿工
+  rpc RegisterMiner(RegisterMinerRequest) returns (MinerResponse);
+
+  // GetMiner 获取矿工信息
+  rpc GetMiner(GetMinerRequest) returns (MinerResponse);
+
+  // UpdateMiner 更新矿工信息
+  rpc UpdateMiner(UpdateMinerRequest) returns (MinerResponse);
+
+  // ListMiners 列出矿工
+  rpc ListMiners(ListMinersRequest) returns (ListMinersResponse);
+
+  // GetMinerStats 获取矿工统计
+  rpc GetMinerStats(GetMinerStatsRequest) returns (MinerStatsResponse);
+
+  // GetEarnings 获取收益记录
+  rpc GetEarnings(GetEarningsRequest) returns (EarningsResponse);
+
+  // ClaimRewards 领取奖励
+  rpc ClaimRewards(ClaimRewardsRequest) returns (ClaimRewardsResponse);
+
+  // GetTasks 获取任务列表
+  rpc GetTasks(GetTasksRequest) returns (TasksResponse);
+
+  // SubmitTask 提交任务
+  rpc SubmitTask(SubmitTaskRequest) returns (TaskResponse);
+}
+
+// HealthResponse 健康检查响应
+message HealthResponse {
+  string status = 1;
+  string service = 2;
+  string version = 3;
+}
+
+// StatusResponse 状态响应
+message StatusResponse {
+  string service = 1;
+  string version = 2;
+  int64 uptime = 3;
+  int32 active_miners = 4;
+}
+
+// RegisterMinerRequest 注册矿工请求
+message RegisterMinerRequest {
+  string user_id = 1;
+  string name = 2;
+  string region = 3;
+  string node_type = 4;
+  map<string, string> labels = 5;
+}
+
+// GetMinerRequest 获取矿工请求
+message GetMinerRequest {
+  string miner_id = 1;
+}
+
+// UpdateMinerRequest 更新矿工请求
+message UpdateMinerRequest {
+  string miner_id = 1;
+  string name = 2;
+  string status = 3;
+  map<string, string> labels = 4;
+}
+
+// ListMinersRequest 列出矿工请求
+message ListMinersRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+  string user_id = 3;
+  string status = 4;
+}
+
+// ListMinersResponse 列出矿工响应
+message ListMinersResponse {
+  repeated Miner miners = 1;
+  int32 total = 2;
+}
+
+// MinerResponse 矿工响应
+message MinerResponse {
+  Miner miner = 1;
+}
+
+// Miner 矿工定义
+message Miner {
+  string id = 1;
+  string user_id = 2;
+  string name = 3;
+  string region = 4;
+  string node_type = 5;
+  string status = 6;
+  double reputation = 7;
+  int64 total_tasks = 8;
+  int64 completed_tasks = 9;
+  double total_earnings = 10;
+  map<string, string> labels = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+}
+
+// GetMinerStatsRequest 获取矿工统计请求
+message GetMinerStatsRequest {
+  string miner_id = 1;
+}
+
+// MinerStatsResponse 矿工统计响应
+message MinerStatsResponse {
+  string miner_id = 1;
+  double total_earnings = 2;
+  double pending_rewards = 3;
+  int64 total_tasks = 4;
+  int64 completed_tasks = 5;
+  int64 failed_tasks = 6;
+  double success_rate = 7;
+  double online_hours = 8;
+  google.protobuf.Timestamp last_active = 9;
+}
+
+// GetEarningsRequest 获取收益请求
+message GetEarningsRequest {
+  string miner_id = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+  string start_date = 4;
+  string end_date = 5;
+}
+
+// EarningsResponse 收益响应
+message EarningsResponse {
+  repeated Earning earnings = 1;
+  int32 total = 2;
+  double total_amount = 3;
+}
+
+// Earning 收益记录
+message Earning {
+  string id = 1;
+  string miner_id = 2;
+  string task_id = 3;
+  double amount = 4;
+  string currency = 5;
+  string type = 6;
+  string status = 7;
+  google.protobuf.Timestamp created_at = 8;
+}
+
+// ClaimRewardsRequest 领取奖励请求
+message ClaimRewardsRequest {
+  string miner_id = 1;
+  string wallet_address = 2;
+}
+
+// ClaimRewardsResponse 领取奖励响应
+message ClaimRewardsResponse {
+  string claim_id = 1;
+  double amount = 2;
+  string currency = 3;
+  string status = 4;
+  string tx_hash = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+// GetTasksRequest 获取任务请求
+message GetTasksRequest {
+  string miner_id = 1;
+  string status = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+// TasksResponse 任务响应
+message TasksResponse {
+  repeated Task tasks = 1;
+  int32 total = 2;
+}
+
+// TaskResponse 任务响应
+message TaskResponse {
+  Task task = 1;
+}
+
+// Task 任务定义
+message Task {
+  string id = 1;
+  string miner_id = 2;
+  string type = 3;
+  string status = 4;
+  string payload = 5;
+  string result = 6;
+  double reward = 7;
+  int32 timeout = 8;
+  google.protobuf.Timestamp assigned_at = 9;
+  google.protobuf.Timestamp completed_at = 10;
+}
+
+// SubmitTaskRequest 提交任务请求
+message SubmitTaskRequest {
+  string task_id = 1;
+  string miner_id = 2;
+  string result = 3;
+  string error = 4;
+}

@@ -1,0 +1,77 @@
+version: '3.8'
+
+services:
+  # Keycloak Authentication
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0
+    container_name: gaas-keycloak
+    command: start-dev --import-realm
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+      KC_DB: dev-mem
+      KC_HOSTNAME: auth.aizcspace.com
+      KC_HOSTNAME_STRICT: "false"
+      KC_PROXY: edge
+      KC_HTTP_ENABLED: "true"
+    volumes:
+      - ./backend/deployments/docker/keycloak/realm-config.json:/opt/keycloak/data/import/realm-config.json:ro
+    ports:
+      - "7082:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health/ready"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks:
+      - gaas-network
+
+  # Backend API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: gaas-backend
+    environment:
+      PORT: ":8080"
+      DATABASE_URL: postgres://gaas:gaas123@172.17.0.1:35432/gaas?sslmode=disable
+      REDIS_URL: 172.17.0.1:36379
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_REALM: gaas-platform
+      KEYCLOAK_CLIENT_ID: gaas-backend
+      KEYCLOAK_CLIENT_SECRET: gaas-backend-secret
+      JWT_SECRET: your-secret-key-change-in-production
+      BIFROST_URL: http://bifrost:8080
+    ports:
+      - "8083:8080"
+    depends_on:
+      - keycloak
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/api/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks:
+      - gaas-network
+    restart: unless-stopped
+
+  # Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: gaas-frontend
+    ports:
+      - "3003:3003"
+    environment:
+      - VITE_API_URL=http://api.aizcspace.com
+    depends_on:
+      - backend
+    networks:
+      - gaas-network
+    restart: unless-stopped
+
+
+networks:
+  gaas-network:
+    driver: bridge

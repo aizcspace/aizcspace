@@ -1,0 +1,795 @@
+/**
+ * 矿工中心 v2 API 客户端
+ * 支持账号管理、VM管理、代理管理、订阅管理、收益管理等功能
+ */
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
+const API_V2_BASE = `${API_BASE_URL}/v2/miner`;
+
+// ============================================
+// 类型定义 - 账号管理
+// ============================================
+
+export interface MinerAccount {
+  id: string;
+  miner_id: string;
+  provider: 'claude' | 'openai' | 'gemini' | 'doubao' | 'other';
+  account_type: 'pro' | 'plus' | 'team' | 'enterprise';
+  account_name: string;
+  api_endpoint?: string;
+  status: 'pending' | 'active' | 'error' | 'disabled' | 'rate_limited';
+  is_verified: boolean;
+  failed_tests: number;
+  max_concurrency: number;
+  last_test_at?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateAccountRequest {
+  provider: 'claude' | 'openai' | 'gemini' | 'doubao' | 'other';
+  account_type: 'pro' | 'plus' | 'team' | 'enterprise';
+  account_name: string;
+  api_key: string;
+  api_endpoint?: string;
+  max_concurrency?: number;
+}
+
+export interface UpdateAccountRequest {
+  account_name?: string;
+  api_key?: string;
+  api_endpoint?: string;
+  max_concurrency?: number;
+  status?: 'active' | 'disabled';
+}
+
+export interface AccountHealthStatus {
+  account_id: string;
+  status: 'healthy' | 'degraded' | 'unhealthy';
+  latency_ms: number;
+  success_rate: number;
+  last_check_at: string;
+  error_message?: string;
+}
+
+// ============================================
+// 类型定义 - VM管理
+// ============================================
+
+export interface MinerVM {
+  id: string;
+  miner_id: string;
+  name: string;
+  status: 'pending' | 'running' | 'stopped' | 'error' | 'scaling';
+  model_name: string;
+  model_type: 'llm' | 'embedding' | 'image' | 'audio';
+  image: string;
+  resources: {
+    cpu: string;
+    memory: string;
+    gpu: number;
+    gpu_type?: string;
+  };
+  replicas: number;
+  port: number;
+  endpoint?: string;
+  health_check: {
+    path: string;
+    interval: number;
+  };
+  environment: Record<string, string>;
+  created_at: string;
+  updated_at: string;
+  uptime_seconds?: number;
+}
+
+export interface CreateVMRequest {
+  name: string;
+  model_name: string;
+  model_type: 'llm' | 'embedding' | 'image' | 'audio';
+  image: string;
+  resources: {
+    cpu: string;
+    memory: string;
+    gpu?: number;
+    gpu_type?: string;
+  };
+  replicas?: number;
+  port?: number;
+  environment?: Record<string, string>;
+}
+
+export interface VMMetrics {
+  vm_id: string;
+  timestamp: string;
+  cpu_usage: number;
+  memory_usage: number;
+  gpu_usage?: number;
+  gpu_memory_usage?: number;
+  network_io: {
+    rx_bytes: number;
+    tx_bytes: number;
+  };
+  request_count: number;
+  error_count: number;
+  avg_latency_ms: number;
+}
+
+// ============================================
+// 类型定义 - 代理管理
+// ============================================
+
+export interface MinerProxy {
+  id: string;
+  miner_id: string;
+  ip_address: string;
+  public_ip?: string;
+  location?: {
+    country: string;
+    city: string;
+    region: string;
+  };
+  status: 'active' | 'expired' | 'revoked';
+  type: 'residential' | 'datacenter' | 'mobile';
+  expires_at: string;
+  created_at: string;
+  usage_stats?: {
+    total_requests: number;
+    total_bytes: number;
+    avg_latency: number;
+  };
+}
+
+export interface CreateProxyRequest {
+  type: 'residential' | 'datacenter' | 'mobile';
+  location_preference?: {
+    country?: string;
+    city?: string;
+  };
+  duration_days: number;
+}
+
+// ============================================
+// 类型定义 - 订阅管理
+// ============================================
+
+export interface MinerSubscription {
+  id: string;
+  miner_id: string;
+  plan: 'basic' | 'pro' | 'enterprise';
+  status: 'active' | 'cancelled' | 'expired' | 'suspended';
+  auto_renew: boolean;
+  start_date: string;
+  end_date: string;
+  price_monthly: number;
+  features: {
+    max_accounts: number;
+    max_vms: number;
+    max_proxies: number;
+    priority_support: boolean;
+    analytics_advanced: boolean;
+  };
+  usage: {
+    accounts_used: number;
+    vms_used: number;
+    proxies_used: number;
+  };
+}
+
+export interface SubscriptionPlan {
+  id: string;
+  name: string;
+  description: string;
+  price_monthly: number;
+  price_yearly: number;
+  features: {
+    max_accounts: number;
+    max_vms: number;
+    max_proxies: number;
+    priority_support: boolean;
+    analytics_advanced: boolean;
+  };
+}
+
+// ============================================
+// 类型定义 - 收益管理
+// ============================================
+
+export interface MinerEarnings {
+  total_earnings_ait: number;
+  total_earnings_usd: number;
+  pending_ait: number;
+  locked_ait: number;
+  available_ait: number;
+  withdrawn_ait: number;
+  today_earnings_ait: number;
+  today_earnings_usd: number;
+  last_updated: string;
+}
+
+export interface EarningRecord {
+  id: string;
+  miner_id: string;
+  earning_type: 'gpu' | 'cliproxy' | 'edge_server';
+  source_id: string;
+  source_name: string;
+  amount_usd: number;
+  amount_ait: number;
+  metric: string;
+  metric_value: number;
+  rate: number;
+  status: 'pending' | 'settled' | 'withdrawn';
+  earned_at: string;
+  settled_at?: string;
+}
+
+export interface WithdrawRequest {
+  amount_ait: number;
+  wallet_address: string;
+}
+
+export interface WithdrawResponse {
+  success: boolean;
+  transaction_id: string;
+  estimated_time: string;
+  status: 'pending' | 'processing' | 'completed' | 'failed';
+}
+
+// ============================================
+// 类型定义 - 网关统计
+// ============================================
+
+export interface GatewayUsage {
+  total_requests: number;
+  total_tokens: number;
+  total_input_tokens: number;
+  total_output_tokens: number;
+  avg_latency_ms: number;
+  success_rate: number;
+  error_rate: number;
+  by_model: {
+    model_name: string;
+    request_count: number;
+    token_count: number;
+    avg_latency: number;
+  }[];
+  by_time: {
+    hour: string;
+    request_count: number;
+    token_count: number;
+  }[];
+}
+
+export interface GatewayModel {
+  model_id: string;
+  model_name: string;
+  provider: string;
+  status: 'available' | 'unavailable' | 'deprecated';
+  capabilities: string[];
+  pricing: {
+    input_price: number;
+    output_price: number;
+  };
+  total_calls: number;
+  avg_latency: number;
+  success_rate: number;
+}
+
+// ============================================
+// API函数 - 账号管理
+// ============================================
+
+/**
+ * 获取账号列表
+ */
+export async function fetchAccounts(): Promise<MinerAccount[]> {
+  const response = await fetch(`${API_V2_BASE}/accounts`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch accounts: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data || [];
+}
+
+/**
+ * 获取单个账号详情
+ */
+export async function fetchAccount(accountId: string): Promise<MinerAccount> {
+  const response = await fetch(`${API_V2_BASE}/accounts/${accountId}`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch account: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data;
+}
+
+/**
+ * 添加账号
+ */
+export async function createAccount(data: CreateAccountRequest): Promise<MinerAccount> {
+  const response = await fetch(`${API_V2_BASE}/accounts`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.message || `Failed to create account: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data;
+}
+
+/**
+ * 更新账号
+ */
+export async function updateAccount(accountId: string, data: UpdateAccountRequest): Promise<MinerAccount> {
+  const response = await fetch(`${API_V2_BASE}/accounts/${accountId}`, {
+    method: 'PUT',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.message || `Failed to update account: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data;
+}
+
+/**
+ * 删除账号
+ */
+export async function deleteAccount(accountId: string): Promise<void> {
+  const response = await fetch(`${API_V2_BASE}/accounts/${accountId}`, {
+    method: 'DELETE',
+    credentials: 'include',
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to delete account: ${response.statusText}`);
+  }
+}
+
+/**
+ * 手动测试账号
+ */
+export async function testAccount(accountId: string): Promise<AccountHealthStatus> {
+  const response = await fetch(`${API_V2_BASE}/accounts/${accountId}/test`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to test account: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data;
+}
+
+/**
+ * 获取账号健康状态
+ */
+export async function fetchAccountHealth(accountId: string): Promise<AccountHealthStatus> {
+  const response = await fetch(`${API_V2_BASE}/accounts/${accountId}/health`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch account health: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data;
+}
+
+// ============================================
+// API函数 - VM管理
+// ============================================
+
+/**
+ * 获取VM列表
+ */
+export async function fetchVMs(): Promise<MinerVM[]> {
+  const response = await fetch(`${API_V2_BASE}/vms`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch VMs: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data || [];
+}
+
+/**
+ * 创建VM
+ */
+export async function createVM(data: CreateVMRequest): Promise<MinerVM> {
+  const response = await fetch(`${API_V2_BASE}/vms`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.message || `Failed to create VM: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data;
+}
+
+/**
+ * 获取VM详情
+ */
+export async function fetchVM(vmId: string): Promise<MinerVM> {
+  const response = await fetch(`${API_V2_BASE}/vms/${vmId}`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch VM: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data;
+}
+
+/**
+ * 启动VM
+ */
+export async function startVM(vmId: string): Promise<MinerVM> {
+  const response = await fetch(`${API_V2_BASE}/vms/${vmId}/start`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to start VM: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data;
+}
+
+/**
+ * 停止VM
+ */
+export async function stopVM(vmId: string): Promise<MinerVM> {
+  const response = await fetch(`${API_V2_BASE}/vms/${vmId}/stop`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to stop VM: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data;
+}
+
+/**
+ * 删除VM
+ */
+export async function deleteVM(vmId: string): Promise<void> {
+  const response = await fetch(`${API_V2_BASE}/vms/${vmId}`, {
+    method: 'DELETE',
+    credentials: 'include',
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to delete VM: ${response.statusText}`);
+  }
+}
+
+/**
+ * 扩缩容VM
+ */
+export async function scaleVM(vmId: string, replicas: number): Promise<MinerVM> {
+  const response = await fetch(`${API_V2_BASE}/vms/${vmId}/scale`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ replicas }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to scale VM: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data;
+}
+
+/**
+ * 获取VM监控指标
+ */
+export async function fetchVMMetrics(vmId: string, hours: number = 24): Promise<VMMetrics[]> {
+  const response = await fetch(`${API_V2_BASE}/vms/${vmId}/metrics?hours=${hours}`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch VM metrics: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data || [];
+}
+
+// ============================================
+// API函数 - 代理管理
+// ============================================
+
+/**
+ * 获取代理列表
+ */
+export async function fetchProxies(): Promise<MinerProxy[]> {
+  const response = await fetch(`${API_V2_BASE}/proxies`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch proxies: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data || [];
+}
+
+/**
+ * 申请代理
+ */
+export async function createProxy(data: CreateProxyRequest): Promise<MinerProxy> {
+  const response = await fetch(`${API_V2_BASE}/proxies`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.message || `Failed to create proxy: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data;
+}
+
+/**
+ * 释放代理
+ */
+export async function deleteProxy(proxyId: string): Promise<void> {
+  const response = await fetch(`${API_V2_BASE}/proxies/${proxyId}`, {
+    method: 'DELETE',
+    credentials: 'include',
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to delete proxy: ${response.statusText}`);
+  }
+}
+
+// ============================================
+// API函数 - 订阅管理
+// ============================================
+
+/**
+ * 获取当前订阅
+ */
+export async function fetchSubscription(): Promise<MinerSubscription> {
+  const response = await fetch(`${API_V2_BASE}/subscription`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch subscription: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data;
+}
+
+/**
+ * 获取订阅套餐列表
+ */
+export async function fetchSubscriptionPlans(): Promise<SubscriptionPlan[]> {
+  const response = await fetch(`${API_V2_BASE}/subscription/plans`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch subscription plans: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data || [];
+}
+
+/**
+ * 开通/升级订阅
+ */
+export async function subscribe(planId: string, autoRenew: boolean = true): Promise<MinerSubscription> {
+  const response = await fetch(`${API_V2_BASE}/subscription`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ plan_id: planId, auto_renew: autoRenew }),
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.message || `Failed to subscribe: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data;
+}
+
+/**
+ * 取消订阅
+ */
+export async function cancelSubscription(): Promise<void> {
+  const response = await fetch(`${API_V2_BASE}/subscription/cancel`, {
+    method: 'PUT',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to cancel subscription: ${response.statusText}`);
+  }
+}
+
+// ============================================
+// API函数 - 收益管理
+// ============================================
+
+/**
+ * 获取收益概览
+ */
+export async function fetchEarnings(): Promise<MinerEarnings> {
+  const response = await fetch(`${API_V2_BASE}/earnings`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch earnings: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data;
+}
+
+/**
+ * 获取收益历史
+ */
+export async function fetchEarningsHistory(
+  page: number = 1,
+  pageSize: number = 20,
+  startDate?: string,
+  endDate?: string
+): Promise<{ records: EarningRecord[]; total: number }> {
+  const params = new URLSearchParams();
+  params.append('page', String(page));
+  params.append('pageSize', String(pageSize));
+  if (startDate) params.append('startDate', startDate);
+  if (endDate) params.append('endDate', endDate);
+
+  const response = await fetch(`${API_V2_BASE}/earnings/history?${params}`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch earnings history: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data;
+}
+
+/**
+ * 申请提现
+ */
+export async function withdrawEarnings(data: WithdrawRequest): Promise<WithdrawResponse> {
+  const response = await fetch(`${API_V2_BASE}/earnings/withdraw`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.message || `Failed to withdraw: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data;
+}
+
+// ============================================
+// API函数 - 网关统计
+// ============================================
+
+/**
+ * 获取网关使用量统计
+ */
+export async function fetchGatewayUsage(days: number = 7): Promise<GatewayUsage> {
+  const response = await fetch(`${API_V2_BASE}/gateway/usage?days=${days}`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch gateway usage: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data;
+}
+
+/**
+ * 获取网关模型列表
+ */
+export async function fetchGatewayModels(): Promise<GatewayModel[]> {
+  const response = await fetch(`${API_V2_BASE}/gateway/models`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch gateway models: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data || [];
+}

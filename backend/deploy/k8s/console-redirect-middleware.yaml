@@ -1,0 +1,10 @@
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: console-redirect
+  namespace: gaas-platform
+spec:
+  redirectRegex:
+    regex: ^/$
+    replacement: /console
+    permanent: true

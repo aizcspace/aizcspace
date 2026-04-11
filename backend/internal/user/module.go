@@ -1,0 +1,53 @@
+// Package user provides user module for GAAS Platform
+package user
+
+import (
+	"log/slog"
+
+	"gaas-platform/backend/internal/auth/keycloak"
+	knowledgerepo "gaas-platform/backend/internal/knowledge/repository"
+	"gaas-platform/backend/internal/user/api"
+	"gaas-platform/backend/internal/user/repository"
+	"gaas-platform/backend/internal/user/service"
+
+	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
+)
+
+// Module represents the user module
+type Module struct {
+	db         *gorm.DB
+	service    *service.V2Service
+	handler    *api.V2Handler
+	logger     *slog.Logger
+}
+
+// NewModule creates a new user module
+func NewModule(db *gorm.DB, logger *slog.Logger, keycloakClient *keycloak.Client) (*Module, error) {
+	// Create repositories
+	userRepo := repository.NewUserRepository(db)
+	knowledgeRepo := knowledgerepo.NewGormKnowledgeBaseRepository(db)
+
+	// Create service
+	svc := service.NewV2Service(keycloakClient, userRepo, knowledgeRepo)
+
+	// Create handler
+	handler := api.NewV2Handler(svc)
+
+	return &Module{
+		db:      db,
+		service: svc,
+		handler: handler,
+		logger:  logger,
+	}, nil
+}
+
+// RegisterRoutes registers module routes
+func (m *Module) RegisterRoutes(router *gin.RouterGroup) {
+	m.handler.RegisterV2Routes(router)
+}
+
+// GetService returns the user service
+func (m *Module) GetService() *service.V2Service {
+	return m.service
+}

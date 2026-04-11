@@ -1,0 +1,41 @@
+syntax = "proto3";
+
+package gateway;
+
+option go_package = "gaas-platform/backend/api/proto/gatewaypb";
+
+import "google/protobuf/empty.proto";
+
+// GatewayService 提供 GAAS Platform 的 gRPC 接口
+service GatewayService {
+  // HealthCheck 健康检查
+  rpc HealthCheck(google.protobuf.Empty) returns (HealthResponse);
+
+  // GetStatus 获取网关状态
+  rpc GetStatus(google.protobuf.Empty) returns (StatusResponse);
+
+  // StreamEvents 事件流（用于实时推送）
+  rpc StreamEvents(google.protobuf.Empty) returns (stream Event);
+}
+
+// HealthResponse 健康检查响应
+message HealthResponse {
+  string status = 1;
+  string service = 2;
+  string version = 3;
+}
+
+// StatusResponse 状态响应
+message StatusResponse {
+  string service = 1;
+  string version = 2;
+  int64 uptime = 3;
+  map<string, string> services = 4;
+}
+
+// Event 事件消息
+message Event {
+  string type = 1;
+  string data = 2;
+  int64 timestamp = 3;
+}

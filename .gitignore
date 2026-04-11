@@ -1,0 +1,177 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+.venv/
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.npm
+.yarn
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Build outputs
+dist/
+build/
+*.log
+
+# Environment files - 敏感配置，不上传
+.env
+.env.local
+.env.*.local
+.env.production
+.env.staging
+frontend/.env.production
+frontend-mobile/.env.production
+frontend-desktop/.env.production
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+*.sql.gz
+*.dump
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Temporary / Backup files
+*.tmp
+*.temp
+*.bak
+*.backup
+*.cache
+
+# Kubernetes secrets
+*-secret.yaml
+secrets/
+
+# Helm charts generated files
+helm/charts/*.tgz
+
+# Large directories - 不上传
+references/
+frontend/dist/
+frontend/build/
+frontend-mobile/build/
+frontend-desktop/dist/
+backend/bin/
+backend/build/
+edge-host/bin/
+*.tar.gz
+*.zip
+
+# Claude Code 索引（本地自动生成）
+.claude/index/
+.claude/worktrees/
+
+# Go 编译产物（backend 根目录及子目录）
+backend/main
+backend/gateway
+backend/user-server
+backend/token-svc
+backend/workspace-svc
+backend/marketplace-svc
+backend/gaas-server
+backend/api.test
+backend/workflow-server
+
+# 编译后的二进制文件（不上传）
+backend/project-svc
+backend/workflow-svc
+backend/gaas-gateway
+backend/gaas-backend-test
+backend/server
+backend/admin-svc
+backend/services.test
+backend/user-svc
+backend/billing-svc
+backend/build/
+
+# 静态编译二进制
+bin/
+deploy/docker/ingestion-worker/ingestion-worker
+
+# PDF/大型文档（可选上传）
+*.pdf
+
+# doc 备份目录
+.doc-backup/
+
+# uv.lock（Python 锁文件，可选）
+# deploy/docker/deerflow/backend/uv.lock
+
+# 测试账号密码（mcp-server 使用环境变量代替）
+mcp-server/gaas-testing/node_modules/
+
+# Audio/Media files（非必要）
+public/victory.mp3
+
+# 根目录内部报告/工作 MD 文档（不上传到公开仓库）
+AGENT_INTEGRATION_PLAN.md
+AGENTS.md
+APTOS-HYBRID-ARCHITECTURE*.md
+ARCHITECTURE_COMMUNITY.md
+ARCHITECTURE_REFACTOR.md
+ARCHITECTURE_STANDARDIZATION.md
+AWESOME_REFERENCES_ANALYSIS.md
+BUSINESS_LOGIC_ANALYSIS.md
+CLAUDE_CONFIG_COMPLETION_REPORT.md
+CLAUDE_CONFIG_REPORT.md
+CLAUDE_DOCS_SUMMARY.md
+CLAUDE_MD_CONSISTENCY_REPORT.md
+CLEANUP-COMPLETED-REPORT.md
+CLEANUP-QUICK-GUIDE.md
+DESIGN_REVIEW_CHECKLIST.md
+DEVELOPMENT_ANALYSIS.md
+DEVELOPMENT_COMPLETE_SUMMARY.md
+DEVELOPMENT_GAP_ANALYSIS.md
+DOCUMENTATION_AUDIT_REPORT.md
+DOCUMENTATION_COMPLETION_REPORT.md
+DOCUMENTATION_STANDARDS.md
+FILE_INVENTORY.md
+FINAL_DEVELOPMENT_REPORT.md
+FRONTEND_MIGRATION_ANALYSIS.md
+HEARTBEAT.md
+IDENTITY.md
+MASTER_CLAUDE.md
+MEMORY.md
+MISSING_FEATURES_ANALYSIS.md
+OPENCLAW_BROWSER_SETUP.md
+OPENCLAW_SETUP_GUIDE.md
+OPTIMIZATION_SUMMARY.md
+PROJECT_ANALYSIS_REPORT.md
+PROJECT_COMPLETE_FINAL.md
+PROJECT_STRUCTURE.md
+PROJECT_SYSTEM_DESIGN.md
+REPAIR_COMPLETION_REPORT.md
+SESSION-STATE.md
+SETUP_COMPLETE.md
+SOUL.md
+SUMMARY.md
+TEST_FRAMEWORK_SUMMARY.md
+TOOLS.md
+USER.md
+DEVELOPMENT_PROGRESS.md
+DEVELOPMENT_ROADMAP.md
+DEVELOPMENT_PLAN.md

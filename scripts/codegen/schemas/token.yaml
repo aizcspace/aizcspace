@@ -1,0 +1,112 @@
+module: token
+description: 代币模块 - 定义 AIZC 和 AIT 代币的数据结构
+
+entities:
+  - name: TokenInfo
+    description: 代币基础信息
+    fields:
+      - name: name
+        type: string
+        description: 代币名称
+        example: "AIZC Token"
+      - name: symbol
+        type: string
+        description: 代币符号
+        example: "AIZC"
+      - name: decimals
+        type: u8
+        description: 小数位数
+        example: 8
+      - name: total_supply
+        type: u64
+        description: 总供应量
+        example: 100000000000000000
+
+  - name: AIZCToken
+    description: AIZC 治理代币
+    extends: TokenInfo
+    fields:
+      - name: circulating
+        type: u64
+        description: 流通量
+      - name: team_allocation
+        type: u64
+        description: 团队分配
+      - name: investor_allocation
+        type: u64
+        description: 投资者分配
+      - name: community_allocation
+        type: u64
+        description: 社区分配
+
+  - name: AITToken
+    description: AIT 消费代币（无上限）
+    extends: TokenInfo
+    fields:
+      - name: circulating
+        type: u64
+        description: 流通量
+
+  - name: LockRecord
+    description: 代币锁定记录
+    fields:
+      - name: id
+        type: u64
+        description: 锁定ID
+      - name: amount
+        type: u64
+        description: 锁定数量
+      - name: lock_time
+        type: u64
+        description: 锁定时间（秒级时间戳）
+      - name: unlock_time
+        type: u64
+        description: 解锁时间（秒级时间戳）
+      - name: released
+        type: bool
+        description: 是否已释放
+
+  - name: TransferEvent
+    description: 转账事件
+    event: true
+    fields:
+      - name: from
+        type: address
+        description: 转出地址
+      - name: to
+        type: address
+        description: 转入地址
+      - name: amount
+        type: u64
+        description: 转账金额
+      - name: token_type
+        type: string
+        description: 代币类型 (AIZC/AIT)
+
+  - name: LockEvent
+    description: 锁定事件
+    event: true
+    fields:
+      - name: user
+        type: address
+        description: 用户地址
+      - name: lock_id
+        type: u64
+        description: 锁定ID
+      - name: amount
+        type: u64
+        description: 锁定金额
+      - name: duration
+        type: u64
+        description: 锁定时长（秒）
+
+enums:
+  - name: TokenType
+    values:
+      - AIZC
+      - AIT
+
+constants:
+  - name: LOCK_DURATION
+    value: 2592000  # 30天 = 30 * 24 * 60 * 60
+    description: 默认锁定时长

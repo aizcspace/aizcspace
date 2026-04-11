@@ -1,0 +1,126 @@
+import { useLanguage } from '../../../context/LanguageContext';
+
+const zh: Record<string, string> = {
+  'title': 'API 市场',
+  'project': '项目',
+  'tabs.home': '首页',
+  'tabs.orders': '订单',
+  'tabs.keys': '密钥',
+  'tabs.billing': '账单',
+  'home.title': '发现 API',
+  'home.subtitle': '搜索与筛选即将上线',
+  'home.selectProject': '请选择右上角项目后查看市场内容。',
+  'common.loading': '加载中…',
+  'common.empty': '暂无数据',
+  'home.empty': '暂无商品',
+  'filter.searchPlaceholder': '搜索 API 名称或标签',
+  'filter.soon': '筛选（即将上线）',
+  'orders.title': '我的订单',
+  'orders.allStatuses': '所有状态',
+  'orders.export': '导出 CSV',
+  'orders.empty': '暂无订单',
+  'orders.columns.id': '订单号',
+  'orders.columns.api': 'API',
+  'orders.columns.plan': '套餐',
+  'orders.columns.amount': '金额(R2R)',
+  'orders.columns.status': '状态',
+  'orders.columns.createdAt': '下单时间',
+  'keys.title': '我的密钥',
+  'keys.empty': '暂无密钥',
+  'keys.columns.api': 'API',
+  'keys.columns.key': 'Key',
+  'keys.columns.status': '状态',
+  'keys.columns.createdAt': '创建时间',
+  'keys.columns.actions': '操作',
+  'keys.rotate': '重置',
+  'keys.disable': '禁用',
+  'billing.title': '账单与用量',
+  'billing.placeholder': '示例：展示每日调用量折线图（占位）。',
+  'detail.back': '返回',
+  'detail.pageTitle': 'API 详情',
+  'detail.tabs.overview': '概览',
+  'detail.tabs.pricing': '价格',
+  'detail.tabs.docs': '文档',
+  'detail.tabs.sla': 'SLA',
+  'detail.tabs.changelog': '变更',
+  'detail.choosePlan': '选择套餐',
+  'detail.buy': '购买（R2R）',
+  'detail.getTrial': '获取试用 Key',
+  'detail.trialOnce': '试用密钥（仅显示一次）',
+  'detail.expiredAt': '过期时间',
+  'pricing.tip': '选择右侧套餐以购买。',
+  'pricing.quota': '额度',
+  'docs.empty': '暂无文档',
+  'select.project': '请选择项目',
+};
+
+const en: Record<string, string> = {
+  'title': 'API Market',
+  'project': 'Project',
+  'tabs.home': 'Home',
+  'tabs.orders': 'Orders',
+  'tabs.keys': 'Keys',
+  'tabs.billing': 'Billing',
+  'home.title': 'Discover APIs',
+  'home.subtitle': 'Search & filters coming soon',
+  'home.selectProject': 'Select a project to view market content.',
+  'common.loading': 'Loading…',
+  'common.empty': 'No data',
+  'home.empty': 'No products yet',
+  'filter.searchPlaceholder': 'Search APIs by name or tag',
+  'filter.soon': 'Filters (soon)',
+  'orders.title': 'My Orders',
+  'orders.allStatuses': 'All statuses',
+  'orders.export': 'Export CSV',
+  'orders.empty': 'No orders',
+  'orders.columns.id': 'Order ID',
+  'orders.columns.api': 'API',
+  'orders.columns.plan': 'Plan',
+  'orders.columns.amount': 'Amount(R2R)',
+  'orders.columns.status': 'Status',
+  'orders.columns.createdAt': 'Created At',
+  'keys.title': 'My Keys',
+  'keys.empty': 'No keys',
+  'keys.columns.api': 'API',
+  'keys.columns.key': 'Key',
+  'keys.columns.status': 'Status',
+  'keys.columns.createdAt': 'Created At',
+  'keys.columns.actions': 'Actions',
+  'keys.rotate': 'Rotate',
+  'keys.disable': 'Disable',
+  'billing.title': 'Billing & Usage',
+  'billing.placeholder': 'Example: daily usage line chart (placeholder).',
+  'detail.back': 'Back',
+  'detail.pageTitle': 'API Detail',
+  'detail.tabs.overview': 'Overview',
+  'detail.tabs.pricing': 'Pricing',
+  'detail.tabs.docs': 'Docs',
+  'detail.tabs.sla': 'SLA',
+  'detail.tabs.changelog': 'Changelog',
+  'detail.choosePlan': 'Choose Plan',
+  'detail.buy': 'Buy (R2R)',
+  'detail.getTrial': 'Get trial key',
+  'detail.trialOnce': 'Trial key (shown once):',
+  'detail.expiredAt': 'Expired at',
+  'pricing.tip': 'Select a plan on the right to purchase.',
+  'pricing.quota': 'Quota',
+  'docs.empty': 'No docs',
+  'select.project': 'Select a project',
+};
+
+export function useApiMarketI18n() {
+  const { isZh } = useLanguage();
+  const dict = isZh ? zh : en;
+  const t = (key: string, fallback?: string) => dict[key] ?? fallback ?? key;
+  return { t };
+}
+
+
+
+
+
+
+
+
+
+

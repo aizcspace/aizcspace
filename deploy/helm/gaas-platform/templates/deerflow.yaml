@@ -1,0 +1,132 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "gaas-platform.fullname" . }}-deerflow
+  labels:
+    {{- include "gaas-platform.labels" . | nindent 4 }}
+    component: deerflow
+spec:
+  replicas: {{ .Values.deerflow.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "gaas-platform.selectorLabels" . | nindent 6 }}
+      component: deerflow
+  template:
+    metadata:
+      labels:
+        {{- include "gaas-platform.selectorLabels" . | nindent 8 }}
+        component: deerflow
+    spec:
+      serviceAccountName: {{ include "gaas-platform.serviceAccountName" . }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+      - name: deerflow
+        image: "{{ .Values.deerflow.image.repository }}:{{ .Values.deerflow.image.tag }}"
+        imagePullPolicy: {{ .Values.deerflow.image.pullPolicy }}
+        ports:
+        - name: http
+          containerPort: 2026
+          protocol: TCP
+        env:
+        - name: DEERFLOW_PORT
+          value: "2026"
+        - name: DEERFLOW_LOG_LEVEL
+          value: "{{ .Values.deerflow.logLevel }}"
+        - name: DEERFLOW_DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "gaas-platform.fullname" . }}-db-credentials
+              key: url
+        - name: DEERFLOW_REDIS_URL
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "gaas-platform.fullname" . }}-redis-credentials
+              key: url
+        - name: DEERFLOW_OPENAI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "gaas-platform.fullname" . }}-ai-credentials
+              key: openai-api-key
+        - name: DEERFLOW_ANTHROPIC_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "gaas-platform.fullname" . }}-ai-credentials
+              key: anthropic-api-key
+        resources:
+          {{- toYaml .Values.deerflow.resources | nindent 12 }}
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          initialDelaySeconds: 60
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: http
+          initialDelaySeconds: 30
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        volumeMounts:
+        - name: skills
+          mountPath: /app/skills
+        - name: data
+          mountPath: /app/data
+      volumes:
+      - name: skills
+        configMap:
+          name: {{ include "gaas-platform.fullname" . }}-deerflow-skills
+      - name: data
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "gaas-platform.fullname" . }}-deerflow
+  labels:
+    {{- include "gaas-platform.labels" . | nindent 4 }}
+    component: deerflow
+spec:
+  type: {{ .Values.deerflow.service.type }}
+  ports:
+  - port: {{ .Values.deerflow.service.port }}
+    targetPort: 2026
+    protocol: TCP
+    name: http
+  selector:
+    {{- include "gaas-platform.selectorLabels" . | nindent 4 }}
+    component: deerflow
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "gaas-platform.fullname" . }}-deerflow-skills
+  labels:
+    {{- include "gaas-platform.labels" . | nindent 4 }}
+data:
+  skills.yaml: |
+    skills:
+      - name: research
+        description: "Research and information gathering"
+        enabled: true
+      - name: presentation
+        description: "Create presentations and slides"
+        enabled: true
+      - name: image_generation
+        description: "Generate images using AI"
+        enabled: true
+      - name: video_generation
+        description: "Generate videos using AI"
+        enabled: true
+      - name: code_generation
+        description: "Generate and review code"
+        enabled: true
+      - name: data_analysis
+        description: "Analyze data and create visualizations"
+        enabled: true

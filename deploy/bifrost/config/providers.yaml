@@ -1,0 +1,363 @@
+# Bifrost AI Gateway - 模型提供商配置
+# GAAS Platform 集成版
+# 包含本地模型和远程模型
+
+providers:
+  # ═══════════════════════════════════════════════════════════════════════════
+  # 本地模型 - 10.54.0.17 (IQuest Coder 40B)
+  # ═══════════════════════════════════════════════════════════════════════════
+  iquest-local:
+    enabled: true
+    base_url: http://host.docker.internal:8003/v1
+    api_key: "none"
+    models:
+      - id: iquest-coder-40b
+        name: IQuest Coder 40B
+        context_window: 65536
+        max_tokens: 8192
+        pricing:
+          input: 0
+          output: 0
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # 本地模型 - 10.54.0.18 (Qwen3.5 35B)
+  # ═══════════════════════════════════════════════════════════════════════════
+  qwen-local:
+    enabled: true
+    base_url: http://host.docker.internal:8010/v1
+    api_key: "none"
+    models:
+      - id: qwen3.5-35b
+        name: Qwen3.5-35B-A3B
+        context_window: 262144
+        max_tokens: 8192
+        pricing:
+          input: 0
+          output: 0
+      - id: qwen3.5-9b
+        name: Qwen3.5-9B
+        context_window: 262144
+        max_tokens: 8192
+        pricing:
+          input: 0
+          output: 0
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # 本地嵌入模型
+  # ═══════════════════════════════════════════════════════════════════════════
+  embedding-local:
+    enabled: true
+    base_url: http://host.docker.internal:8010/v1
+    api_key: "none"
+    models:
+      - id: bge-m3
+        name: BGE-M3 Embedding
+        context_window: 8192
+        pricing:
+          input: 0
+          output: 0
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # LiteLLM 代理 (192.168.15.239:4000)
+  # 包含所有本地和远程模型 - 使用 OpenAI 兼容 API
+  # ═══════════════════════════════════════════════════════════════════════════
+  litellm-openai:
+    enabled: true
+    base_url: http://192.168.15.239:4000/v1
+    api_key: "${NVIDIA_API_KEY}"
+    models:
+      # NVIDIA 模型
+      - id: kimi-k2.5
+        name: Kimi K2.5
+        context_window: 256000
+        max_tokens: 8192
+        pricing:
+          input: 0.002
+          output: 0.006
+      - id: kimi-k2-thinking
+        name: Kimi K2.5 Thinking
+        context_window: 256000
+        max_tokens: 8192
+        pricing:
+          input: 0.002
+          output: 0.006
+      - id: devstral-2
+        name: Devstral-2
+        context_window: 128000
+        max_tokens: 8192
+        pricing:
+          input: 0.001
+          output: 0.003
+      - id: qwen3.5-122b
+        name: Qwen 3.5-122B
+        context_window: 128000
+        max_tokens: 8192
+        pricing:
+          input: 0.002
+          output: 0.006
+      - id: deepseek-v3.2
+        name: DeepSeek V3.2
+        context_window: 64000
+        max_tokens: 8192
+        pricing:
+          input: 0.0005
+          output: 0.001
+      - id: glm-4.7
+        name: GLM-4.7
+        context_window: 128000
+        max_tokens: 8192
+        pricing:
+          input: 0.001
+          output: 0.002
+      - id: step-3.5-flash
+        name: Step-3.5-Flash
+        context_window: 32000
+        max_tokens: 8192
+        pricing:
+          input: 0.0005
+          output: 0.001
+      # Claude 模型 (通过 LiteLLM)
+      - id: claude-opus-4-6
+        name: Claude Opus 4.6
+        context_window: 200000
+        max_tokens: 8192
+        pricing:
+          input: 0.015
+          output: 0.075
+      - id: claude-sonnet-4-6
+        name: Claude Sonnet 4.6
+        context_window: 200000
+        max_tokens: 8192
+        pricing:
+          input: 0.003
+          output: 0.015
+      # GPT 模型 (通过 LiteLLM)
+      - id: gpt-5.4
+        name: GPT-5.4
+        context_window: 128000
+        max_tokens: 8192
+        pricing:
+          input: 0.0025
+          output: 0.01
+      - id: gpt-5.4-mini
+        name: GPT-5.4 Mini
+        context_window: 128000
+        max_tokens: 8192
+        pricing:
+          input: 0.00015
+          output: 0.0006
+      # 本地模型 (通过 LiteLLM)
+      - id: iquest-coder-40b
+        name: IQuest Coder 40B
+        context_window: 65536
+        max_tokens: 8192
+        pricing:
+          input: 0
+          output: 0
+      - id: qwen3.5-35b
+        name: Qwen3.5-35B-A3B
+        context_window: 262144
+        max_tokens: 8192
+        pricing:
+          input: 0
+          output: 0
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Gemini API (本地部署)
+  # ═══════════════════════════════════════════════════════════════════════════
+  gemini-local:
+    enabled: true
+    base_url: http://host.docker.internal:4000/v1
+    api_key: "${NVIDIA_API_KEY}"
+    models:
+      - id: gemini-flash
+        name: Gemini 2.5 Flash
+        context_window: 1000000
+        max_tokens: 8192
+        pricing:
+          input: 0.00015
+          output: 0.0006
+        context_caching:
+          enabled: true
+          min_tokens: 4096
+          default_ttl: "1h"
+      - id: gemini-pro
+        name: Gemini 2.5 Pro
+        context_window: 2000000
+        max_tokens: 8192
+        pricing:
+          input: 0.00125
+          output: 0.005
+        context_caching:
+          enabled: true
+          min_tokens: 4096
+          default_ttl: "1h"
+      - id: gemini-3-flash
+        name: Gemini 3 Flash Preview
+        context_window: 1000000
+        max_tokens: 8192
+        pricing:
+          input: 0.0001
+          output: 0.0004
+        context_caching:
+          enabled: true
+          min_tokens: 4096
+          default_ttl: "1h"
+      - id: gemma-3-27b
+        name: Gemma 3 27B
+        context_window: 128000
+        max_tokens: 4096
+        pricing:
+          input: 0
+          output: 0
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # OpenRouter 免费模型
+  # ═══════════════════════════════════════════════════════════════════════════
+  openrouter:
+    enabled: true
+    base_url: https://openrouter.ai/api/v1
+    api_key: ${OPENROUTER_API_KEY:-}
+    models:
+      - id: openrouter/free
+        name: OpenRouter Free
+        context_window: 128000
+        max_tokens: 4096
+        pricing:
+          input: 0
+          output: 0
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # OpenAI (支持Prompt Caching)
+  # ═══════════════════════════════════════════════════════════════════════════
+  openai:
+    enabled: ${OPENAI_ENABLED:-false}
+    base_url: https://api.openai.com/v1
+    api_key: ${OPENAI_API_KEY:-}
+    api_keys:
+      - key: ${OPENAI_API_KEY_1:-}
+        weight: 33
+        rate_limit: 200
+      - key: ${OPENAI_API_KEY_2:-}
+        weight: 33
+        rate_limit: 200
+      - key: ${OPENAI_API_KEY_3:-}
+        weight: 34
+        rate_limit: 200
+    routing:
+      strategy: least_used
+    models:
+      - id: gpt-4o
+        name: GPT-4o
+        context_window: 128000
+        max_tokens: 4096
+        pricing:
+          input: 0.0025
+          output: 0.01
+        auto_caching:
+          enabled: true
+      - id: gpt-4o-mini
+        name: GPT-4o Mini
+        context_window: 128000
+        max_tokens: 16384
+        pricing:
+          input: 0.00015
+          output: 0.0006
+        auto_caching:
+          enabled: true
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Anthropic (支持原生Prompt Caching)
+  # ═══════════════════════════════════════════════════════════════════════════
+  anthropic:
+    enabled: ${ANTHROPIC_ENABLED:-false}
+    base_url: https://api.anthropic.com/v1
+    api_key: ${ANTHROPIC_API_KEY:-}
+    api_keys:
+      - key: ${ANTHROPIC_API_KEY_1:-}
+        weight: 25
+        rate_limit: 100
+      - key: ${ANTHROPIC_API_KEY_2:-}
+        weight: 25
+        rate_limit: 100
+      - key: ${ANTHROPIC_API_KEY_3:-}
+        weight: 25
+        rate_limit: 100
+      - key: ${ANTHROPIC_API_KEY_4:-}
+        weight: 25
+        rate_limit: 100
+    routing:
+      strategy: consistent_hash
+      hash_key: conversation_id
+    models:
+      - id: claude-3-5-sonnet-20241022
+        name: Claude 3.5 Sonnet
+        context_window: 200000
+        max_tokens: 8192
+        pricing:
+          input: 0.003
+          output: 0.015
+        prompt_caching:
+          enabled: true
+          min_tokens: 1024
+          cache_control_type: ephemeral
+          cache_locations:
+            - system
+            - tools
+      - id: claude-3-opus-20240229
+        name: Claude 3 Opus
+        context_window: 200000
+        max_tokens: 4096
+        pricing:
+          input: 0.015
+          output: 0.075
+        prompt_caching:
+          enabled: true
+          min_tokens: 1024
+          cache_control_type: ephemeral
+          cache_locations:
+            - system
+            - tools
+            - user_messages
+
+# ═══════════════════════════════════════════════════════════════════════════
+# 全局缓存配置
+# ═══════════════════════════════════════════════════════════════════════════
+cache_settings:
+  # 语义缓存全局配置
+  semantic_cache:
+    enabled: true
+    similarity_threshold: 0.95
+    embedding_model: text-embedding-3-small
+    max_entries: 100000
+    ttl: 86400
+
+  # Redis缓存配置
+  redis:
+    enabled: true
+    host: host.docker.internal
+    port: 26739
+    password: "SFJjrDKWHAr6dWdW"
+    db: 1
+    max_retries: 3
+    dial_timeout: 5s
+    read_timeout: 3s
+    write_timeout: 3s
+
+  # 缓存策略
+  strategies:
+    # Anthropic 策略
+    anthropic:
+      type: prompt_caching
+      min_tokens: 1024
+      cache_control: ephemeral
+
+    # OpenAI 策略
+    openai:
+      type: automatic
+
+    # Gemini 策略
+    gemini:
+      type: context_caching
+      min_tokens: 4096
+      default_ttl: "1h"

@@ -1,0 +1,103 @@
+{{/* GAAS Platform Backend - 单体应用 */}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "gaas-platform.fullname" . }}-backend
+  labels:
+    {{- include "gaas-platform.labels" . | nindent 4 }}
+    component: backend
+spec:
+  replicas: {{ .Values.backend.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "gaas-platform.selectorLabels" . | nindent 6 }}
+      component: backend
+  template:
+    metadata:
+      labels:
+        {{- include "gaas-platform.selectorLabels" . | nindent 8 }}
+        component: backend
+    spec:
+      serviceAccountName: {{ include "gaas-platform.serviceAccountName" . }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+      - name: backend
+        image: "{{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag }}"
+        imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+        ports:
+        - name: http
+          containerPort: 8080
+          protocol: TCP
+        - name: ws
+          containerPort: 8081
+          protocol: TCP
+        env:
+        - name: PORT
+          value: "8080"
+        - name: WS_PORT
+          value: "8081"
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "gaas-platform.fullname" . }}-db-credentials
+              key: url
+        - name: REDIS_URL
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "gaas-platform.fullname" . }}-redis-credentials
+              key: url
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "gaas-platform.fullname" . }}-jwt-credentials
+              key: secret
+        - name: APTOS_NODE_URL
+          value: {{ .Values.backend.aptos.nodeUrl | quote }}
+        - name: APTOS_PRIVATE_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "gaas-platform.fullname" . }}-blockchain-credentials
+              key: aptos-private-key
+        resources:
+          {{- toYaml .Values.backend.resources | nindent 12 }}
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: http
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "gaas-platform.fullname" . }}-backend
+  labels:
+    {{- include "gaas-platform.labels" . | nindent 4 }}
+    component: backend
+spec:
+  type: {{ .Values.backend.service.type }}
+  ports:
+  - port: {{ .Values.backend.service.port }}
+    targetPort: 8080
+    protocol: TCP
+    name: http
+  - port: {{ .Values.backend.service.wsPort }}
+    targetPort: 8081
+    protocol: TCP
+    name: ws
+  selector:
+    {{- include "gaas-platform.selectorLabels" . | nindent 4 }}
+    component: backend

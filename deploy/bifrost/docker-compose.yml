@@ -1,0 +1,101 @@
+# Bifrost AI Gateway - Docker Compose 部署配置
+# GAAS Platform 集成版
+# 端口: 8080 (API), 8081 (Web UI)
+
+version: '3.8'
+
+services:
+  bifrost:
+    image: maximhq/bifrost:latest
+    container_name: gaas-bifrost
+    restart: unless-stopped
+    ports:
+      - "7080:8080"  # API 端口 (GAAS 7000段)
+      - "7081:8081"  # Web UI 端口 (GAAS 7000段)
+    environment:
+      # 基础配置
+      - BIFROST_PORT=8080
+      - BIFROST_UI_PORT=8081
+      - BIFROST_LOG_LEVEL=info
+      - BIFROST_ENV=production
+
+      # 数据库配置 (连接 GAAS 现有 PostgreSQL)
+      - BIFROST_DATABASE_TYPE=postgres
+      - BIFROST_DATABASE_HOST=host.docker.internal
+      - BIFROST_DATABASE_PORT=35432
+      - BIFROST_DATABASE_USER=bifrost
+      - BIFROST_DATABASE_PASSWORD=yHnWa8CbYzKza4z8
+      - BIFROST_DATABASE_NAME=bifrost
+      - BIFROST_DATABASE_SSL_MODE=disable
+
+      # 缓存配置
+      - BIFROST_CACHE_ENABLED=true
+      - BIFROST_CACHE_TYPE=memory
+      - BIFROST_CACHE_TTL=3600
+
+      # 语义缓存配置
+      - BIFROST_SEMANTIC_CACHE_ENABLED=true
+      - BIFROST_SEMANTIC_CACHE_THRESHOLD=0.95
+
+      # MCP 网关配置
+      - BIFROST_MCP_ENABLED=true
+      - BIFROST_MCP_PORT=8082
+
+      # 监控配置
+      - BIFROST_METRICS_ENABLED=true
+      - BIFROST_METRICS_PORT=7090  # GAAS 7000段
+
+      # 安全配置
+      - BIFROST_RATE_LIMIT_ENABLED=true
+      - BIFROST_RATE_LIMIT_REQUESTS_PER_MINUTE=60
+
+      # GAAS 集成配置
+      - BIFROST_CUSTOM_AUTH_ENABLED=true
+      - BIFROST_WEBHOOK_URL=http://host.docker.internal:8051/api/v1/bifrost/webhook
+
+    volumes:
+      # 配置文件
+      - ./config:/app/config:ro
+      # 数据持久化
+      - ./data:/data
+      # 日志
+      - ./logs:/app/logs
+
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+    networks:
+      - gaas-network
+
+    # 资源限制
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
+  # 可选: Redis 缓存 (用于生产环境)
+  redis:
+    image: redis:7-alpine
+    container_name: gaas-bifrost-redis
+    restart: unless-stopped
+    ports:
+      - "7380:6379"  # GAAS 7000段
+    volumes:
+      - ./redis-data:/data
+    networks:
+      - gaas-network
+    profiles:
+      - with-redis
+
+networks:
+  gaas-network:
+    driver: bridge
+    name: gaas-network

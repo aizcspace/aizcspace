@@ -1,0 +1,1026 @@
+openapi: 3.0.0
+info:
+  title: GAAS Workflow API
+  description: |
+    GAAS Platform Workflow Module API
+
+    This API provides endpoints for workflow management, execution control,
+    AI generation, and node type management.
+  version: 1.0.0
+  contact:
+    name: GAAS Platform Team
+    email: support@gaas-platform.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local development server
+  - url: https://api.gaas-platform.com/api/v1
+    description: Production server
+
+tags:
+  - name: Workflows
+    description: Workflow management endpoints
+  - name: Runs
+    description: Workflow execution management
+  - name: Nodes
+    description: Node type management
+  - name: Admin
+    description: Administrative endpoints
+
+paths:
+  /workflows:
+    get:
+      summary: List workflows
+      description: Get a paginated list of workflows with filtering and sorting
+      tags:
+        - Workflows
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          description: Page number
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: page_size
+          in: query
+          description: Number of items per page
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+        - name: name
+          in: query
+          description: Filter by name (partial match)
+          schema:
+            type: string
+        - name: status
+          in: query
+          description: Filter by status
+          schema:
+            type: string
+            enum: [active, draft, archived]
+        - name: tags
+          in: query
+          description: Filter by tags
+          schema:
+            type: array
+            items:
+              type: string
+        - name: sort_by
+          in: query
+          description: Sort field
+          schema:
+            type: string
+            default: updated_at
+        - name: sort_order
+          in: query
+          description: Sort direction
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      summary: Create workflow
+      description: Create a new workflow definition
+      tags:
+        - Workflows
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateWorkflowRequest'
+      responses:
+        '201':
+          description: Workflow created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /workflows/{id}:
+    get:
+      summary: Get workflow
+      description: Get workflow details by ID
+      tags:
+        - Workflows
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Workflow ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    put:
+      summary: Update workflow
+      description: Update an existing workflow
+      tags:
+        - Workflows
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Workflow ID
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateWorkflowRequest'
+      responses:
+        '200':
+          description: Workflow updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    delete:
+      summary: Delete workflow
+      description: Delete a workflow by ID
+      tags:
+        - Workflows
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Workflow ID
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Workflow deleted successfully
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /workflows/{id}/execute:
+    post:
+      summary: Execute workflow
+      description: Execute a workflow with optional input variables
+      tags:
+        - Workflows
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Workflow ID
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExecuteWorkflowRequest'
+      responses:
+        '202':
+          description: Workflow execution started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /workflows/{id}/runs:
+    get:
+      summary: List workflow runs
+      description: Get execution history for a workflow
+      tags:
+        - Workflows
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Workflow ID
+          schema:
+            type: string
+        - name: page
+          in: query
+          description: Page number
+          schema:
+            type: integer
+            default: 1
+        - name: page_size
+          in: query
+          description: Number of items per page
+          schema:
+            type: integer
+            default: 20
+        - name: status
+          in: query
+          description: Filter by status
+          schema:
+            type: string
+            enum: [pending, running, completed, failed, cancelled]
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /workflows/generate:
+    post:
+      summary: AI generate workflow
+      description: Generate a workflow from natural language description using AI
+      tags:
+        - Workflows
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateWorkflowRequest'
+      responses:
+        '201':
+          description: Workflow generated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /workflows/validate:
+    post:
+      summary: Validate workflow
+      description: Validate workflow definition for errors and warnings
+      tags:
+        - Workflows
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ValidateWorkflowRequest'
+      responses:
+        '200':
+          description: Validation result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /runs/{id}:
+    get:
+      summary: Get run details
+      description: Get details of a workflow execution
+      tags:
+        - Runs
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Run ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /runs/{id}/cancel:
+    post:
+      summary: Cancel run
+      description: Cancel a running workflow execution
+      tags:
+        - Runs
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Run ID
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelRunRequest'
+      responses:
+        '200':
+          description: Run cancelled successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /runs/{id}/logs:
+    get:
+      summary: Get run logs
+      description: Get execution logs for a workflow run
+      tags:
+        - Runs
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Run ID
+          schema:
+            type: string
+        - name: node_id
+          in: query
+          description: Filter by node ID
+          schema:
+            type: string
+        - name: level
+          in: query
+          description: Filter by log level
+          schema:
+            type: string
+            enum: [debug, info, warn, error]
+        - name: limit
+          in: query
+          description: Maximum number of logs
+          schema:
+            type: integer
+            default: 100
+            maximum: 1000
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /runs/{id}/stream:
+    get:
+      summary: Stream run results
+      description: Stream workflow execution results using Server-Sent Events
+      tags:
+        - Runs
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Run ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: SSE stream of execution events
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /nodes/types:
+    get:
+      summary: Get node types
+      description: Get all supported workflow node types organized by category
+      tags:
+        - Nodes
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /nodes/{type}/schema:
+    get:
+      summary: Get node schema
+      description: Get configuration schema for a specific node type
+      tags:
+        - Nodes
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: type
+          in: path
+          required: true
+          description: Node type
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /admin/workflows:
+    get:
+      summary: List all workflows (Admin)
+      description: Get all workflows across all users (admin only)
+      tags:
+        - Admin
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /admin/runs:
+    get:
+      summary: List all runs (Admin)
+      description: Get all workflow runs across all users (admin only)
+      tags:
+        - Admin
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /admin/stats:
+    get:
+      summary: Get system statistics (Admin)
+      description: Get workflow system statistics (admin only)
+      tags:
+        - Admin
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Response'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token for authentication
+
+  schemas:
+    Response:
+      type: object
+      properties:
+        code:
+          type: integer
+          description: Response code (0 for success)
+        message:
+          type: string
+          description: Response message
+        data:
+          type: object
+          description: Response data
+      required:
+        - code
+        - message
+
+    PagedResponse:
+      allOf:
+        - $ref: '#/components/schemas/Response'
+        - type: object
+          properties:
+            meta:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total:
+                  type: integer
+                  format: int64
+                total_pages:
+                  type: integer
+
+    CreateWorkflowRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 500
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/NodeDTO'
+          minItems: 2
+        edges:
+          type: array
+          items:
+            $ref: '#/components/schemas/EdgeDTO'
+        variables:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/VariableDTO'
+        tags:
+          type: array
+          items:
+            type: string
+        settings:
+          $ref: '#/components/schemas/WorkflowSettingsDTO'
+      required:
+        - name
+        - nodes
+        - edges
+
+    UpdateWorkflowRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 500
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/NodeDTO'
+          minItems: 2
+        edges:
+          type: array
+          items:
+            $ref: '#/components/schemas/EdgeDTO'
+        variables:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/VariableDTO'
+        tags:
+          type: array
+          items:
+            type: string
+        settings:
+          $ref: '#/components/schemas/WorkflowSettingsDTO'
+
+    NodeDTO:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+        name:
+          type: string
+        position:
+          $ref: '#/components/schemas/PositionDTO'
+        config:
+          type: object
+        inputs:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortDTO'
+        outputs:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortDTO'
+        metadata:
+          type: object
+      required:
+        - id
+        - type
+        - name
+
+    EdgeDTO:
+      type: object
+      properties:
+        id:
+          type: string
+        source:
+          type: string
+        target:
+          type: string
+        source_handle:
+          type: string
+        target_handle:
+          type: string
+        condition:
+          type: string
+        label:
+          type: string
+      required:
+        - id
+        - source
+        - target
+
+    PositionDTO:
+      type: object
+      properties:
+        x:
+          type: number
+          format: float
+        y:
+          type: number
+          format: float
+
+    PortDTO:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+        required:
+          type: boolean
+
+    VariableDTO:
+      type: object
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+        default:
+          type: object
+        description:
+          type: string
+        required:
+          type: boolean
+
+    WorkflowSettingsDTO:
+      type: object
+      properties:
+        max_concurrent_runs:
+          type: integer
+        default_timeout:
+          type: integer
+          format: int64
+          description: Timeout in nanoseconds
+        retry_policy:
+          $ref: '#/components/schemas/RetryPolicyDTO'
+        auto_retry:
+          type: boolean
+
+    RetryPolicyDTO:
+      type: object
+      properties:
+        max_attempts:
+          type: integer
+        backoff:
+          type: string
+          enum: [fixed, expo]
+        delay:
+          type: integer
+          format: int64
+          description: Delay in nanoseconds
+
+    ExecuteWorkflowRequest:
+      type: object
+      properties:
+        variables:
+          type: object
+        mode:
+          type: string
+          enum: [sync, async, stream]
+          default: async
+        callback_url:
+          type: string
+          format: uri
+        timeout:
+          type: integer
+          format: int64
+          description: Timeout in nanoseconds
+
+    GenerateWorkflowRequest:
+      type: object
+      properties:
+        prompt:
+          type: string
+          minLength: 10
+          maxLength: 2000
+        name:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        max_nodes:
+          type: integer
+          minimum: 2
+          maximum: 50
+        include_types:
+          type: array
+          items:
+            type: string
+      required:
+        - prompt
+
+    ValidateWorkflowRequest:
+      type: object
+      properties:
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/NodeDTO'
+        edges:
+          type: array
+          items:
+            $ref: '#/components/schemas/EdgeDTO'
+      required:
+        - nodes
+        - edges
+
+    CancelRunRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+
+    WorkflowResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        version:
+          type: integer
+        status:
+          type: string
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/NodeDTO'
+        edges:
+          type: array
+          items:
+            $ref: '#/components/schemas/EdgeDTO'
+        variables:
+          type: object
+        tags:
+          type: array
+          items:
+            type: string
+        settings:
+          $ref: '#/components/schemas/WorkflowSettingsDTO'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        created_by:
+          type: string
+
+    WorkflowRunResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        workflow_id:
+          type: string
+        status:
+          type: string
+        variables:
+          type: object
+        node_states:
+          type: object
+        outputs:
+          type: object
+        error:
+          $ref: '#/components/schemas/ErrorInfoDTO'
+        started_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+        duration:
+          type: integer
+          format: int64
+        triggered_by:
+          type: string
+
+    ErrorInfoDTO:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: string
+
+    NodeTypeResponse:
+      type: object
+      properties:
+        key:
+          type: string
+        type:
+          type: string
+        label_zh:
+          type: string
+        label_en:
+          type: string
+        icon:
+          type: string
+        title_zh:
+          type: string
+        title_en:
+          type: string
+        schema:
+          type: object
+        defaults:
+          type: object
+        category:
+          type: string
+        description:
+          type: string
+        input_types:
+          type: array
+          items:
+            type: string
+        output_types:
+          type: array
+          items:
+            type: string
+
+  responses:
+    BadRequest:
+      description: Bad request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Response'
+          example:
+            code: 400
+            message: "invalid request parameters"
+
+    Unauthorized:
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Response'
+          example:
+            code: 401
+            message: "missing authorization token"
+
+    Forbidden:
+      description: Forbidden
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Response'
+          example:
+            code: 403
+            message: "insufficient permissions"
+
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Response'
+          example:
+            code: 404
+            message: "resource not found"
+
+    InternalError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Response'
+          example:
+            code: 500
+            message: "internal server error"

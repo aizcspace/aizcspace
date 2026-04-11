@@ -1,0 +1,200 @@
+# Bifrost AI Gateway - 主配置文件
+# GAAS Platform 集成版
+
+# 服务器配置
+server:
+  port: 7080  # GAAS 7000段
+  ui_port: 7081  # GAAS 7000段
+  host: 0.0.0.0
+  read_timeout: 30s
+  write_timeout: 30s
+  idle_timeout: 120s
+
+# 日志配置
+logging:
+  level: info  # debug, info, warn, error
+  format: json  # json, text
+  output: stdout  # stdout, file
+  file_path: /app/logs/bifrost.log
+  max_size: 100  # MB
+  max_backups: 5
+  max_age: 30  # days
+
+# 数据库配置
+database:
+  type: postgres  # 使用 GAAS 现有 PostgreSQL
+  postgres:
+    host: host.docker.internal
+    port: 35432
+    user: bifrost
+    password: yHnWa8CbYzKza4z8
+    database: bifrost
+    ssl_mode: disable
+    max_connections: 20
+    max_idle_connections: 5
+
+# 缓存配置
+cache:
+  enabled: true
+  type: redis  # memory, redis - 使用Redis实现跨Pod共享缓存
+  ttl: 3600  # seconds
+  max_size: 1000  # MB (memory cache)
+  redis:
+    host: host.docker.internal
+    port: 26739  # 本地Redis容器端口
+    password: "SFJjrDKWHAr6dWdW"
+    db: 1  # 使用db1避免与其他服务冲突
+
+# 语义缓存配置
+semantic_cache:
+  enabled: true
+  similarity_threshold: 0.95
+  embedding_model: text-embedding-3-small
+  max_entries: 10000
+  ttl: 86400  # 24 hours
+
+# MCP (Model Context Protocol) 网关配置
+mcp:
+  enabled: true
+  port: 8082
+  servers:
+    # 文件系统工具
+    - name: filesystem
+      command: npx
+      args: ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"]
+      enabled: false  # 需要手动启用
+
+    # GitHub 工具
+    - name: github
+      command: npx
+      args: ["-y", "@modelcontextprotocol/server-github"]
+      env:
+        GITHUB_PERSONAL_ACCESS_TOKEN: ${GITHUB_TOKEN:-}
+      enabled: false
+
+    # PostgreSQL 工具
+    - name: postgresql
+      command: npx
+      args: ["-y", "@modelcontextprotocol/server-postgresql", "postgresql://localhost/mydb"]
+      enabled: false
+
+    # 自定义 GAAS MCP 服务器
+    - name: gaas-tools
+      command: node
+      args: ["/app/mcp/gaas-tools.js"]
+      enabled: true
+
+# 速率限制配置
+rate_limit:
+  enabled: true
+  requests_per_minute: 60
+  requests_per_hour: 1000
+  burst_size: 10
+
+# 配额管理
+quota:
+  enabled: true
+  default_monthly_limit: 1000000  # tokens
+  warning_threshold: 0.8  # 80%
+
+# 虚拟密钥配置
+virtual_keys:
+  enabled: true
+  encryption_key: ${VIRTUAL_KEY_ENCRYPTION_KEY:-default-key-change-in-production}
+
+# 监控配置
+metrics:
+  enabled: true
+  port: 7090  # GAAS 7000段
+  path: /metrics
+  prometheus:
+    enabled: true
+  health_check:
+    enabled: true
+    path: /health
+
+# 链路追踪
+tracing:
+  enabled: false
+  type: jaeger  # jaeger, zipkin
+  jaeger:
+    endpoint: http://localhost:14268/api/traces
+
+# Webhook 配置 (用于 GAAS 集成)
+webhooks:
+  enabled: true
+  events:
+    - request.started
+    - request.completed
+    - request.failed
+    - quota.exceeded
+  endpoints:
+    - url: http://host.docker.internal:8051/api/v1/bifrost/webhook
+      secret: ${WEBHOOK_SECRET:-gaas-webhook-secret}
+      events: ["*"]
+
+# 安全配置
+security:
+  # CORS 配置
+  cors:
+    enabled: true
+    allowed_origins:
+      - "http://localhost:3000"
+      - "http://localhost:5173"
+      - "http://localhost:8081"
+      - "https://*.aizcspace.com"
+    allowed_methods:
+      - GET
+      - POST
+      - PUT
+      - DELETE
+      - OPTIONS
+    allowed_headers:
+      - "*"
+    allow_credentials: true
+    max_age: 86400
+
+  # IP 白名单
+  ip_whitelist:
+    enabled: false
+    allowed_ips: []
+
+  # 请求签名验证
+  request_signing:
+    enabled: false
+
+# 功能开关
+features:
+  streaming: true
+  batch_requests: true
+  multimodal: true
+  function_calling: true
+  json_mode: true
+  seed: true
+
+# GAAS 平台集成配置
+gaas:
+  enabled: true
+  platform_url: http://host.docker.internal:8051
+  api_key: ${GAAS_API_KEY:-}
+
+  # 计费集成
+  billing:
+    enabled: true
+    token_deduction_endpoint: /api/v1/billing/deduct
+    currency: AIZC
+
+  # 认证集成
+  auth:
+    enabled: true
+    type: jwt
+    jwt_secret: ${GAAS_JWT_SECRET:-}
+    token_validation_endpoint: /api/v1/auth/validate
+
+  # 用户上下文传递
+  user_context:
+    enabled: true
+    headers:
+      - x-gaas-user-id
+      - x-gaas-organization-id
+      - x-gaas-project-id

@@ -1,0 +1,70 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gaas-frontend
+  namespace: gaas-platform
+  labels:
+    app: gaas-frontend
+    component: frontend
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: gaas-frontend
+  template:
+    metadata:
+      labels:
+        app: gaas-frontend
+        component: frontend
+    spec:
+      containers:
+      - name: frontend
+        image: registry.aizcspace.com/gaas/gaas-frontend:1.2.6
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 80
+          name: http
+        env:
+        - name: VITE_API_URL
+          value: /api
+        - name: VITE_KEYCLOAK_URL
+          value: https://auth.aizcspace.com
+        - name: VITE_KEYCLOAK_REALM
+          value: gaas-platform
+        - name: VITE_KEYCLOAK_CLIENT_ID
+          value: gaas-frontend
+        - name: VITE_WALLET_CONNECT_PROJECT_ID
+          value: "4a7c4028d27dfe7966bd1c55cabcb146"
+        - name: VITE_WC_PROJECT_ID
+          value: "4a7c4028d27dfe7966bd1c55cabcb146"
+        - name: VITE_ARBITRUM_RPC_URL
+          value: https://arb1.arbitrum.io/rpc
+        - name: VITE_GATEWAY_URL
+          value: /api
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 200m
+            memory: 256Mi
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 80
+          initialDelaySeconds: 10
+          periodSeconds: 30
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 80
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        volumeMounts:
+        - name: nginx-config
+          mountPath: /etc/nginx/conf.d
+          readOnly: true
+      volumes:
+      - name: nginx-config
+        configMap:
+          name: gaas-nginx-config

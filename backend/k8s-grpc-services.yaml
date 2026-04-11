@@ -1,0 +1,172 @@
+# K8S Service configurations with gRPC port (9090)
+# Apply these to expose gRPC endpoints for all services
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: admin-svc-grpc
+  namespace: gaas-platform
+spec:
+  selector:
+    app: admin-svc
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+    - name: grpc
+      port: 9090
+      targetPort: 9090
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: billing-svc-grpc
+  namespace: gaas-platform
+spec:
+  selector:
+    app: billing-svc
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+    - name: grpc
+      port: 9090
+      targetPort: 9090
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: knowledge-svc-grpc
+  namespace: gaas-platform
+spec:
+  selector:
+    app: knowledge-svc
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+    - name: grpc
+      port: 9090
+      targetPort: 9090
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: marketplace-svc-grpc
+  namespace: gaas-platform
+spec:
+  selector:
+    app: marketplace-svc
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+    - name: grpc
+      port: 9090
+      targetPort: 9090
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: miner-svc-grpc
+  namespace: gaas-platform
+spec:
+  selector:
+    app: miner-svc
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+    - name: grpc
+      port: 9090
+      targetPort: 9090
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: project-svc-grpc
+  namespace: gaas-platform
+spec:
+  selector:
+    app: project-svc
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+    - name: grpc
+      port: 9090
+      targetPort: 9090
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: token-svc-grpc
+  namespace: gaas-platform
+spec:
+  selector:
+    app: token-svc
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+    - name: grpc
+      port: 9090
+      targetPort: 9090
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: user-svc-grpc
+  namespace: gaas-platform
+spec:
+  selector:
+    app: gaas-user-svc
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+    - name: grpc
+      port: 9090
+      targetPort: 9090
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: workflow-svc-grpc
+  namespace: gaas-platform
+spec:
+  selector:
+    app: workflow-svc
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+    - name: grpc
+      port: 9090
+      targetPort: 9090
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: workspace-svc-grpc
+  namespace: gaas-platform
+spec:
+  selector:
+    app: workspace-svc
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+    - name: grpc
+      port: 9090
+      targetPort: 9090
+  type: ClusterIP

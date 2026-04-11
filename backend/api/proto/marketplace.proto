@@ -1,0 +1,219 @@
+syntax = "proto3";
+
+package marketplace;
+
+option go_package = "gaas-platform/backend/api/proto/marketplacepb";
+
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+// MarketplaceService 市场服务
+service MarketplaceService {
+  // HealthCheck 健康检查
+  rpc HealthCheck(google.protobuf.Empty) returns (HealthResponse);
+
+  // GetStatus 获取服务状态
+  rpc GetStatus(google.protobuf.Empty) returns (StatusResponse);
+
+  // ListAIModels 列出AI模型
+  rpc ListAIModels(ListAIModelsRequest) returns (ListAIModelsResponse);
+
+  // GetAIModel 获取AI模型详情
+  rpc GetAIModel(GetAIModelRequest) returns (AIModelResponse);
+
+  // ListSkills 列出技能
+  rpc ListSkills(ListSkillsRequest) returns (ListSkillsResponse);
+
+  // GetSkill 获取技能详情
+  rpc GetSkill(GetSkillRequest) returns (SkillResponse);
+
+  // ListAPIs 列出API
+  rpc ListAPIs(ListAPIsRequest) returns (ListAPIsResponse);
+
+  // GetAPI 获取API详情
+  rpc GetAPI(GetAPIRequest) returns (APIResponse);
+
+  // CreateOrder 创建订单
+  rpc CreateOrder(CreateOrderRequest) returns (OrderResponse);
+
+  // GetOrder 获取订单详情
+  rpc GetOrder(GetOrderRequest) returns (OrderResponse);
+
+  // ListOrders 列出用户订单
+  rpc ListOrders(ListOrdersRequest) returns (ListOrdersResponse);
+}
+
+// HealthResponse 健康检查响应
+message HealthResponse {
+  string status = 1;
+  string service = 2;
+  string version = 3;
+}
+
+// StatusResponse 状态响应
+message StatusResponse {
+  string service = 1;
+  string version = 2;
+  int64 uptime = 3;
+}
+
+// ListAIModelsRequest 列出AI模型请求
+message ListAIModelsRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+  string provider = 3;
+  string category = 4;
+}
+
+// ListAIModelsResponse 列出AI模型响应
+message ListAIModelsResponse {
+  repeated AIModel models = 1;
+  int32 total = 2;
+}
+
+// GetAIModelRequest 获取AI模型请求
+message GetAIModelRequest {
+  string model_id = 1;
+}
+
+// AIModelResponse AI模型响应
+message AIModelResponse {
+  AIModel model = 1;
+}
+
+// AIModel AI模型
+message AIModel {
+  string id = 1;
+  string name = 2;
+  string provider = 3;
+  string category = 4;
+  string description = 5;
+  double price_per_token = 6;
+  string currency = 7;
+  repeated string capabilities = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+}
+
+// ListSkillsRequest 列出技能请求
+message ListSkillsRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+  string category = 3;
+}
+
+// ListSkillsResponse 列出技能响应
+message ListSkillsResponse {
+  repeated Skill skills = 1;
+  int32 total = 2;
+}
+
+// GetSkillRequest 获取技能请求
+message GetSkillRequest {
+  string skill_id = 1;
+}
+
+// SkillResponse 技能响应
+message SkillResponse {
+  Skill skill = 1;
+}
+
+// Skill 技能
+message Skill {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  string category = 4;
+  string author = 5;
+  double price = 6;
+  string currency = 7;
+  double rating = 8;
+  int32 usage_count = 9;
+  google.protobuf.Timestamp created_at = 10;
+}
+
+// ListAPIsRequest 列出API请求
+message ListAPIsRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+  string category = 3;
+}
+
+// ListAPIsResponse 列出API响应
+message ListAPIsResponse {
+  repeated API apis = 1;
+  int32 total = 2;
+}
+
+// GetAPIRequest 获取API请求
+message GetAPIRequest {
+  string api_id = 1;
+}
+
+// APIResponse API响应
+message APIResponse {
+  API api = 1;
+}
+
+// API API定义
+message API {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  string version = 4;
+  string base_url = 5;
+  string category = 6;
+  string provider = 7;
+  double price_per_call = 8;
+  string currency = 9;
+  repeated string methods = 10;
+  google.protobuf.Timestamp created_at = 11;
+}
+
+// CreateOrderRequest 创建订单请求
+message CreateOrderRequest {
+  string user_id = 1;
+  string item_type = 2;
+  string item_id = 3;
+  int32 quantity = 4;
+  double amount = 5;
+  string currency = 6;
+}
+
+// GetOrderRequest 获取订单请求
+message GetOrderRequest {
+  string order_id = 1;
+}
+
+// OrderResponse 订单响应
+message OrderResponse {
+  Order order = 1;
+}
+
+// ListOrdersRequest 列出订单请求
+message ListOrdersRequest {
+  string user_id = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+  string status = 4;
+}
+
+// ListOrdersResponse 列出订单响应
+message ListOrdersResponse {
+  repeated Order orders = 1;
+  int32 total = 2;
+}
+
+// Order 订单
+message Order {
+  string id = 1;
+  string user_id = 2;
+  string item_type = 3;
+  string item_id = 4;
+  int32 quantity = 5;
+  double amount = 6;
+  string currency = 7;
+  string status = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+}

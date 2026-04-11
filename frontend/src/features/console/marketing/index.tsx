@@ -1,0 +1,10 @@
+export { default as MarketingWorkbenchPage } from './MarketingWorkbenchPage';
+export { ContentGenerator } from './components/ContentGenerator';
+export { MarketingDashboard } from './components/MarketingDashboard';
+export { CRMManager } from './components/CRMManager';
+export { SupplyDemandMatchingPanel } from './components/SupplyDemandMatching';
+export { AdMatchingPanel } from './components/AdMatchingPanel';
+export { default as marketingApi } from './api/marketingApi';
+export { default as useMarketingStore } from './store/marketingStore';
+export * from './hooks/useMarketing';
+export * from './services';

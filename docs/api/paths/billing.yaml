@@ -1,0 +1,510 @@
+openapi: 3.0.3
+info:
+  title: GAAS Platform API - Billing
+  version: 1.0.0
+
+paths:
+  /billing/subscription:
+    get:
+      summary: 获取订阅信息
+      description: 获取当前用户的订阅详情
+      tags:
+        - Billing
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: 订阅信息
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 0
+                  message:
+                    type: string
+                    example: success
+                  data:
+                    $ref: '../openapi.yaml#/components/schemas/Subscription'
+              example:
+                code: 0
+                message: success
+                data:
+                  id: "sub_abc123"
+                  plan_id: "plan_pro"
+                  status: active
+                  current_period_start: "2024-03-01T00:00:00Z"
+                  current_period_end: "2024-04-01T00:00:00Z"
+                  cancel_at_period_end: false
+
+    post:
+      summary: 创建订阅
+      description: 创建新的订阅计划
+      tags:
+        - Billing
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                plan_id:
+                  type: string
+                  description: 计划ID
+                payment_method_id:
+                  type: string
+                  description: 支付方式ID
+                coupon_code:
+                  type: string
+                  description: 优惠码（可选）
+              required:
+                - plan_id
+            example:
+              plan_id: "plan_pro"
+              payment_method_id: "pm_123456"
+              coupon_code: "WELCOME20"
+      responses:
+        '201':
+          description: 订阅创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '../openapi.yaml#/components/schemas/Subscription'
+
+    patch:
+      summary: 更新订阅
+      description: 升级或降级订阅计划
+      tags:
+        - Billing
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                plan_id:
+                  type: string
+                proration_behavior:
+                  type: string
+                  enum: [create_prorations, none]
+                  default: create_prorations
+              required:
+                - plan_id
+      responses:
+        '200':
+          description: 更新成功
+
+    delete:
+      summary: 取消订阅
+      description: 取消当前订阅
+      tags:
+        - Billing
+      security:
+        - BearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                cancel_at_period_end:
+                  type: boolean
+                  default: true
+                  description: 是否在周期结束时取消
+      responses:
+        '204':
+          description: 订阅已取消
+
+  /billing/subscription/plans:
+    get:
+      summary: 获取订阅计划列表
+      description: 获取所有可用的订阅计划
+      tags:
+        - Billing
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: 计划列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 0
+                  message:
+                    type: string
+                    example: success
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        name:
+                          type: string
+                        description:
+                          type: string
+                        price:
+                          type: object
+                          properties:
+                            amount:
+                              type: string
+                            currency:
+                              type: string
+                            interval:
+                              type: string
+                              enum: [month, year]
+                        features:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              name:
+                                type: string
+                              included:
+                                type: boolean
+                              limit:
+                                type: string
+                        limits:
+                          type: object
+                          properties:
+                            workspaces:
+                              type: integer
+                            api_requests:
+                              type: integer
+                            storage_gb:
+                              type: integer
+              example:
+                code: 0
+                message: success
+                data:
+                  - id: "plan_free"
+                    name: "Free"
+                    description: "适合个人开发者"
+                    price:
+                      amount: "0"
+                      currency: "USD"
+                      interval: month
+                    features:
+                      - name: "Workspaces"
+                        included: true
+                        limit: "3"
+                      - name: "API Requests"
+                        included: true
+                        limit: "1000/day"
+                    limits:
+                      workspaces: 3
+                      api_requests: 1000
+                      storage_gb: 5
+                  - id: "plan_pro"
+                    name: "Pro"
+                    description: "适合专业团队"
+                    price:
+                      amount: "49"
+                      currency: "USD"
+                      interval: month
+                    features:
+                      - name: "Workspaces"
+                        included: true
+                        limit: "Unlimited"
+                      - name: "API Requests"
+                        included: true
+                        limit: "100000/day"
+                    limits:
+                      workspaces: -1
+                      api_requests: 100000
+                      storage_gb: 100
+
+  /billing/invoices:
+    get:
+      summary: 获取账单列表
+      description: 获取历史账单列表
+      tags:
+        - Billing
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: cursor
+          in: query
+          description: 分页游标
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: 每页数量
+          schema:
+            type: integer
+            default: 20
+        - name: status
+          in: query
+          description: 按状态筛选
+          schema:
+            type: string
+            enum: [draft, open, paid, void, uncollectible]
+      responses:
+        '200':
+          description: 账单列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 0
+                  message:
+                    type: string
+                    example: success
+                  data:
+                    type: array
+                    items:
+                      $ref: '../openapi.yaml#/components/schemas/Invoice'
+                  pagination:
+                    type: object
+                    properties:
+                      has_more:
+                        type: boolean
+                      next_cursor:
+                        type: string
+                      total:
+                        type: integer
+
+  /billing/invoices/{id}:
+    get:
+      summary: 获取账单详情
+      description: 获取指定账单的详细信息
+      tags:
+        - Billing
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 账单ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 账单详情
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '../openapi.yaml#/components/schemas/Invoice'
+                  - type: object
+                    properties:
+                      line_items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            description:
+                              type: string
+                            quantity:
+                              type: integer
+                            unit_amount:
+                              type: string
+                            amount:
+                              type: string
+                      subtotal:
+                        type: string
+                      tax:
+                        type: string
+                      total:
+                        type: string
+                      pdf_url:
+                        type: string
+
+  /billing/payment-methods:
+    get:
+      summary: 获取支付方式
+      description: 获取用户的支付方式列表
+      tags:
+        - Billing
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: 支付方式列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        type:
+                          type: string
+                          enum: [card, crypto, token]
+                        card:
+                          type: object
+                          properties:
+                            brand:
+                              type: string
+                            last4:
+                              type: string
+                            exp_month:
+                              type: integer
+                            exp_year:
+                              type: integer
+                        is_default:
+                          type: boolean
+                        created_at:
+                          type: string
+                          format: date-time
+
+    post:
+      summary: 添加支付方式
+      description: 添加新的支付方式
+      tags:
+        - Billing
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                type:
+                  type: string
+                  enum: [card, crypto, token]
+                card_token:
+                  type: string
+                  description: 卡令牌（Stripe等）
+                is_default:
+                  type: boolean
+                  default: false
+              required:
+                - type
+      responses:
+        '201':
+          description: 添加成功
+
+    delete:
+      summary: 删除支付方式
+      description: 删除指定的支付方式
+      tags:
+        - Billing
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                payment_method_id:
+                  type: string
+              required:
+                - payment_method_id
+      responses:
+        '204':
+          description: 删除成功
+
+  /billing/usage:
+    get:
+      summary: 获取使用统计
+      description: 获取资源使用统计
+      tags:
+        - Billing
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: start_date
+          in: query
+          description: 开始日期
+          schema:
+            type: string
+            format: date
+        - name: end_date
+          in: query
+          description: 结束日期
+          schema:
+            type: string
+            format: date
+        - name: granularity
+          in: query
+          description: 数据粒度
+          schema:
+            type: string
+            enum: [hour, day, week, month]
+            default: day
+      responses:
+        '200':
+          description: 使用统计
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 0
+                  message:
+                    type: string
+                    example: success
+                  data:
+                    type: object
+                    properties:
+                      total_cost:
+                        type: string
+                      currency:
+                        type: string
+                      breakdown:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            date:
+                              type: string
+                              format: date
+                            api_requests:
+                              type: integer
+                            api_cost:
+                              type: string
+                            storage_gb:
+                              type: number
+                            storage_cost:
+                              type: string
+                            compute_minutes:
+                              type: integer
+                            compute_cost:
+                              type: string
+                            total:
+                              type: string
+              example:
+                code: 0
+                message: success
+                data:
+                  total_cost: "45.50"
+                  currency: "USD"
+                  breakdown:
+                    - date: "2024-03-20"
+                      api_requests: 50000
+                      api_cost: "25.00"
+                      storage_gb: 50
+                      storage_cost: "5.00"
+                      compute_minutes: 300
+                      compute_cost: "15.50"
+                      total: "45.50"

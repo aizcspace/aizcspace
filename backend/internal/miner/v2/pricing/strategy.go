@@ -1,0 +1,165 @@
+// Package pricing provides pricing strategy and calculation for miner v2
+package pricing
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"gorm.io/gorm"
+)
+
+// Engine provides pricing calculations
+type Engine struct {
+	db *gorm.DB
+}
+
+// Strategy represents a miner's pricing strategy
+type Strategy struct {
+	ID            string    `json:"id" gorm:"primaryKey"`
+	AccountID     string    `json:"account_id" gorm:"index"`
+	BaseDiscount  float64   `json:"base_discount" gorm:"not null"` // 0.01-0.99
+	IsActive      bool      `json:"is_active" gorm:"default:true"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
+}
+
+// Timeslot represents a time-based price discount
+type Timeslot struct {
+	ID         int64     `json:"id" gorm:"primaryKey;autoIncrement"`
+	StrategyID string    `json:"strategy_id" gorm:"index;not null"`
+	StartHour  int       `json:"start_hour" gorm:"not null"`  // 0-23
+	EndHour    int       `json:"end_hour" gorm:"not null"`    // 1-24
+	Discount   float64   `json:"discount" gorm:"not null"`    // 0.01-0.99
+}
+
+// GetDiscount returns the effective discount for a given time
+func (s *Strategy) GetDiscount(hour int) float64 {
+	// Base discount
+	discount := s.BaseDiscount
+	
+	// TODO: Check timeslots for time-based discount
+	
+	return discount
+}
+
+// NewEngine creates a new pricing engine
+func NewEngine(db *gorm.DB) *Engine {
+	return &Engine{db: db}
+}
+
+// GetStrategy returns pricing strategy for a miner/account
+func (e *Engine) GetStrategy(minerID string) (*Strategy, error) {
+	var strategy Strategy
+	err := e.db.Where("account_id = ? AND is_active = ?", minerID, true).First(&strategy).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, errors.New("no active strategy found")
+		}
+		return nil, err
+	}
+	return &strategy, nil
+}
+
+// UpdateStrategy updates the base discount for a strategy
+func (e *Engine) UpdateStrategy(accountID string, baseDiscount float64) error {
+	if baseDiscount < 0.01 || baseDiscount > 0.99 {
+		return errors.New("discount must be between 0.01 and 0.99")
+	}
+
+	result := e.db.Model(&Strategy{}).
+		Where("account_id = ?", accountID).
+		Update("base_discount", baseDiscount)
+
+	if result.RowsAffected == 0 {
+		// Create new strategy
+		strategy := &Strategy{
+			ID:           generateID(),
+			AccountID:    accountID,
+			BaseDiscount: baseDiscount,
+			IsActive:     true,
+		}
+		return e.db.Create(strategy).Error
+	}
+
+	return nil
+}
+
+// AddTimeslot adds a time slot to a strategy
+func (e *Engine) AddTimeslot(slot *Timeslot) error {
+	if slot.StartHour < 0 || slot.StartHour >= 24 {
+		return errors.New("start_hour must be between 0 and 23")
+	}
+	if slot.EndHour <= slot.StartHour || slot.EndHour > 24 {
+		return errors.New("end_hour must be between start_hour+1 and 24")
+	}
+	if slot.Discount < 0.01 || slot.Discount > 0.99 {
+		return errors.New("discount must be between 0.01 and 0.99")
+	}
+
+	slot.ID = 0 // Let GORM auto-generate
+	return e.db.Create(slot).Error
+}
+
+// CalculatePrice calculates the final price for a model
+func (e *Engine) CalculatePrice(ctx context.Context, model string, tokens int64) (cost int64, err error) {
+	// Get official price from oracle (placeholder)
+	officialPrice := getOfficialPrice(model)
+
+	// Calculate cost per 1M tokens
+	cost = int64(float64(officialPrice) * float64(tokens) / 1_000_000)
+
+	return cost, nil
+}
+
+// getOfficialPrice returns the official price for a model (placeholder)
+func getOfficialPrice(model string) float64 {
+	// These should come from an oracle
+	prices := map[string]float64{
+		"gpt-4":           30.0,
+		"gpt-3.5-turbo":   2.0,
+		"claude-3-opus":   15.0,
+		"claude-3-sonnet": 3.0,
+		"gemini-pro":      1.25,
+	}
+
+	if price, ok := prices[model]; ok {
+		return price
+	}
+	return 10.0 // default
+}
+
+// Calculator provides price calculation utilities
+type Calculator struct {
+	strategy *Strategy
+}
+
+// NewCalculator creates a new calculator
+func NewCalculator(strategy *Strategy) *Calculator {
+	return &Calculator{strategy: strategy}
+}
+
+// CalculateCost calculates the cost for a request
+func (c *Calculator) CalculateCost(officialPrice float64, tokens int64, hour int) float64 {
+	// Apply base discount
+	discount := c.strategy.GetDiscount(hour)
+	finalPrice := officialPrice * discount
+
+	// Calculate cost
+	cost := finalPrice * float64(tokens) / 1_000_000
+
+	return cost
+}
+
+func generateID() string {
+	return time.Now().Format("20060102150405") + "-" + randomString(8)
+}
+
+func randomString(n int) string {
+	const letters = "abcdefghijklmnopqrstuvwxyz0123456789"
+	b := make([]byte, n)
+	for i := range b {
+		b[i] = letters[time.Now().UnixNano()%int64(len(letters))]
+	}
+	return string(b)
+}

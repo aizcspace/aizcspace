@@ -1,0 +1,29 @@
+{
+  "name": "@gaas/gep-evolution-mcp",
+  "version": "1.0.0",
+  "description": "GAAS Platform GEP Agent 自进化 MCP Server",
+  "main": "index.js",
+  "type": "module",
+  "bin": {
+    "gaas-gep-mcp": "./index.js"
+  },
+  "scripts": {
+    "start": "node index.js"
+  },
+  "keywords": [
+    "gaas",
+    "gep",
+    "mcp",
+    "ai",
+    "agent",
+    "evolution"
+  ],
+  "author": "GAAS Platform Team",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0"
+  }
+}

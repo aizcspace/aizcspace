@@ -1,0 +1,13 @@
+{
+  "name": "gaas-consistency-check",
+  "schedule": "*/10 * * * *",
+  "task": "Check GAAS Platform code consistency against design documents",
+  "steps": [
+    "cd /home/anzhe/gaas-platform/backend && go build ./cmd/server",
+    "cd /home/anzhe/gaas-platform/backend && go test ./pkg/...",
+    "Check admin API implementation status",
+    "Report any deviations from design documents"
+  ],
+  "created_at": "2026-03-30T22:58:00+08:00",
+  "status": "active"
+}

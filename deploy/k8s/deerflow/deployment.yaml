@@ -1,0 +1,91 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gaas-deerflow
+  namespace: gaas-platform
+  labels:
+    app: gaas-deerflow
+    component: ai-agent
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: gaas-deerflow
+  template:
+    metadata:
+      labels:
+        app: gaas-deerflow
+        component: ai-agent
+    spec:
+      containers:
+        - name: deerflow
+          image: https://registry.aizcspace.com/gaas/deerflow:latest
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 2026
+              protocol: TCP
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: deerflow-secrets
+                  key: database-url
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: deerflow-secrets
+                  key: redis-url
+            - name: PYTHONPATH
+              value: "/app/backend"
+            - name: DEER_FLOW_CONFIG_PATH
+              value: "/app/config/config.yaml"
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "500m"
+            limits:
+              memory: "1Gi"
+              cpu: "1000m"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 30
+          volumeMounts:
+            - name: config
+              mountPath: /app/config
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: deerflow-config
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: deerflow-secrets
+  namespace: gaas-platform
+type: Opaque
+stringData:
+  database-url: "postgresql://user:password@postgres:5432/deerflow"
+  redis-url: "redis://redis:6379/0"

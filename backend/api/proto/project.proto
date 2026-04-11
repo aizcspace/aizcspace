@@ -1,0 +1,173 @@
+syntax = "proto3";
+
+package project;
+
+option go_package = "gaas-platform/backend/api/proto/projectpb";
+
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+// ProjectService 项目服务
+service ProjectService {
+  // HealthCheck 健康检查
+  rpc HealthCheck(google.protobuf.Empty) returns (HealthResponse);
+
+  // GetStatus 获取服务状态
+  rpc GetStatus(google.protobuf.Empty) returns (StatusResponse);
+
+  // CreateProject 创建项目
+  rpc CreateProject(CreateProjectRequest) returns (ProjectResponse);
+
+  // GetProject 获取项目详情
+  rpc GetProject(GetProjectRequest) returns (ProjectResponse);
+
+  // UpdateProject 更新项目
+  rpc UpdateProject(UpdateProjectRequest) returns (ProjectResponse);
+
+  // DeleteProject 删除项目
+  rpc DeleteProject(DeleteProjectRequest) returns (DeleteResponse);
+
+  // ListProjects 列出项目
+  rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse);
+
+  // AddMember 添加成员
+  rpc AddMember(AddMemberRequest) returns (MemberResponse);
+
+  // RemoveMember 移除成员
+  rpc RemoveMember(RemoveMemberRequest) returns (DeleteResponse);
+
+  // ListMembers 列出成员
+  rpc ListMembers(ListMembersRequest) returns (ListMembersResponse);
+
+  // UpdateMemberRole 更新成员角色
+  rpc UpdateMemberRole(UpdateMemberRoleRequest) returns (MemberResponse);
+}
+
+// HealthResponse 健康检查响应
+message HealthResponse {
+  string status = 1;
+  string service = 2;
+  string version = 3;
+}
+
+// StatusResponse 状态响应
+message StatusResponse {
+  string service = 1;
+  string version = 2;
+  int64 uptime = 3;
+  int32 total_projects = 4;
+}
+
+// CreateProjectRequest 创建项目请求
+message CreateProjectRequest {
+  string name = 1;
+  string description = 2;
+  string owner_id = 3;
+  string organization_id = 4;
+  map<string, string> metadata = 5;
+}
+
+// GetProjectRequest 获取项目请求
+message GetProjectRequest {
+  string project_id = 1;
+}
+
+// UpdateProjectRequest 更新项目请求
+message UpdateProjectRequest {
+  string project_id = 1;
+  string name = 2;
+  string description = 3;
+  string status = 4;
+  map<string, string> metadata = 5;
+}
+
+// DeleteProjectRequest 删除项目请求
+message DeleteProjectRequest {
+  string project_id = 1;
+}
+
+// DeleteResponse 删除响应
+message DeleteResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+// ListProjectsRequest 列出项目请求
+message ListProjectsRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+  string owner_id = 3;
+  string organization_id = 4;
+  string status = 5;
+}
+
+// ListProjectsResponse 列出项目响应
+message ListProjectsResponse {
+  repeated Project projects = 1;
+  int32 total = 2;
+}
+
+// ProjectResponse 项目响应
+message ProjectResponse {
+  Project project = 1;
+}
+
+// Project 项目定义
+message Project {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  string owner_id = 4;
+  string organization_id = 5;
+  string status = 6;
+  map<string, string> metadata = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+}
+
+// AddMemberRequest 添加成员请求
+message AddMemberRequest {
+  string project_id = 1;
+  string user_id = 2;
+  string role = 3;
+}
+
+// RemoveMemberRequest 移除成员请求
+message RemoveMemberRequest {
+  string project_id = 1;
+  string user_id = 2;
+}
+
+// ListMembersRequest 列出成员请求
+message ListMembersRequest {
+  string project_id = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+
+// ListMembersResponse 列出成员响应
+message ListMembersResponse {
+  repeated Member members = 1;
+  int32 total = 2;
+}
+
+// MemberResponse 成员响应
+message MemberResponse {
+  Member member = 1;
+}
+
+// Member 成员定义
+message Member {
+  string project_id = 1;
+  string user_id = 2;
+  string role = 3;
+  string status = 4;
+  google.protobuf.Timestamp joined_at = 5;
+}
+
+// UpdateMemberRoleRequest 更新成员角色请求
+message UpdateMemberRoleRequest {
+  string project_id = 1;
+  string user_id = 2;
+  string role = 3;
+}

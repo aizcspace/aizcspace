@@ -1,0 +1,123 @@
+---
+# VPhone Agent DaemonSet - 用于边缘节点部署
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: gaas-vphone-agent
+  namespace: gaas-platform
+  labels:
+    app: gaas-vphone-agent
+    version: v1
+spec:
+  selector:
+    matchLabels:
+      app: gaas-vphone-agent
+  template:
+    metadata:
+      labels:
+        app: gaas-vphone-agent
+        version: v1
+    spec:
+      hostNetwork: true  # 需要访问宿主机的 ADB
+      dnsPolicy: ClusterFirstWithHostNet
+      containers:
+      - name: vphone-agent
+        image: registry.aizcspace.com/gaas/gaas-vphone-agent:latest
+        imagePullPolicy: Always
+        env:
+        - name: VPHONE_AGENT_ID
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        - name: VPHONE_GATEWAY_URL
+          value: "http://gaas-vphone-svc:8080"
+        - name: NATS_URL
+          value: "nats://gaas-nats:4222"
+        - name: AUTOGLM_URL
+          value: "http://autoglm-server:8080"
+        - name: ADB_PATH
+          value: "/usr/bin/adb"
+        - name: VPHONE_DATA_DIR
+          value: "/var/lib/vphone"
+        - name: VPHONE_REGION
+          value: "default"
+        - name: VPHONE_NODE_TYPE
+          value: "edge"
+        - name: VPHONE_MAX_DEVICES
+          value: "10"
+        - name: VPHONE_AGENT_LABELS
+          value: '{"node-type":"edge","region":"default"}'
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "500m"
+        volumeMounts:
+        - name: vphone-data
+          mountPath: /var/lib/vphone
+        - name: adb-socket
+          mountPath: /tmp/adb
+        livenessProbe:
+          exec:
+            command:
+            - /bin/sh
+            - -c
+            - "ps aux | grep vphone-agent | grep -v grep"
+          initialDelaySeconds: 30
+          periodSeconds: 10
+      volumes:
+      - name: vphone-data
+        hostPath:
+          path: /var/lib/vphone
+          type: DirectoryOrCreate
+      - name: adb-socket
+        hostPath:
+          path: /tmp/adb
+          type: DirectoryOrCreate
+      serviceAccountName: gaas-vphone-agent
+      tolerations:
+      - key: "node-role.kubernetes.io/edge"
+        operator: "Exists"
+        effect: "NoSchedule"
+      - key: "vphone-agent"
+        operator: "Equal"
+        value: "true"
+        effect: "NoSchedule"
+
+---
+# VPhone Agent ServiceAccount
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: gaas-vphone-agent
+  namespace: gaas-platform
+  labels:
+    app: gaas-vphone-agent
+
+---
+# VPhone Agent ClusterRole
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: gaas-vphone-agent
+rules:
+- apiGroups: [""]
+  resources: ["nodes", "pods"]
+  verbs: ["get", "list", "watch"]
+
+---
+# VPhone Agent ClusterRoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: gaas-vphone-agent
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: gaas-vphone-agent
+subjects:
+- kind: ServiceAccount
+  name: gaas-vphone-agent
+  namespace: gaas-platform

@@ -1,0 +1,313 @@
+syntax = "proto3";
+
+package vphone;
+
+option go_package = "gaas-platform/backend/api/proto/vphonepb";
+
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+// VPhoneService 虚拟手机服务
+service VPhoneService {
+  // ========== 设备管理 ==========
+  rpc CreateDevice(CreateDeviceRequest) returns (Device);
+  rpc GetDevice(GetDeviceRequest) returns (Device);
+  rpc ListDevices(ListDevicesRequest) returns (ListDevicesResponse);
+  rpc UpdateDevice(UpdateDeviceRequest) returns (Device);
+  rpc DeleteDevice(DeleteDeviceRequest) returns (google.protobuf.Empty);
+  rpc UpdateDeviceStatus(UpdateDeviceStatusRequest) returns (Device);
+
+  // ========== 任务管理 ==========
+  rpc CreateTask(CreateTaskRequest) returns (Task);
+  rpc GetTask(GetTaskRequest) returns (Task);
+  rpc ListTasks(ListTasksRequest) returns (ListTasksResponse);
+  rpc CancelTask(CancelTaskRequest) returns (Task);
+  rpc GetQueueStatus(GetQueueStatusRequest) returns (QueueStatus);
+
+  // ========== 屏幕流 ==========
+  rpc StreamScreen(StreamScreenRequest) returns (stream ScreenFrame);
+  rpc SendInput(SendInputRequest) returns (google.protobuf.Empty);
+
+  // ========== 工作台管理 ==========
+  rpc GetDeviceWorkbenches(GetDeviceWorkbenchesRequest) returns (WorkbenchesResponse);
+  rpc UpdateDeviceWorkbenches(UpdateDeviceWorkbenchesRequest) returns (Device);
+
+  // ========== 事件流 ==========
+  rpc SubscribeEvents(SubscribeEventsRequest) returns (stream VPhoneEvent);
+}
+
+// ========== 设备管理消息 ==========
+
+// 设备状态
+enum DeviceStatus {
+  DEVICE_STATUS_UNSPECIFIED = 0;
+  DEVICE_STATUS_ONLINE = 1;
+  DEVICE_STATUS_OFFLINE = 2;
+  DEVICE_STATUS_BUSY = 3;
+  DEVICE_STATUS_IDLE = 4;
+  DEVICE_STATUS_ERROR = 5;
+}
+
+// 工作台类型
+enum WorkbenchType {
+  WORKBENCH_TYPE_UNSPECIFIED = 0;
+  WORKBENCH_TYPE_DEV = 1;
+  WORKBENCH_TYPE_VIDEO = 2;
+  WORKBENCH_TYPE_QUANT = 3;
+  WORKBENCH_TYPE_ECOMMERCE = 4;
+}
+
+// 设备
+type Device {
+  string id = 1;
+  string name = 2;
+  string serial = 3;
+  string agent_id = 4;
+  DeviceStatus status = 5;
+  string model = 6;
+  string android_version = 7;
+  string resolution = 8;
+  string adb_host = 9;
+  int32 adb_port = 10;
+  repeated WorkbenchType bound_workbenches = 11;
+  WorkbenchType current_workbench = 12;
+  string current_user_id = 13;
+  string current_task_id = 14;
+  google.protobuf.Timestamp created_at = 15;
+  google.protobuf.Timestamp updated_at = 16;
+}
+
+// 创建设备请求
+type CreateDeviceRequest {
+  string name = 1;
+  string model = 2;
+  string agent_id = 3;
+  string serial_number = 4;
+  string resolution = 5;
+  string android_version = 6;
+  repeated WorkbenchType bound_workbenches = 7;
+}
+
+// 获取设备请求
+type GetDeviceRequest {
+  string device_id = 1;
+}
+
+// 列出设备请求
+type ListDevicesRequest {
+  string agent_id = 1;
+  DeviceStatus status = 2;
+  WorkbenchType workbench = 3;
+  int32 limit = 4;
+  int32 offset = 5;
+}
+
+// 列出设备响应
+type ListDevicesResponse {
+  repeated Device devices = 1;
+  int32 total = 2;
+}
+
+// 更新设备请求
+type UpdateDeviceRequest {
+  string device_id = 1;
+  string name = 2;
+  string model = 3;
+  string agent_id = 4;
+  string resolution = 5;
+  string android_version = 6;
+}
+
+// 删除设备请求
+type DeleteDeviceRequest {
+  string device_id = 1;
+}
+
+// 更新设备状态请求
+type UpdateDeviceStatusRequest {
+  string device_id = 1;
+  DeviceStatus status = 2;
+}
+
+// ========== 任务管理消息 ==========
+
+// 任务状态
+enum TaskStatus {
+  TASK_STATUS_UNSPECIFIED = 0;
+  TASK_STATUS_PENDING = 1;
+  TASK_STATUS_QUEUED = 2;
+  TASK_STATUS_EXECUTING = 3;
+  TASK_STATUS_COMPLETED = 4;
+  TASK_STATUS_FAILED = 5;
+  TASK_STATUS_CANCELLED = 6;
+}
+
+// 任务类型
+enum TaskType {
+  TASK_TYPE_UNSPECIFIED = 0;
+  TASK_TYPE_AUTO_GLM = 1;
+  TASK_TYPE_CONTROL = 2;
+}
+
+// 任务
+type Task {
+  string id = 1;
+  string device_id = 2;
+  WorkbenchType workbench_id = 3;
+  string user_id = 4;
+  TaskType type = 5;
+  string instruction = 6;
+  int32 priority = 7;
+  TaskStatus status = 8;
+  string result = 9;
+  string error = 10;
+  string screenshot = 11;
+  int32 timeout = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp queued_at = 14;
+  google.protobuf.Timestamp started_at = 15;
+  google.protobuf.Timestamp completed_at = 16;
+}
+
+// 创建任务请求
+type CreateTaskRequest {
+  string device_id = 1;
+  WorkbenchType workbench_id = 2;
+  string user_id = 3;
+  TaskType type = 4;
+  string instruction = 5;
+  int32 timeout = 6;
+  int32 priority = 7;
+}
+
+// 获取任务请求
+type GetTaskRequest {
+  string task_id = 1;
+}
+
+// 列出任务请求
+type ListTasksRequest {
+  string device_id = 1;
+  WorkbenchType workbench_id = 2;
+  string user_id = 3;
+  TaskStatus status = 4;
+  int32 limit = 5;
+  int32 offset = 6;
+}
+
+// 列出任务响应
+type ListTasksResponse {
+  repeated Task tasks = 1;
+  int32 total = 2;
+}
+
+// 取消任务请求
+type CancelTaskRequest {
+  string task_id = 1;
+}
+
+// 获取队列状态请求
+type GetQueueStatusRequest {
+  string device_id = 1;
+  WorkbenchType workbench_id = 2;
+}
+
+// 队列状态
+type QueueStatus {
+  int32 pending = 1;
+  int32 executing = 2;
+  int32 completed = 3;
+}
+
+// ========== 屏幕流消息 ==========
+
+// 屏幕流请求
+type StreamScreenRequest {
+  string device_id = 1;
+  string quality = 2; // high, medium, low
+  int32 fps = 3;
+}
+
+// 屏幕帧
+type ScreenFrame {
+  bytes data = 1; // JPEG encoded image
+  int64 timestamp = 2;
+  int32 width = 3;
+  int32 height = 4;
+}
+
+// 输入类型
+enum InputType {
+  INPUT_TYPE_UNSPECIFIED = 0;
+  INPUT_TYPE_TAP = 1;
+  INPUT_TYPE_SWIPE = 2;
+  INPUT_TYPE_TEXT = 3;
+  INPUT_TYPE_KEY = 4;
+}
+
+// 发送输入请求
+type SendInputRequest {
+  string device_id = 1;
+  InputType type = 2;
+  int32 x = 3;
+  int32 y = 4;
+  int32 x2 = 5; // for swipe
+  int32 y2 = 6; // for swipe
+  string text = 7; // for text input
+  int32 keycode = 8; // for key event
+  int32 duration = 9; // for swipe duration
+}
+
+// ========== 工作台管理消息 ==========
+
+// 获取设备工作台请求
+type GetDeviceWorkbenchesRequest {
+  string device_id = 1;
+}
+
+// 工作台响应
+type WorkbenchesResponse {
+  string device_id = 1;
+  repeated WorkbenchType bound_workbenches = 2;
+  WorkbenchType current_workbench = 3;
+}
+
+// 更新设备工作台请求
+type UpdateDeviceWorkbenchesRequest {
+  string device_id = 1;
+  repeated WorkbenchType bound_workbenches = 2;
+}
+
+// ========== 事件消息 ==========
+
+// 订阅事件请求
+type SubscribeEventsRequest {
+  string device_id = 1; // optional, empty for all devices
+  string task_id = 2; // optional, empty for all tasks
+}
+
+// 事件类型
+enum EventType {
+  EVENT_TYPE_UNSPECIFIED = 0;
+  EVENT_TYPE_DEVICE_CONNECTED = 1;
+  EVENT_TYPE_DEVICE_DISCONNECTED = 2;
+  EVENT_TYPE_DEVICE_STATUS_CHANGED = 3;
+  EVENT_TYPE_TASK_CREATED = 4;
+  EVENT_TYPE_TASK_QUEUED = 5;
+  EVENT_TYPE_TASK_STARTED = 6;
+  EVENT_TYPE_TASK_COMPLETED = 7;
+  EVENT_TYPE_TASK_FAILED = 8;
+  EVENT_TYPE_TASK_CANCELLED = 9;
+  EVENT_TYPE_SCREEN_FRAME = 10;
+}
+
+// VPhone事件
+type VPhoneEvent {
+  string id = 1;
+  EventType type = 2;
+  string device_id = 3;
+  string task_id = 4;
+  string agent_id = 5;
+  bytes payload = 6;
+  google.protobuf.Timestamp timestamp = 7;
+}

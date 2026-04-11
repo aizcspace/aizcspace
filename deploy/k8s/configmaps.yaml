@@ -1,0 +1,73 @@
+apiVersion: v1
+items:
+- apiVersion: v1
+  data:
+    GATEWAY_MODE: production
+    GATEWAY_PORT: "8080"
+    LOG_LEVEL: info
+  kind: ConfigMap
+  metadata:
+    creationTimestamp: "2026-04-02T11:35:39Z"
+    name: gaas-gateway-config
+    namespace: gaas-platform
+    resourceVersion: "128620427"
+    uid: b4a759aa-0741-4c33-8fe5-1def0f970ea2
+- apiVersion: v1
+  data:
+    root-cert.pem: |
+      -----BEGIN CERTIFICATE-----
+      MIIC/TCCAeWgAwIBAgIRAM0TonkFpb3BmpmazYP1UfMwDQYJKoZIhvcNAQELBQAw
+      GDEWMBQGA1UEChMNY2x1c3Rlci5sb2NhbDAeFw0yNTA3MTkxNjAzMTBaFw0zNTA3
+      MTcxNjAzMTBaMBgxFjAUBgNVBAoTDWNsdXN0ZXIubG9jYWwwggEiMA0GCSqGSIb3
+      DQEBAQUAA4IBDwAwggEKAoIBAQC/8EkRN7U+dpq0PJ10Fw9DqYUpd+8y+g8BJsLU
+      nwSTrFEJReGufBi1eD0oKRRqk0dU01G4K+KBzswVMDcPkRwME0+aWkHX7j/UHIdV
+      4Ug7sIps7RPQtpxqKoTsuvplPnhB/UcaKXFRNi+CRZcrqTYuTgne4UVJtu0jha0q
+      pLusuhOWIrW6dR2uNj9rODfrpayyOBzknWgkA2bkeyq6CIteHdCnAdaMtQPEGWHw
+      mIDAhHvaX7/z1fEvnI+gpQGVcwCGZoXGEsCzBJhBobTB2gZ2/7IQ+R6o9R3LGvu0
+      TboprpgPkAAf/6rTLwYgTXchSG0CA2BmTQtlzrrYuj/BGCT5AgMBAAGjQjBAMA4G
+      A1UdDwEB/wQEAwICBDAPBgNVHRMBAf8EBTADAQH/MB0GA1UdDgQWBBS/KZ/IpCRQ
+      LQc85qRJw236eLmEZDANBgkqhkiG9w0BAQsFAAOCAQEAv9RxtaBPzF9tB2xNKR6w
+      se2+PWKcCDKeIh+av2fiELZlqv9YRKnFgQCbZE5d+cd0fsx0QihImWGsxpoiOCmx
+      c811wIwkULuQVHRksPz+4opPKcwICzy+IK08PA+QgBFQSDTjW+ePTSle/bSJGvvz
+      UGfcJ0zOVEE3kcU+r8EqiQvCYPKw3azfCv398zLn1YRFZiAm9rPsPrZz5BdmwQYU
+      BQEn+Pj2SfVIEiQu2WBr/jUIiYPydAKdrufBL/N3MhYp1Rq6zovWaBOEQZzoagBD
+      0MORtbEUUZC0WFyem28JdmMGBU6boa/WTYjqkDxZ7zeoDM8dcvULSDUYl9p8egou
+      nQ==
+      -----END CERTIFICATE-----
+  kind: ConfigMap
+  metadata:
+    creationTimestamp: "2026-04-02T09:08:36Z"
+    labels:
+      istio.io/config: "true"
+    name: istio-ca-root-cert
+    namespace: gaas-platform
+    resourceVersion: "128479245"
+    uid: b592a735-eace-48f3-a3c0-a29ea055fd89
+- apiVersion: v1
+  data:
+    ca.crt: |
+      -----BEGIN CERTIFICATE-----
+      MIIBeTCCAR+gAwIBAgIBADAKBggqhkjOPQQDAjAkMSIwIAYDVQQDDBlya2UyLXNl
+      cnZlci1jYUAxNzUyNDM5MDQzMB4XDTI1MDcxMzIwMzcyM1oXDTM1MDcxMTIwMzcy
+      M1owJDEiMCAGA1UEAwwZcmtlMi1zZXJ2ZXItY2FAMTc1MjQzOTA0MzBZMBMGByqG
+      SM49AgEGCCqGSM49AwEHA0IABADYVJ88B19jok4Kn+C6oSnBYfdTHGC+YwBYzlQe
+      3k24zkCBtRyiYLJqqhPaUF1Kpflx9EAL2fgyCl/GwjbwvQGjQjBAMA4GA1UdDwEB
+      /wQEAwICpDAPBgNVHRMBAf8EBTADAQH/MB0GA1UdDgQWBBT6hjE9GztLNHtdDSTD
+      NTutsmg+KjAKBggqhkjOPQQDAgNIADBFAiEA3FGPjAGLFhoDlY6ji5IKJwPnLy5+
+      7SXWY3G4jEFoRHQCIA9KBUIaD+lgNYIBBBRccrYIqv5+HSTnqu/f21TcWCm9
+      -----END CERTIFICATE-----
+  kind: ConfigMap
+  metadata:
+    annotations:
+      kubernetes.io/description: Contains a CA bundle that can be used to verify the
+        kube-apiserver when using internal endpoints such as the internal service
+        IP or kubernetes.default.svc. No other usage is guaranteed across distributions
+        of Kubernetes clusters.
+    creationTimestamp: "2026-04-02T09:12:40Z"
+    name: kube-root-ca.crt
+    namespace: gaas-platform
+    resourceVersion: "128479248"
+    uid: 41781b67-ab2c-403d-b2e4-a0f09abee6f1
+kind: List
+metadata:
+  resourceVersion: ""

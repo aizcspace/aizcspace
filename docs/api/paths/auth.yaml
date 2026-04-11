@@ -1,0 +1,337 @@
+openapi: 3.0.3
+info:
+  title: GAAS Platform API - Authentication
+  version: 1.0.0
+
+paths:
+  /auth/login:
+    post:
+      summary: 用户登录
+      description: 使用邮箱和密码登录
+      tags:
+        - Authentication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  format: password
+              required:
+                - email
+                - password
+            example:
+              email: "user@example.com"
+              password: "SecurePass123!"
+      responses:
+        '200':
+          description: 登录成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 0
+                  message:
+                    type: string
+                    example: success
+                  data:
+                    type: object
+                    properties:
+                      access_token:
+                        type: string
+                      refresh_token:
+                        type: string
+                      expires_in:
+                        type: integer
+                        description: Token过期时间（秒）
+                      token_type:
+                        type: string
+                        default: Bearer
+                      user:
+                        $ref: '../schemas/User.yaml'
+              example:
+                code: 0
+                message: success
+                data:
+                  access_token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                  refresh_token: "dGhpcyBpcyBhIHJlZnJlc2ggdG9rZW4..."
+                  expires_in: 3600
+                  token_type: Bearer
+                  user:
+                    id: "usr_2vN8fKjM4pL5tR7w"
+                    email: "user@example.com"
+                    username: "johndoe"
+        '401':
+          description: 认证失败
+          content:
+            application/json:
+              schema:
+                $ref: '../openapi.yaml#/components/schemas/Error'
+              example:
+                code: 401
+                message: "Invalid credentials"
+
+  /auth/register:
+    post:
+      summary: 用户注册
+      description: 注册新用户账户
+      tags:
+        - Authentication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  format: password
+                  minLength: 8
+                username:
+                  type: string
+                  minLength: 3
+                  maxLength: 50
+                referral_code:
+                  type: string
+                  description: 推荐码（可选）
+              required:
+                - email
+                - password
+            example:
+              email: "newuser@example.com"
+              password: "SecurePass123!"
+              username: "newuser"
+      responses:
+        '201':
+          description: 注册成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 0
+                  message:
+                    type: string
+                    example: success
+                  data:
+                    $ref: '../schemas/User.yaml'
+        '409':
+          description: 用户已存在
+          content:
+            application/json:
+              schema:
+                $ref: '../openapi.yaml#/components/schemas/Error'
+              example:
+                code: 409
+                message: "Email already registered"
+
+  /auth/refresh:
+    post:
+      summary: 刷新 Token
+      description: 使用刷新令牌获取新的访问令牌
+      tags:
+        - Authentication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refresh_token:
+                  type: string
+              required:
+                - refresh_token
+      responses:
+        '200':
+          description: 刷新成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 0
+                  message:
+                    type: string
+                    example: success
+                  data:
+                    type: object
+                    properties:
+                      access_token:
+                        type: string
+                      expires_in:
+                        type: integer
+                      token_type:
+                        type: string
+        '401':
+          description: 刷新令牌无效
+
+  /auth/logout:
+    post:
+      summary: 用户登出
+      description: 登出并吊销当前令牌
+      tags:
+        - Authentication
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: 登出成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 0
+                  message:
+                    type: string
+                    example: "Logged out successfully"
+
+  /auth/password/reset:
+    post:
+      summary: 重置密码
+      description: 请求密码重置链接
+      tags:
+        - Authentication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+              required:
+                - email
+      responses:
+        '200':
+          description: 重置链接已发送
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 0
+                  message:
+                    type: string
+                    example: "Password reset link sent to your email"
+
+  /auth/wallet/nonce:
+    get:
+      summary: 获取钱包登录Nonce
+      description: 获取用于钱包签名验证的随机数
+      tags:
+        - Authentication
+      parameters:
+        - name: wallet_address
+          in: query
+          required: true
+          description: 钱包地址
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Nonce生成成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 0
+                  message:
+                    type: string
+                    example: success
+                  data:
+                    type: object
+                    properties:
+                      nonce:
+                        type: string
+                      expires_at:
+                        type: string
+                        format: date-time
+
+  /auth/wallet/verify:
+    post:
+      summary: 验证钱包签名
+      description: 验证钱包签名并完成登录
+      tags:
+        - Authentication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                wallet_address:
+                  type: string
+                signature:
+                  type: string
+                message:
+                  type: string
+                  description: 签名消息（包含nonce）
+                chain:
+                  type: string
+                  enum: [aptos, ethereum, solana]
+                  default: aptos
+              required:
+                - wallet_address
+                - signature
+                - message
+            example:
+              wallet_address: "0x1234567890abcdef"
+              signature: "0xabcdef1234567890..."
+              message: "Sign this message to login: nonce_123456"
+              chain: aptos
+      responses:
+        '200':
+          description: 验证成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    example: 0
+                  message:
+                    type: string
+                    example: success
+                  data:
+                    type: object
+                    properties:
+                      access_token:
+                        type: string
+                      refresh_token:
+                        type: string
+                      expires_in:
+                        type: integer
+                      user:
+                        $ref: '../schemas/User.yaml'
+        '401':
+          description: 签名验证失败

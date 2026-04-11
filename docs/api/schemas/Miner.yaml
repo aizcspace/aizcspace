@@ -1,0 +1,278 @@
+openapi: 3.0.3
+info:
+  title: GAAS Platform API - Miner Schema
+  version: 1.0.0
+
+components:
+  schemas:
+    Miner:
+      type: object
+      description: 矿工对象
+      properties:
+        id:
+          type: string
+          description: 矿工唯一标识
+          example: "mnr_abc123"
+        name:
+          type: string
+          description: 矿工名称
+          example: "GPU Miner Node 01"
+        owner_id:
+          type: string
+          description: 所有者用户ID
+        hardware:
+          $ref: '#/components/schemas/MinerHardware'
+        location:
+          type: object
+          properties:
+            region:
+              type: string
+              example: "us-west"
+            datacenter:
+              type: string
+              example: "AWS us-west-2"
+            country:
+              type: string
+              example: "US"
+        status:
+          type: string
+          enum: [online, offline, maintenance, retired]
+          description: 矿工状态
+          example: online
+        reputation_score:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: 信誉分数
+          example: 95.5
+        performance_score:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: 性能分数
+          example: 92.3
+        total_earnings:
+          type: string
+          description: 总收益（代币）
+          example: "15000.50"
+        pending_earnings:
+          type: string
+          description: 待结算收益
+          example: "250.75"
+        pool_id:
+          type: string
+          description: 所属矿池ID
+        pool_share:
+          type: number
+          description: 矿池份额（百分比）
+        uptime_percentage:
+          type: number
+          description: 在线率
+          example: 99.9
+        last_heartbeat:
+          type: string
+          format: date-time
+          description: 最后心跳时间
+        registered_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - owner_id
+        - hardware
+        - status
+
+    MinerHardware:
+      type: object
+      description: 矿工硬件配置
+      properties:
+        cpu:
+          type: string
+          description: CPU型号
+          example: "AMD EPYC 7742"
+        cpu_cores:
+          type: integer
+          description: CPU核心数
+          example: 64
+        memory:
+          type: string
+          description: 内存容量
+          example: "512GB DDR4"
+        memory_gb:
+          type: integer
+          example: 512
+        gpu:
+          type: string
+          description: GPU型号
+          example: "8x NVIDIA A100 80GB"
+        gpu_count:
+          type: integer
+          example: 8
+        gpu_memory_gb:
+          type: integer
+          description: 单卡显存
+          example: 80
+        storage:
+          type: string
+          description: 存储容量
+          example: "10TB NVMe SSD"
+        storage_tb:
+          type: number
+          example: 10
+        network:
+          type: string
+          description: 网络带宽
+          example: "10Gbps"
+        network_mbps:
+          type: integer
+          example: 10000
+
+    MinerEarnings:
+      type: object
+      description: 矿工收益统计
+      properties:
+        total_earned:
+          type: string
+          description: 总收益
+          example: "15000.50"
+        pending_payment:
+          type: string
+          description: 待支付
+          example: "250.75"
+        last_24h:
+          type: string
+          description: 最近24小时收益
+          example: "50.25"
+        last_7d:
+          type: string
+          description: 最近7天收益
+          example: "350.75"
+        last_30d:
+          type: string
+          description: 最近30天收益
+          example: "1500.50"
+        history:
+          type: array
+          items:
+            type: object
+            properties:
+              date:
+                type: string
+                format: date
+              amount:
+                type: string
+              tasks_completed:
+                type: integer
+              tokens_processed:
+                type: integer
+
+    MinerPool:
+      type: object
+      description: 矿工池对象
+      properties:
+        id:
+          type: string
+          description: 矿池ID
+          example: "pool_abc123"
+        name:
+          type: string
+          description: 矿池名称
+          example: "High Performance Pool"
+        description:
+          type: string
+          description: 矿池描述
+        requirements:
+          type: object
+          properties:
+            min_gpu_memory_gb:
+              type: integer
+              example: 40
+            min_cpu_cores:
+              type: integer
+              example: 32
+            min_memory_gb:
+              type: integer
+              example: 256
+            min_reputation:
+              type: number
+              example: 80
+        reward_formula:
+          type: object
+          properties:
+            type:
+              type: string
+              enum: [proportional, fixed, hybrid]
+            base_rate:
+              type: number
+              description: 基础费率
+              example: 0.001
+            performance_multiplier:
+              type: number
+              description: 性能倍数
+              example: 1.5
+            reputation_bonus:
+              type: number
+              description: 信誉奖励
+              example: 0.1
+        total_hashrate:
+          type: string
+          description: 总算力
+        active_miners:
+          type: integer
+          description: 活跃矿工数
+        total_earnings_distributed:
+          type: string
+          description: 已分配总收益
+        status:
+          type: string
+          enum: [active, inactive]
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    MinerTask:
+      type: object
+      description: 矿工任务
+      properties:
+        id:
+          type: string
+          description: 任务ID
+        type:
+          type: string
+          enum: [inference, training, embedding, batch]
+        model_id:
+          type: string
+          description: 模型ID
+        status:
+          type: string
+          enum: [pending, assigned, running, completed, failed]
+        priority:
+          type: integer
+          description: 优先级（1-10）
+        input_data:
+          type: object
+        output_data:
+          type: object
+        assigned_miner:
+          type: string
+        started_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+        duration_ms:
+          type: integer
+        tokens_in:
+          type: integer
+        tokens_out:
+          type: integer
+        reward:
+          type: string

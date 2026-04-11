@@ -1,0 +1,124 @@
+.monaco-editor {
+  padding-top: 8px;
+}
+
+.monaco-editor .overflow-guard {
+  border-radius: 0;
+}
+
+.monaco-editor .margin {
+  background-color: transparent !important;
+}
+
+.monaco-editor .monaco-editor-background {
+  background-color: transparent !important;
+}
+
+/* Custom scrollbar */
+.monaco-editor .scrollbar .slider {
+  background: rgba(255, 255, 255, 0.1) !important;
+  border-radius: 4px;
+}
+
+.monaco-editor .scrollbar .slider:hover {
+  background: rgba(255, 255, 255, 0.2) !important;
+}
+
+.monaco-editor .scrollbar .slider.active {
+  background: rgba(255, 255, 255, 0.3) !important;
+}
+
+/* Line numbers */
+.monaco-editor .line-numbers {
+  color: rgba(255, 255, 255, 0.3) !important;
+}
+
+.monaco-editor .current-line ~ .line-numbers {
+  color: rgba(255, 255, 255, 0.6) !important;
+}
+
+/* Minimap */
+.monaco-editor .minimap {
+  opacity: 0.8;
+}
+
+/* Suggest widget */
+.monaco-editor .suggest-widget {
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background-color: #1e293b !important;
+}
+
+/* Hover widget */
+.monaco-editor .monaco-hover {
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background-color: #1e293b !important;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+}
+
+/* Context menu */
+.monaco-editor .monaco-menu {
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background-color: #1e293b !important;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+}
+
+/* Find widget */
+.monaco-editor .find-widget {
+  background-color: #1e293b !important;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+/* Folding */
+.monaco-editor .folding {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.monaco-editor .folding:hover {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* Bracket matching */
+.monaco-editor .bracket-match {
+  background-color: rgba(59, 130, 246, 0.3) !important;
+  border: 1px solid rgba(59, 130, 246, 0.5);
+  border-radius: 2px;
+}
+
+/* Selection */
+.monaco-editor .selected-text {
+  background-color: rgba(59, 130, 246, 0.3) !important;
+}
+
+/* Current line highlight */
+.monaco-editor .current-line {
+  background-color: rgba(255, 255, 255, 0.03) !important;
+}
+
+/* Indent guides */
+.monaco-editor .lines-content .cigr {
+  box-shadow: 1px 0 0 0 rgba(255, 255, 255, 0.05) inset;
+}
+
+/* AI completion ghost text */
+.monaco-editor .ghost-text {
+  color: rgba(255, 255, 255, 0.4) !important;
+  font-style: italic;
+}
+
+/* Error/warning squiggles */
+.monaco-editor .squiggly-error {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 3' enable-background='new 0 0 6 3' height='3' width='6'%3E%3Cg fill='%23f87171'%3E%3Cpolygon points='5.5,0 2.5,3 1.5,3 4.5,0'/%3E%3Cpolygon points='4,0 6,2 6,0.5 5,0'/%3E%3Cpolygon points='0,2 1.5,3 2,3 0,0.5'/%3E%3C/g%3E%3C/svg%3E") repeat-x bottom left;
+}
+
+.monaco-editor .squiggly-warning {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 3' enable-background='new 0 0 6 3' height='3' width='6'%3E%3Cg fill='%23fbbf24'%3E%3Cpolygon points='5.5,0 2.5,3 1.5,3 4.5,0'/%3E%3Cpolygon points='4,0 6,2 6,0.5 5,0'/%3E%3Cpolygon points='0,2 1.5,3 2,3 0,0.5'/%3E%3C/g%3E%3C/svg%3E") repeat-x bottom left;
+}
+
+.monaco-editor .squiggly-info {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 3' enable-background='new 0 0 6 3' height='3' width='6'%3E%3Cg fill='%2360a5fa'%3E%3Cpolygon points='5.5,0 2.5,3 1.5,3 4.5,0'/%3E%3Cpolygon points='4,0 6,2 6,0.5 5,0'/%3E%3Cpolygon points='0,2 1.5,3 2,3 0,0.5'/%3E%3C/g%3E%3C/svg%3E") repeat-x bottom left;
+}

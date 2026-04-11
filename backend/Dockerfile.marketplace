@@ -1,0 +1,14 @@
+# GAAS Platform Marketplace Service Dockerfile
+FROM registry.aizcspace.com/gaas/alpine:latest
+
+# Install CA certificates, timezone data, and glibc compatibility
+RUN apk add --no-cache ca-certificates tzdata libc6-compat
+
+# Copy pre-built binary
+COPY marketplace-server /server
+
+# Expose port
+EXPOSE 8080 9090
+
+# Run
+ENTRYPOINT ["/server"]

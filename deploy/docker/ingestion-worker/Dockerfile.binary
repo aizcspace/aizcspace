@@ -1,0 +1,24 @@
+# GAAS Platform Ingestion Worker Dockerfile
+# 使用预编译的二进制文件
+
+FROM registry.aizcspace.com/gaas/alpine:3.19
+
+RUN apk --no-cache add ca-certificates tzdata
+
+# 创建非 root 用户
+RUN addgroup -g 1000 gaas && \
+    adduser -D -u 1000 -G gaas gaas
+
+WORKDIR /app
+
+# 复制预编译的二进制文件
+COPY ingestion-worker .
+
+# 设置权限
+RUN chown -R gaas:gaas /app
+
+# 切换到非 root 用户
+USER gaas
+
+# 启动命令
+CMD ["./ingestion-worker"]

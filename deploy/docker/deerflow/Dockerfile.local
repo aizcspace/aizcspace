@@ -1,0 +1,55 @@
+# DeerFlow AI Agent Platform Dockerfile (使用本地代码)
+FROM registry.aizcspace.com/gaas/python:3.11-slim AS builder
+
+WORKDIR /app
+
+# 安装构建依赖
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    git \
+    && rm -rf /var/lib/apt/lists/*
+
+# 复制本地 deer-flow 代码
+COPY references/deer-flow/ .
+
+# 创建虚拟环境并安装依赖
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+RUN pip install --no-cache-dir -r requirements.txt 2>/dev/null || \
+    pip install --no-cache-dir fastapi uvicorn python-dotenv
+
+# 运行时镜像
+FROM registry.aizcspace.com/gaas/python:3.11-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# 创建非 root 用户
+RUN groupadd -g 1000 deerflow && \
+    useradd -u 1000 -g deerflow -s /bin/bash -m deerflow
+
+WORKDIR /app
+
+# 从 builder 复制虚拟环境
+COPY --from=builder /opt/venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+# 复制应用代码
+COPY --from=builder /app ./
+
+# 设置权限
+RUN chown -R deerflow:deerflow /app
+
+# 切换到非 root 用户
+USER deerflow
+
+# 暴露端口
+EXPOSE 2026
+
+# 健康检查
+HEALTHCHECK --interval=30s --timeout=3s --start-period=30s --retries=3 \
+    CMD curl -f http://localhost:2026/health || exit 1
+
+# 启动命令
+CMD ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "2026"]

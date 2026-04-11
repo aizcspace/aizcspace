@@ -1,0 +1,86 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pgvector-init-scripts
+data:
+  init.sql: |
+    -- Enable pgvector extension
+    CREATE EXTENSION IF NOT EXISTS vector;
+
+    -- Create evolution schema if not exists
+    CREATE SCHEMA IF NOT EXISTS evolution;
+
+    -- Create memory_nodes table with vector support
+    CREATE TABLE IF NOT EXISTS evolution.memory_nodes (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        agent_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        signal_summary TEXT,
+        gene_id TEXT,
+        category TEXT,
+        outcome TEXT,
+        score_delta FLOAT8,
+        details_json TEXT,
+        env_fingerprint TEXT,
+        embedding VECTOR(384),  -- 384-dimensional vector for embeddings
+        weight FLOAT8 DEFAULT 1.0,
+        created_at TIMESTAMPTZ DEFAULT now()
+    );
+
+    -- Create HNSW index for efficient vector search
+    CREATE INDEX IF NOT EXISTS idx_memory_nodes_embedding
+    ON evolution.memory_nodes
+    USING hnsw (embedding vector_cosine_ops)
+    WITH (m = 16, ef_construction = 64);
+
+    -- Create indexes for common queries
+    CREATE INDEX IF NOT EXISTS idx_memory_nodes_agent_user
+    ON evolution.memory_nodes (agent_id, user_id);
+
+    CREATE INDEX IF NOT EXISTS idx_memory_nodes_created
+    ON evolution.memory_nodes (created_at DESC);
+
+    -- Create function for similarity search
+    CREATE OR REPLACE FUNCTION evolution.find_similar_memories(
+        query_embedding VECTOR(384),
+        p_agent_id TEXT,
+        p_user_id TEXT,
+        match_threshold FLOAT,
+        match_count INT
+    )
+    RETURNS TABLE (
+        id UUID,
+        agent_id TEXT,
+        user_id TEXT,
+        signal_summary TEXT,
+        gene_id TEXT,
+        category TEXT,
+        outcome TEXT,
+        score_delta FLOAT8,
+        similarity FLOAT
+    ) AS $$
+    BEGIN
+        RETURN QUERY
+        SELECT
+            m.id,
+            m.agent_id,
+            m.user_id,
+            m.signal_summary,
+            m.gene_id,
+            m.category,
+            m.outcome,
+            m.score_delta,
+            1 - (m.embedding <=> query_embedding) AS similarity
+        FROM evolution.memory_nodes m
+        WHERE m.agent_id = p_agent_id
+          AND m.user_id = p_user_id
+          AND 1 - (m.embedding <=> query_embedding) > match_threshold
+        ORDER BY m.embedding <=> query_embedding
+        LIMIT match_count;
+    END;
+    $$ LANGUAGE plpgsql;
+
+    -- Grant permissions
+    GRANT ALL ON SCHEMA evolution TO gaas;
+    GRANT ALL ON ALL TABLES IN SCHEMA evolution TO gaas;
+    GRANT ALL ON ALL SEQUENCES IN SCHEMA evolution TO gaas;

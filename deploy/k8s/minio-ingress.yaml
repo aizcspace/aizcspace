@@ -1,0 +1,59 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: minio-s3-ingress
+  namespace: tenant-ns
+  labels:
+    app: minio
+    component: s3-api
+  annotations:
+    cert-manager.io/cluster-issuer: cloudflare-dns01
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+spec:
+  ingressClassName: traefik
+  tls:
+  - hosts:
+    - s3.aizcspace.com
+    secretName: minio-s3-tls
+  rules:
+  - host: s3.aizcspace.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: minio
+            port:
+              number: 443
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: minio-console-ingress
+  namespace: tenant-ns
+  labels:
+    app: minio
+    component: console
+  annotations:
+    cert-manager.io/cluster-issuer: cloudflare-dns01
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+spec:
+  ingressClassName: traefik
+  tls:
+  - hosts:
+    - console-s3.aizcspace.com
+    secretName: minio-console-tls
+  rules:
+  - host: console-s3.aizcspace.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: myminio-console
+            port:
+              number: 9443

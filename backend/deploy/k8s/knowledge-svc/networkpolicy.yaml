@@ -1,0 +1,72 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: knowledge-svc
+  namespace: gaas-platform
+  labels:
+    app: knowledge-svc
+    version: v1.2.2
+spec:
+  podSelector:
+    matchLabels:
+      app: knowledge-svc
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Allow from API Gateway
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              name: gaas
+        - podSelector:
+            matchLabels:
+              app: gaas-gateway
+      ports:
+        - protocol: TCP
+          port: 8085
+    # Allow from internal services
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              name: knowledge-svc
+      ports:
+        - protocol: TCP
+          port: 8085
+  egress:
+    # Allow to PostgreSQL
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: gaas
+      ports:
+        - protocol: TCP
+          port: 5432
+    # Allow to Redis
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: gaas
+      ports:
+        - protocol: TCP
+          port: 6379
+    # Allow to Weaviate
+    - to:
+        - ipBlock:
+            cidr: 10.54.0.17/32
+      ports:
+        - protocol: TCP
+          port: 8080
+    # Allow DNS
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - protocol: UDP
+          port: 53
+    # Allow external HTTPS for OpenAI API
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+      ports:
+        - protocol: TCP
+          port: 443

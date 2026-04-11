@@ -1,0 +1,7 @@
+# GAAS Platform VPhone Agent Dockerfile (static build)
+FROM registry.aizcspace.com/gaas/alpine:latest
+RUN apk add --no-cache ca-certificates tzdata android-tools
+COPY bin/vphone-agent-static /app/vphone-agent
+RUN chmod +x /app/vphone-agent
+WORKDIR /app
+ENTRYPOINT ["/app/vphone-agent"]

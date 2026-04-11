@@ -1,0 +1,43 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: knowledge-svc-config
+  namespace: gaas-platform
+  labels:
+    app: knowledge-svc
+    version: v1.2.2
+data:
+  # Server Configuration
+  PORT: "8085"
+  ENVIRONMENT: "production"
+  LOG_LEVEL: "info"
+
+  # Database Configuration
+  DATABASE_HOST: "pgvector.gaas-platform.svc.cluster.local"
+  DATABASE_PORT: "5432"
+  DATABASE_NAME: "gaas"
+  DATABASE_POOL_MAX_OPEN: "25"
+  DATABASE_POOL_MAX_IDLE: "10"
+
+  # Redis Configuration
+  REDIS_HOST: "10.54.0.17"
+  REDIS_PORT: "6379"
+  REDIS_DB: "0"
+  REDIS_POOL_SIZE: "10"
+
+  # Weaviate Configuration
+  WEAVIATE_SCHEME: "http"
+  WEAVIATE_HOST: "10.54.0.17:8080"
+
+  # Embedding Configuration
+  EMBEDDING_MODEL: "text-embedding-3-small"
+  EMBEDDING_DIMENSIONS: "1536"
+
+  # RAG Configuration
+  CHUNK_SIZE: "1000"
+  CHUNK_OVERLAP: "200"
+  TOP_K: "10"
+  SIMILARITY_THRESHOLD: "0.7"
+
+  # Health Check
+  HEALTH_CHECK_PATH: "/health"

@@ -1,0 +1,43 @@
+syntax = "proto3";
+
+package admin;
+
+option go_package = "gaas-platform/backend/api/proto/adminpb";
+
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+// AdminService 管理服务
+service AdminService {
+  // HealthCheck 健康检查
+  rpc HealthCheck(google.protobuf.Empty) returns (HealthResponse);
+
+  // GetStatus 获取服务状态
+  rpc GetStatus(google.protobuf.Empty) returns (StatusResponse);
+
+  // GetMetrics 获取指标数据
+  rpc GetMetrics(google.protobuf.Empty) returns (MetricsResponse);
+}
+
+// HealthResponse 健康检查响应
+message HealthResponse {
+  string status = 1;
+  string service = 2;
+  string version = 3;
+}
+
+// StatusResponse 状态响应
+message StatusResponse {
+  string service = 1;
+  string version = 2;
+  int64 uptime = 3;
+  int32 active_connections = 4;
+}
+
+// MetricsResponse 指标响应
+message MetricsResponse {
+  int64 request_count = 1;
+  double request_latency_avg = 2;
+  double cpu_usage = 3;
+  double memory_usage = 4;
+}

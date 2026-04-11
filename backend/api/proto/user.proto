@@ -1,0 +1,240 @@
+syntax = "proto3";
+
+package user;
+
+option go_package = "gaas-platform/backend/api/proto/userpb";
+
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+// UserService 用户服务
+service UserService {
+  // HealthCheck 健康检查
+  rpc HealthCheck(google.protobuf.Empty) returns (HealthResponse);
+
+  // GetStatus 获取服务状态
+  rpc GetStatus(google.protobuf.Empty) returns (StatusResponse);
+
+  // CreateUser 创建用户
+  rpc CreateUser(CreateUserRequest) returns (UserResponse);
+
+  // GetUser 获取用户
+  rpc GetUser(GetUserRequest) returns (UserResponse);
+
+  // GetUserByEmail 通过邮箱获取用户
+  rpc GetUserByEmail(GetUserByEmailRequest) returns (UserResponse);
+
+  // UpdateUser 更新用户
+  rpc UpdateUser(UpdateUserRequest) returns (UserResponse);
+
+  // DeleteUser 删除用户
+  rpc DeleteUser(DeleteUserRequest) returns (DeleteResponse);
+
+  // ListUsers 列出用户
+  rpc ListUsers(ListUsersRequest) returns (ListUsersResponse);
+
+  // ChangePassword 修改密码
+  rpc ChangePassword(ChangePasswordRequest) returns (PasswordResponse);
+
+  // ResetPassword 重置密码
+  rpc ResetPassword(ResetPasswordRequest) returns (PasswordResponse);
+
+  // GetUserProfile 获取用户资料
+  rpc GetUserProfile(GetUserProfileRequest) returns (ProfileResponse);
+
+  // UpdateUserProfile 更新用户资料
+  rpc UpdateUserProfile(UpdateUserProfileRequest) returns (ProfileResponse);
+
+  // LinkWallet 链接钱包
+  rpc LinkWallet(LinkWalletRequest) returns (WalletResponse);
+
+  // UnlinkWallet 解除钱包链接
+  rpc UnlinkWallet(UnlinkWalletRequest) returns (DeleteResponse);
+
+  // ListWallets 列出钱包
+  rpc ListWallets(ListWalletsRequest) returns (ListWalletsResponse);
+}
+
+// HealthResponse 健康检查响应
+message HealthResponse {
+  string status = 1;
+  string service = 2;
+  string version = 3;
+}
+
+// StatusResponse 状态响应
+message StatusResponse {
+  string service = 1;
+  string version = 2;
+  int64 uptime = 3;
+  int32 total_users = 4;
+  int32 active_users = 5;
+}
+
+// CreateUserRequest 创建用户请求
+message CreateUserRequest {
+  string email = 1;
+  string password = 2;
+  string username = 3;
+  string display_name = 4;
+  string phone = 5;
+}
+
+// GetUserRequest 获取用户请求
+message GetUserRequest {
+  string user_id = 1;
+}
+
+// GetUserByEmailRequest 通过邮箱获取用户请求
+message GetUserByEmailRequest {
+  string email = 1;
+}
+
+// UpdateUserRequest 更新用户请求
+message UpdateUserRequest {
+  string user_id = 1;
+  string username = 2;
+  string display_name = 3;
+  string phone = 4;
+  string status = 5;
+  repeated string roles = 6;
+}
+
+// DeleteUserRequest 删除用户请求
+message DeleteUserRequest {
+  string user_id = 1;
+}
+
+// DeleteResponse 删除响应
+message DeleteResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+// ListUsersRequest 列出用户请求
+message ListUsersRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+  string status = 3;
+  string role = 4;
+  string search = 5;
+}
+
+// ListUsersResponse 列出用户响应
+message ListUsersResponse {
+  repeated User users = 1;
+  int32 total = 2;
+}
+
+// UserResponse 用户响应
+message UserResponse {
+  User user = 1;
+}
+
+// User 用户定义
+message User {
+  string id = 1;
+  string email = 2;
+  string username = 3;
+  string display_name = 4;
+  string phone = 5;
+  string status = 6;
+  repeated string roles = 7;
+  string avatar_url = 8;
+  google.protobuf.Timestamp email_verified_at = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+  google.protobuf.Timestamp last_login_at = 12;
+}
+
+// ChangePasswordRequest 修改密码请求
+message ChangePasswordRequest {
+  string user_id = 1;
+  string old_password = 2;
+  string new_password = 3;
+}
+
+// ResetPasswordRequest 重置密码请求
+message ResetPasswordRequest {
+  string email = 1;
+  string token = 2;
+  string new_password = 3;
+}
+
+// PasswordResponse 密码响应
+message PasswordResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+// GetUserProfileRequest 获取用户资料请求
+message GetUserProfileRequest {
+  string user_id = 1;
+}
+
+// ProfileResponse 资料响应
+message ProfileResponse {
+  UserProfile profile = 1;
+}
+
+// UpdateUserProfileRequest 更新用户资料请求
+message UpdateUserProfileRequest {
+  string user_id = 1;
+  string bio = 2;
+  string location = 3;
+  string website = 4;
+  string github = 5;
+  string twitter = 6;
+  map<string, string> preferences = 7;
+}
+
+// UserProfile 用户资料
+message UserProfile {
+  string user_id = 1;
+  string bio = 2;
+  string location = 3;
+  string website = 4;
+  string github = 5;
+  string twitter = 6;
+  map<string, string> preferences = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+}
+
+// LinkWalletRequest 链接钱包请求
+message LinkWalletRequest {
+  string user_id = 1;
+  string wallet_address = 2;
+  string chain_type = 3; // aptos, ethereum, etc.
+  string signature = 4;
+}
+
+// UnlinkWalletRequest 解除钱包链接请求
+message UnlinkWalletRequest {
+  string user_id = 1;
+  string wallet_address = 2;
+}
+
+// ListWalletsRequest 列出钱包请求
+message ListWalletsRequest {
+  string user_id = 1;
+}
+
+// ListWalletsResponse 列出钱包响应
+message ListWalletsResponse {
+  repeated Wallet wallets = 1;
+}
+
+// WalletResponse 钱包响应
+message WalletResponse {
+  Wallet wallet = 1;
+}
+
+// Wallet 钱包定义
+message Wallet {
+  string user_id = 1;
+  string address = 2;
+  string chain_type = 3;
+  bool is_primary = 4;
+  google.protobuf.Timestamp linked_at = 5;
+}

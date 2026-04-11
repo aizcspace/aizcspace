@@ -1,0 +1,218 @@
+# GAAS Platform Marketplace Service - Kubernetes Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gaas-marketplace-svc
+  namespace: gaas-platform
+  labels:
+    app: gaas-marketplace-svc
+    component: marketplace-service
+    version: v1.0.0
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: gaas-marketplace-svc
+  template:
+    metadata:
+      labels:
+        app: gaas-marketplace-svc
+        component: marketplace-service
+      annotations:
+        prometheus.io/scrape: "false"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: gaas-marketplace-svc
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+      containers:
+      - name: marketplace-svc
+        image: registry.aizcspace.com/gaas/marketplace-svc:latest
+        imagePullPolicy: Always
+        ports:
+        - name: http
+          containerPort: 8080
+          protocol: TCP
+        - containerPort: 9090
+          name: grpc
+          protocol: TCP
+        env:
+        - name: SERVICE_NAME
+          value: "marketplace-svc"
+        - name: LOG_LEVEL
+          value: "info"
+        - name: PORT
+          value: "8080"
+        # 数据库配置
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: gaas-db-credentials
+              key: url
+        - name: DATABASE_MAX_CONNS
+          value: "10"
+        # Redis 配置
+        - name: REDIS_URL
+          valueFrom:
+            secretKeyRef:
+              name: gaas-redis-credentials
+              key: url
+        # Elasticsearch 配置（搜索）
+        - name: ELASTICSEARCH_URL
+          valueFrom:
+            secretKeyRef:
+              name: gaas-search-credentials
+              key: url
+        # 模型市场配置
+        - name: MODEL_MARKET_ENABLED
+          value: "true"
+        - name: DEFAULT_MODEL_PROVIDER
+          value: "openai"
+        # API市场配置
+        - name: API_MARKET_ENABLED
+          value: "true"
+        - name: API_VALIDATION_TIMEOUT
+          value: "30"
+        # MCP市场配置
+        - name: MCP_MARKET_ENABLED
+          value: "true"
+        # 技能市场配置
+        - name: SKILL_MARKET_ENABLED
+          value: "true"
+        # 人才市场配置
+        - name: TALENT_MARKET_ENABLED
+          value: "true"
+        - name: TALENT_CONTRACT_TIMEOUT
+          value: "86400"
+        # 支付配置
+        - name: PAYMENT_SERVICE_URL
+          value: "http://gaas-billing-svc:8080"
+        # 文件存储配置
+        - name: MINIO_ENDPOINT
+          valueFrom:
+            secretKeyRef:
+              name: gaas-storage-credentials
+              key: endpoint
+        - name: MINIO_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: gaas-storage-credentials
+              key: access-key
+        - name: MINIO_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: gaas-storage-credentials
+              key: secret-key
+        - name: MINIO_BUCKET
+          value: "marketplace-assets"
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "200m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        livenessProbe:
+          tcpSocket:
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 10
+        readinessProbe:
+          tcpSocket:
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - gaas-marketplace-svc
+              topologyKey: kubernetes.io/hostname
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gaas-marketplace-svc
+  namespace: gaas-platform
+  labels:
+    app: gaas-marketplace-svc
+    component: marketplace-service
+spec:
+  type: ClusterIP
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+    protocol: TCP
+  - port: 9090
+    targetPort: 9090
+    protocol: TCP
+    name: grpc
+  selector:
+    app: gaas-marketplace-svc
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: gaas-marketplace-svc
+  namespace: gaas-platform
+
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: gaas-marketplace-svc-hpa
+  namespace: gaas-platform
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: gaas-marketplace-svc
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80
+
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: gaas-marketplace-svc-pdb
+  namespace: gaas-platform
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: gaas-marketplace-svc

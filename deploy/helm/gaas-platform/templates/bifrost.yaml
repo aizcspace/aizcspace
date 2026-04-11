@@ -1,0 +1,146 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "gaas-platform.fullname" . }}-bifrost
+  labels:
+    {{- include "gaas-platform.labels" . | nindent 4 }}
+    component: bifrost
+spec:
+  replicas: {{ .Values.bifrost.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "gaas-platform.selectorLabels" . | nindent 6 }}
+      component: bifrost
+  template:
+    metadata:
+      labels:
+        {{- include "gaas-platform.selectorLabels" . | nindent 8 }}
+        component: bifrost
+    spec:
+      serviceAccountName: {{ include "gaas-platform.serviceAccountName" . }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+      - name: bifrost
+        image: "{{ .Values.bifrost.image.repository }}:{{ .Values.bifrost.image.tag }}"
+        imagePullPolicy: {{ .Values.bifrost.image.pullPolicy }}
+        ports:
+        - name: http
+          containerPort: 8080
+          protocol: TCP
+        - name: metrics
+          containerPort: 9090
+          protocol: TCP
+        env:
+        - name: BIFROST_PORT
+          value: "8080"
+        - name: BIFROST_METRICS_PORT
+          value: "9090"
+        - name: BIFROST_LOG_LEVEL
+          value: "{{ .Values.bifrost.logLevel }}"
+        - name: BIFROST_REDIS_URL
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "gaas-platform.fullname" . }}-redis-credentials
+              key: url
+        - name: BIFROST_CACHE_ENABLED
+          value: "{{ .Values.bifrost.cache.enabled }}"
+        - name: BIFROST_CACHE_TTL
+          value: "{{ .Values.bifrost.cache.ttl }}"
+        resources:
+          {{- toYaml .Values.bifrost.resources | nindent 12 }}
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: http
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        volumeMounts:
+        - name: config
+          mountPath: /app/config.yaml
+          subPath: config.yaml
+          readOnly: true
+        - name: data
+          mountPath: /app/data
+      volumes:
+      - name: config
+        configMap:
+          name: {{ include "gaas-platform.fullname" . }}-bifrost-config
+      - name: data
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "gaas-platform.fullname" . }}-bifrost
+  labels:
+    {{- include "gaas-platform.labels" . | nindent 4 }}
+    component: bifrost
+spec:
+  type: {{ .Values.bifrost.service.type }}
+  ports:
+  - port: {{ .Values.bifrost.service.port }}
+    targetPort: 8080
+    protocol: TCP
+    name: http
+  - port: 9090
+    targetPort: 9090
+    protocol: TCP
+    name: metrics
+  selector:
+    {{- include "gaas-platform.selectorLabels" . | nindent 4 }}
+    component: bifrost
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "gaas-platform.fullname" . }}-bifrost-config
+  labels:
+    {{- include "gaas-platform.labels" . | nindent 4 }}
+data:
+  config.yaml: |
+    server:
+      port: 8080
+      metrics_port: 9090
+
+    cache:
+      enabled: {{ .Values.bifrost.cache.enabled }}
+      type: redis
+      ttl: {{ .Values.bifrost.cache.ttl }}
+
+    providers:
+      {{- range .Values.bifrost.providers }}
+      - name: {{ .name }}
+        type: {{ .type }}
+        base_url: {{ .baseUrl }}
+        api_key: ${{.name | upper}}_API_KEY
+        models:
+          {{- range .models }}
+          - {{ . }}
+          {{- end }}
+      {{- end }}
+
+    mcp:
+      enabled: {{ .Values.bifrost.mcp.enabled }}
+      servers:
+        {{- range .Values.bifrost.mcp.servers }}
+        - name: {{ .name }}
+          url: {{ .url }}
+        {{- end }}
+
+    rate_limit:
+      enabled: true
+      requests_per_minute: 1000
+      burst: 100
