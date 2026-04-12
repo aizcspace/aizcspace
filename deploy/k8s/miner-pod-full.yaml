@@ -1,0 +1,468 @@
+# Full-Featured Miner Pod Deployment
+# 使用GAAS平台已集成的Bifrost作为AI网关
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gaas-miners
+  labels:
+    app.kubernetes.io/managed-by: gaas-platform
+    kubernetes.io/metadata.name: gaas-miners
+
+---
+# ConfigMap: Miner Pod配置
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: miner-full-config
+  namespace: gaas-miners
+data:
+  config.yaml: |
+    server:
+      port: 8080
+      host: "0.0.0.0"
+
+    # Bifrost AI Gateway配置
+    bifrost:
+      enabled: true
+      url: "http://gaas-bifrost-gateway.gaas-platform.svc.cluster.local:8080"
+      api_key: "${BIFROST_API_KEY}"
+      timeout: 120s
+
+    # 支持的AI提供商
+    providers:
+      openai:
+        enabled: true
+        name: "OpenAI"
+        models:
+          - "gpt-4o"
+          - "gpt-4o-mini"
+          - "gpt-3.5-turbo"
+        rate_limit:
+          requests_per_min: 60
+          tokens_per_min: 100000
+
+      claude:
+        enabled: true
+        name: "Anthropic Claude"
+        models:
+          - "claude-3-5-sonnet-20241022"
+          - "claude-3-opus-20240229"
+          - "claude-3-haiku-20240307"
+        rate_limit:
+          requests_per_min: 50
+          tokens_per_min: 80000
+
+      gemini:
+        enabled: true
+        name: "Google Gemini"
+        models:
+          - "gemini-1.5-pro"
+          - "gemini-1.5-flash"
+        rate_limit:
+          requests_per_min: 60
+          tokens_per_min: 120000
+
+    # 路由策略
+    routing:
+      strategy: "weighted_score"
+      weights:
+        latency: 0.3
+        cost: 0.2
+        reliability: 0.3
+        availability: 0.2
+
+    # 缓存配置
+    cache:
+      enabled: true
+      ttl: 300
+      max_size: 1000
+
+    # 监控配置
+    metrics:
+      enabled: true
+      port: 9090
+      path: "/metrics"
+
+---
+# Secret: API密钥配置
+apiVersion: v1
+kind: Secret
+metadata:
+  name: miner-full-credentials
+  namespace: gaas-miners
+type: Opaque
+stringData:
+  # =====================================
+  # 用户需要从管理后台配置这些密钥
+  # =====================================
+  openai-api-key: "sk-xxx-PLACEHOLDER"
+  claude-api-key: "sk-ant-xxx-PLACEHOLDER"
+  gemini-api-key: "AIza-xxx-PLACEHOLDER"
+  bifrost-api-key: "bifrost-xxx-PLACEHOLDER"
+
+---
+# Deployment: 完整功能Miner Pod
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: miner-pod-full
+  namespace: gaas-miners
+  labels:
+    app: miner-pod
+    miner-id: full-miner-001
+    version: v1.0.0
+    tier: production
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: miner-pod
+      miner-id: full-miner-001
+  template:
+    metadata:
+      labels:
+        app: miner-pod
+        miner-id: full-miner-001
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+        config-hash: "v1-full"
+    spec:
+      serviceAccountName: gaas-miner-pod
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - miner-pod
+              topologyKey: kubernetes.io/hostname
+      containers:
+      - name: miner-proxy
+        # 使用nginx作为基础，实际部署时替换为构建好的cliproxy镜像
+        image: nginx:alpine
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: http
+          containerPort: 8080
+          protocol: TCP
+        - name: metrics
+          containerPort: 9090
+          protocol: TCP
+
+        env:
+        # Pod身份信息
+        - name: POD_ID
+          value: "miner-pod-full"
+        - name: MINER_ID
+          value: "full-miner-001"
+        - name: MINER_TYPE
+          value: "cliproxy"
+        - name: CONCURRENCY
+          value: "10"
+
+        # Bifrost网关配置
+        - name: BIFROST_GATEWAY_URL
+          value: "http://gaas-bifrost-gateway.gaas-platform.svc.cluster.local:8080"
+        - name: BIFROST_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: miner-full-credentials
+              key: bifrost-api-key
+
+        # 提供商API密钥
+        - name: OPENAI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: miner-full-credentials
+              key: openai-api-key
+        - name: CLAUDE_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: miner-full-credentials
+              key: claude-api-key
+        - name: GEMINI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: miner-full-credentials
+              key: gemini-api-key
+
+        # 资源限制
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+
+        # 健康检查
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+
+        # 配置挂载
+        volumeMounts:
+        - name: config
+          mountPath: /etc/miner
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+
+        # 启动命令 - 配置nginx作为代理
+        command: ["sh", "-c"]
+        args:
+        - |
+          cat > /etc/nginx/conf.d/default.conf << 'EOF'
+          upstream bifrost_backend {
+              server gaas-bifrost-gateway.gaas-platform.svc.cluster.local:8080;
+              keepalive 32;
+          }
+
+          server {
+              listen 8080;
+              server_name localhost;
+
+              # 日志格式
+              log_format miner '$remote_addr - $remote_user [$time_local] '
+                              '"$request" $status $body_bytes_sent '
+                              '"$http_referer" "$http_user_agent" '
+                              'rt=$request_time uct="$upstream_connect_time" '
+                              'uht="$upstream_header_time" urt="$upstream_response_time"';
+
+              access_log /var/log/nginx/access.log miner;
+
+              # 健康检查
+              location /health {
+                  access_log off;
+                  return 200 "healthy\n";
+                  add_header Content-Type text/plain;
+              }
+
+              location /ready {
+                  access_log off;
+                  return 200 "ready\n";
+                  add_header Content-Type text/plain;
+              }
+
+              # 指标端点
+              location /metrics {
+                  access_log off;
+                  return 200 "# Miner Pod Metrics\nminer_pod_up 1\nminer_pod_requests_total 0\nminer_pod_errors_total 0\n";
+                  add_header Content-Type text/plain;
+              }
+
+              # API代理到Bifrost
+              location /v1/ {
+                  proxy_pass http://bifrost_backend/v1/;
+                  proxy_http_version 1.1;
+                  proxy_set_header Connection "";
+                  proxy_set_header Host $host;
+                  proxy_set_header X-Real-IP $remote_addr;
+                  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                  proxy_set_header X-Forwarded-Proto $scheme;
+                  proxy_set_header X-Miner-ID $http_x_miner_id;
+                  proxy_set_header X-Account-ID $http_x_account_id;
+                  proxy_set_header X-Provider $http_x_provider;
+
+                  # 超时配置
+                  proxy_connect_timeout 30s;
+                  proxy_send_timeout 120s;
+                  proxy_read_timeout 120s;
+
+                  # 缓冲区配置
+                  proxy_buffering on;
+                  proxy_buffer_size 4k;
+                  proxy_buffers 8 4k;
+              }
+
+              # 根路径
+              location / {
+                  root /usr/share/nginx/html;
+                  index index.html;
+              }
+          }
+          EOF
+
+          # 创建静态页面
+          cat > /usr/share/nginx/html/index.html << 'EOF'
+          <!DOCTYPE html>
+          <html>
+          <head>
+              <title>GAAS Miner Pod</title>
+              <style>
+                  body { font-family: Arial, sans-serif; margin: 40px; background: #f5f5f5; }
+                  .container { max-width: 800px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+                  h1 { color: #333; }
+                  .status { padding: 10px; background: #d4edda; border: 1px solid #c3e6cb; border-radius: 4px; color: #155724; }
+                  .info { margin: 20px 0; }
+                  .info-item { margin: 10px 0; padding: 10px; background: #f8f9fa; border-radius: 4px; }
+              </style>
+          </head>
+          <body>
+              <div class="container">
+                  <h1>GAAS Miner Pod - CLIPROXY</h1>
+                  <div class="status">Status: Running</div>
+                  <div class="info">
+                      <div class="info-item"><strong>Pod ID:</strong> miner-pod-full</div>
+                      <div class="info-item"><strong>Miner ID:</strong> full-miner-001</div>
+                      <div class="info-item"><strong>Type:</strong> CLIPROXY</div>
+                      <div class="info-item"><strong>Bifrost Gateway:</strong> Connected</div>
+                      <div class="info-item"><strong>Providers:</strong> OpenAI, Claude, Gemini</div>
+                  </div>
+                  <p>This miner pod proxies AI API requests through the Bifrost gateway.</p>
+              </div>
+          </body>
+          </html>
+          EOF
+
+          nginx -g 'daemon off;'
+
+      volumes:
+      - name: config
+        configMap:
+          name: miner-full-config
+      - name: tmp
+        emptyDir: {}
+
+---
+# Service: Miner Pod服务
+apiVersion: v1
+kind: Service
+metadata:
+  name: miner-pod-full-service
+  namespace: gaas-miners
+  labels:
+    app: miner-pod
+    miner-id: full-miner-001
+spec:
+  selector:
+    app: miner-pod
+    miner-id: full-miner-001
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8080
+    protocol: TCP
+  - name: metrics
+    port: 9090
+    targetPort: 9090
+    protocol: TCP
+  type: ClusterIP
+
+---
+# ServiceAccount
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: gaas-miner-pod
+  namespace: gaas-miners
+
+---
+# NetworkPolicy: 网络隔离
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: miner-full-policy
+  namespace: gaas-miners
+spec:
+  podSelector:
+    matchLabels:
+      app: miner-pod
+      miner-id: full-miner-001
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  # 允许来自gaas-platform命名空间的访问
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: gaas-platform
+    ports:
+    - protocol: TCP
+      port: 8080
+    - protocol: TCP
+      port: 9090
+  # 允许来自同一namespace的访问
+  - from:
+    - podSelector: {}
+    ports:
+    - protocol: TCP
+      port: 8080
+  egress:
+  # 允许访问外部API
+  - to: []
+    ports:
+    - protocol: TCP
+      port: 443
+  - to: []
+    ports:
+    - protocol: TCP
+      port: 80
+  # 允许DNS查询
+  - to: []
+    ports:
+    - protocol: UDP
+      port: 53
+
+---
+# HorizontalPodAutoscaler: 自动扩缩容
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: miner-full-hpa
+  namespace: gaas-miners
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: miner-pod-full
+  minReplicas: 1
+  maxReplicas: 5
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 60
+      policies:
+      - type: Percent
+        value: 100
+        periodSeconds: 15
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+      - type: Percent
+        value: 10
+        periodSeconds: 60

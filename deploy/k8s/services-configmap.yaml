@@ -16,6 +16,10 @@ data:
   GATEWAY_SVC_URL: "http://gaas-gateway:8080"
   KEYCLOAK_SVC_URL: "http://keycloak:8080"
 
+  # BIFROST AI Gateway 配置
+  BIFROST_URL: "https://api.aizcspace.com"
+  BIFROST_INTERNAL_URL: "http://gaas-bifrost-gateway.gaas-platform.svc.cluster.local:8080"
+
   # 服务发现配置
   SERVICE_DISCOVERY_ENABLED: "true"
   SERVICE_MESH_ENABLED: "false"
