@@ -55,6 +55,9 @@ func main() {
 		&types.SystemConfig{},
 		&types.UserOperation{},
 		&types.LoginAttempt{},
+		&types.APIKey{},
+		&types.AIGatewayLog{},
+		&types.AIProvider{},
 	)
 	log.Println("Database migrated")
 
@@ -66,15 +69,17 @@ func main() {
 	loginAttemptRepo := repository.NewGormLoginAttemptRepository(db)
 	configRepo := repository.NewGormSystemConfigRepository(db)
 	userOperationRepo := repository.NewGormUserOperationRepository(db)
+	aiGatewayRepo := repository.NewGormAIGatewayRepository(db)
 
 	// Create services
 	adminService := service.NewAdminService(adminRepo, permissionRepo, rolePermissionRepo, auditLogRepo, loginAttemptRepo)
 	rbacService := service.NewRBACService(permissionRepo, rolePermissionRepo, adminRepo)
 	auditService := service.NewAuditService(auditLogRepo, userOperationRepo)
 	configService := service.NewConfigService(configRepo)
+	aiGatewayService := service.NewAIGatewayService(aiGatewayRepo)
 
 	// Create handlers
-	handler := api.NewHandler(adminService, rbacService, auditService, configService, nil, nil, db)
+	handler := api.NewHandler(adminService, rbacService, auditService, configService, aiGatewayService, nil, nil, db)
 
 	// Create gRPC server
 	adminGrpcServer := admingrpc.NewServer(logger)
