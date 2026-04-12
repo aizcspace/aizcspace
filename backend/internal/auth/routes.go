@@ -10,6 +10,7 @@ func RegisterRoutes(router *gin.RouterGroup, handler *Handler, validator *jwt.Va
 	auth := router.Group("/auth")
 	{
 		// Public routes
+		auth.POST("/register", handler.Register)
 		auth.POST("/login", handler.Login)
 		auth.POST("/refresh", handler.RefreshToken)
 		auth.POST("/logout", handler.Logout)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -111,6 +112,90 @@ type MeResponse struct {
 }
 
 // Login handles user login
+// RegisterRequest represents a registration request
+type RegisterRequest struct {
+	Email    string `json:"email" binding:"required,email"`
+	Password string `json:"password" binding:"required,min=6"`
+	Username string `json:"username" binding:"required,min=3,max=50"`
+}
+
+// Register handles user registration
+// @Summary Register new user
+// @Description Create a new user account
+// @Tags auth
+// @Accept json
+// @Produce json
+// @Param body body RegisterRequest true "Registration details"
+// @Success 201 {object} LoginResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 409 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /auth/register [post]
+func (h *Handler) Register(c *gin.Context) {
+	var req RegisterRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body", "details": err.Error()})
+		return
+	}
+
+	slog.Info("register attempt", "email", req.Email, "username", req.Username)
+
+	// Register user in Keycloak
+	userID, err := h.keycloakClient.RegisterUser(req.Username, req.Email, req.Password)
+	if err != nil {
+		slog.Error("registration failed", "email", req.Email, "error", err.Error())
+		if strings.Contains(err.Error(), "already exists") {
+			c.JSON(http.StatusConflict, gin.H{"error": "user_exists", "message": "User with this email already exists"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "registration_failed", "message": "Failed to create user"})
+		return
+	}
+
+	slog.Info("user registered successfully", "user_id", userID, "email", req.Email)
+
+	// Auto-login after registration
+	authResp, err := h.keycloakClient.Login(req.Email, req.Password)
+	if err != nil {
+		c.JSON(http.StatusCreated, gin.H{
+			"message": "User created successfully",
+			"user_id": userID,
+		})
+		return
+	}
+
+	// Generate platform JWT
+	claims := &jwt.GAASClaims{
+		UserID:   authResp.UserID,
+		Email:    authResp.Email,
+		Username: authResp.Username,
+		Roles:    authResp.Roles,
+	}
+
+	token, tokenErr := jwt.GenerateToken(claims, h.jwtSecret, h.tokenExpiry)
+	if tokenErr != nil {
+		slog.Error("failed to generate token", "error", tokenErr)
+		c.JSON(http.StatusCreated, gin.H{
+			"message": "User created successfully",
+			"user_id": userID,
+		})
+		return
+	}
+
+	c.JSON(http.StatusCreated, LoginResponse{
+		AccessToken: token,
+		TokenType:   "Bearer",
+		ExpiresIn:   int(h.tokenExpiry.Seconds()),
+		User: UserInfo{
+			ID:          authResp.UserID,
+			Email:       authResp.Email,
+			Username:    authResp.Username,
+			Roles:       authResp.Roles,
+			IsSuperuser: hasAdminRole(authResp.Roles),
+		},
+	})
+}
+
 // @Summary User login
 // @Description Authenticate user with username and password
 // @Tags auth
