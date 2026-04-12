@@ -21,6 +21,11 @@ const MinerVMsPage = lazy(() => import('./pages/MinerVMsPage'));
 const MinerProxiesPage = lazy(() => import('./pages/MinerProxiesPage'));
 const MinerSubscriptionPage = lazy(() => import('./pages/MinerSubscriptionPage'));
 const MinerGatewayPage = lazy(() => import('./pages/MinerGatewayPage'));
+// POD管理新页面
+const MinerOnboardingPage = lazy(() => import('./pages/MinerOnboardingPage'));
+const MinerSubscribePage = lazy(() => import('./pages/MinerSubscribePage'));
+const MinerCreatePodPage = lazy(() => import('./pages/MinerCreatePodPage'));
+const MinerPodsPage = lazy(() => import('./pages/MinerPodsPage'));
 
 // 包装 Suspense
 const withSuspense = (Component: React.LazyExoticComponent<React.ComponentType<any>>) => (
@@ -53,6 +58,23 @@ export const consoleMinerRoutes: RouteObject[] = [
   {
     path: 'miner-gateway',
     element: withSuspense(MinerGatewayPage),
+  },
+  // POD管理新路由
+  {
+    path: 'miner/onboarding',
+    element: withSuspense(MinerOnboardingPage),
+  },
+  {
+    path: 'miner/subscription-required',
+    element: withSuspense(MinerSubscribePage),
+  },
+  {
+    path: 'miner/create-pod',
+    element: withSuspense(MinerCreatePodPage),
+  },
+  {
+    path: 'miner/pods',
+    element: withSuspense(MinerPodsPage),
   },
 ];
 

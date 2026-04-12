@@ -825,3 +825,281 @@ export async function fetchGatewayModels(): Promise<GatewayModel[]> {
   const result = await response.json();
   return result.data || [];
 }
+
+// ============================================
+// API函数 - POD管理 (新版VM管理)
+// ============================================
+
+import type {
+  MinerPod,
+  CreatePodRequest,
+  PodStatusInfo,
+  PodCostInfo,
+} from '../types/pod';
+
+/**
+ * 获取POD列表
+ */
+export async function fetchPods(): Promise<MinerPod[]> {
+  const response = await fetch(`${API_V2_BASE}/pods`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch pods: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data || [];
+}
+
+/**
+ * 创建POD
+ */
+export async function createPod(data: CreatePodRequest): Promise<MinerPod> {
+  const response = await fetch(`${API_V2_BASE}/pods`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.message || `Failed to create pod: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data;
+}
+
+/**
+ * 获取POD详情
+ */
+export async function fetchPod(podId: string): Promise<MinerPod> {
+  const response = await fetch(`${API_V2_BASE}/pods/${podId}`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch pod: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data;
+}
+
+/**
+ * 获取POD状态
+ */
+export async function fetchPodStatus(podId: string): Promise<PodStatusInfo> {
+  const response = await fetch(`${API_V2_BASE}/pods/${podId}/status`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch pod status: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data;
+}
+
+/**
+ * 获取POD费用
+ */
+export async function fetchPodCost(podId: string): Promise<PodCostInfo> {
+  const response = await fetch(`${API_V2_BASE}/pods/${podId}/cost`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch pod cost: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data;
+}
+
+/**
+ * 启动POD
+ */
+export async function startPod(podId: string): Promise<MinerPod> {
+  const response = await fetch(`${API_V2_BASE}/pods/${podId}/start`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to start pod: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data;
+}
+
+/**
+ * 停止POD
+ */
+export async function stopPod(podId: string): Promise<MinerPod> {
+  const response = await fetch(`${API_V2_BASE}/pods/${podId}/stop`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to stop pod: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data;
+}
+
+/**
+ * 删除POD
+ */
+export async function deletePod(podId: string): Promise<void> {
+  const response = await fetch(`${API_V2_BASE}/pods/${podId}`, {
+    method: 'DELETE',
+    credentials: 'include',
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to delete pod: ${response.statusText}`);
+  }
+}
+
+/**
+ * 获取POD日志
+ */
+export async function fetchPodLogs(
+  podId: string,
+  tailLines: number = 100
+): Promise<string[]> {
+  const response = await fetch(
+    `${API_V2_BASE}/pods/${podId}/logs?tail_lines=${tailLines}`,
+    {
+      method: 'GET',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch pod logs: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data?.logs || [];
+}
+
+// ============================================
+// API函数 - 入口检查
+// ============================================
+
+import type {
+  EntryStatusResponse,
+  CheckEntryResponse,
+  CheckEntryRequest,
+  CreateOnboardingResponse,
+  SubscribeResponse,
+} from '../types/entry';
+
+/**
+ * 获取入口状态
+ */
+export async function fetchEntryStatus(): Promise<EntryStatusResponse> {
+  const response = await fetch(`${API_V2_BASE}/entry-status`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch entry status: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data;
+}
+
+/**
+ * 检查入口权限
+ */
+export async function checkEntry(
+  data: CheckEntryRequest
+): Promise<CheckEntryResponse> {
+  const response = await fetch(`${API_V2_BASE}/check-entry`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to check entry: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data;
+}
+
+/**
+ * 注册矿工
+ */
+export async function createOnboarding(
+  mode: 'arm' | 'k8s'
+): Promise<CreateOnboardingResponse> {
+  const response = await fetch(`${API_V2_BASE}/onboarding`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mode }),
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.message || `Failed to create onboarding: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data;
+}
+
+/**
+ * 订阅套餐
+ */
+export async function subscribePlan(
+  planId: string,
+  billingCycle: 'monthly' | 'yearly',
+  walletAddress: string
+): Promise<SubscribeResponse> {
+  const response = await fetch(`${API_V2_BASE}/subscribe`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      plan_id: planId,
+      billing_cycle: billingCycle,
+      wallet_address: walletAddress,
+    }),
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.message || `Failed to subscribe: ${response.statusText}`);
+  }
+
+  const result = await response.json();
+  return result.data;
+}
