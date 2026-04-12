@@ -96,6 +96,13 @@ import { MinerPricingStrategyPage } from './features/console/miner/components/Mi
 import { MinerQuotaManagementPage } from './features/console/miner/components/MinerQuotaManagementPage';
 import { MinerTimeSlotControlPage } from './features/console/miner/components/MinerTimeSlotControlPage';
 import MinerConsolePage from './features/console/miner/MinerConsolePage';
+// 新增矿工中心子页面
+import { MinerAccountsPage } from './features/console/miner/pages/MinerAccountsPage';
+import { MinerEarningsV2Page } from './features/console/miner/pages/MinerEarningsV2Page';
+import { MinerVMsPage } from './features/console/miner/pages/MinerVMsPage';
+import { MinerProxiesPage } from './features/console/miner/pages/MinerProxiesPage';
+import { MinerSubscriptionPage } from './features/console/miner/pages/MinerSubscriptionPage';
+import { MinerGatewayPage } from './features/console/miner/pages/MinerGatewayPage';
 import { MinerPageWrapper } from './features/console/miner/components/MinerPageWrapper';
 import FinancialWorkbenchPage from './features/console/financial/FinancialWorkbenchPage';
 import { VideoWorkbenchPage } from './features/console/video/VideoWorkbenchPage';
@@ -378,6 +385,12 @@ function App() {
               <Route path="talent-market/profile" element={<TalentProfilePage />} />
               <Route path="ai-model-market" element={<AIModelsListPage />} />
               <Route path="miner" element={<MinerConsolePage />} />
+              <Route path="miner-accounts" element={<MinerAccountsPage />} />
+              <Route path="miner-earnings" element={<MinerEarningsV2Page />} />
+              <Route path="miner-vms" element={<MinerVMsPage />} />
+              <Route path="miner-proxies" element={<MinerProxiesPage />} />
+              <Route path="miner-subscription" element={<MinerSubscriptionPage />} />
+              <Route path="miner-gateway" element={<MinerGatewayPage />} />
               <Route path="miner-settings" element={<MinerPageWrapper><MinerSettingsPage /></MinerPageWrapper>} />
               <Route path="miner-ai-router-providers" element={<MinerPageWrapper><MinerAiRouterProvidersPage /></MinerPageWrapper>} />
               <Route path="miner-ai-router-api-keys" element={<MinerPageWrapper><MinerAiRouterApiKeysPage /></MinerPageWrapper>} />
