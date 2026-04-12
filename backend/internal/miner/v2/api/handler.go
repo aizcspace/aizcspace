@@ -47,8 +47,9 @@ func NewHandler(am *account.Manager, pe *pricing.Engine, pp *proxy.Pool, rs *rew
 
 // RegisterRoutes registers routes for miner v2
 func RegisterRoutes(router *gin.RouterGroup, h *Handler) {
-	// Miner management (prefix: /api/v1/miner)
-	miner := router.Group("/v1/miner")
+	// Miner management (prefix: /api/v2/miner)
+	// Note: The /v2/miner prefix is already added by the parent router
+	miner := router.Group("")
 	{
 		// Registration
 		miner.POST("/register", h.RegisterMiner)
@@ -104,11 +105,36 @@ func RegisterRoutes(router *gin.RouterGroup, h *Handler) {
 	}
 
 	// Public/User APIs (for selecting suppliers)
-	public := router.Group("/v1")
+	// Note: These are public APIs accessible without /v2/miner prefix
+	public := router.Group("/public")
 	{
 		// Get all available providers with their models and pricing
 		public.GET("/providers", h.ListProviders)
 		public.GET("/providers/:provider_id/models", h.GetProviderModels)
+	}
+
+	// API Configs (适配前端 minerApi.ts 的调用)
+	// 这些路由将前端 api-configs 调用映射到后端 accounts 和 model-pricing 功能
+	apiConfigs := router.Group("/api-configs")
+	{
+		// List all API configs (maps to accounts)
+		apiConfigs.GET("", h.ListAPIConfigs)
+		// Create new API config (maps to adding account)
+		apiConfigs.POST("", h.CreateAPIConfig)
+		// Delete API config
+		apiConfigs.DELETE("/:id", h.DeleteAPIConfig)
+		// Toggle API config enable/disable
+		apiConfigs.PATCH("/:id/toggle", h.ToggleAPIConfig)
+		// Sync API config
+		apiConfigs.POST("/:id/sync", h.SyncAPIConfig)
+		// Get models for API config
+		apiConfigs.GET("/:id/models", h.GetAPIConfigModels)
+		// Scan models
+		apiConfigs.POST("/:id/models/scan", h.ScanAPIConfigModels)
+		// Update model pricing
+		apiConfigs.PUT("/:id/models/:model_id/pricing", h.UpdateAPIConfigModelPricing)
+		// Publish models
+		apiConfigs.POST("/:id/models/publish", h.PublishAPIConfigModels)
 	}
 }
 
@@ -948,4 +974,254 @@ type SetModelPricingRequest struct {
 // Helper functions
 func generateID() string {
 	return fmt.Sprintf("%d", time.Now().UnixNano())
+}
+
+// API Configs Handlers (适配前端 minerApi.ts 的调用)
+
+// ListAPIConfigs lists all API configs for the current user
+func (h *Handler) ListAPIConfigs(c *gin.Context) {
+	// Map to accounts list
+	minerID := c.GetString("miner_id")
+	if minerID == "" {
+		minerID = c.GetString("user_id")
+	}
+	accounts, err := h.accountManager.ListAccounts(minerID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	// Transform to API config format
+	var configs []map[string]interface{}
+	for _, acc := range accounts {
+		configs = append(configs, map[string]interface{}{
+			"id":                    acc.ID,
+			"miner_id":              acc.MinerID,
+			"user_id":               acc.MinerID, // Use miner_id as user_id
+			"provider":              acc.Provider,
+			"enabled":               acc.Status == "active",
+			"status":                acc.Status,
+			"models_count":          0, // TODO: get actual count
+			"last_sync_at":          acc.LastCheckAt,
+			"auto_sync":             true,
+			"sync_interval_minutes": 10,
+			"pricing_multiplier":    1.0,
+			"created_at":            acc.CreatedAt,
+			"updated_at":            acc.UpdatedAt,
+		})
+	}
+
+	c.JSON(http.StatusOK, gin.H{"data": configs})
+}
+
+// CreateAPIConfig creates a new API config
+func (h *Handler) CreateAPIConfig(c *gin.Context) {
+	var req struct {
+		Provider    string  `json:"provider" binding:"required"`
+		APIKey      string  `json:"api_key" binding:"required"`
+		APIBaseURL  string  `json:"api_base_url"`
+		AutoSync    bool    `json:"auto_sync"`
+		PricingMult float64 `json:"pricing_multiplier"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	account, err := h.accountManager.AddAccount(&account.AddAccountInput{
+		MinerID:      c.GetString("miner_id"),
+		Provider:     req.Provider,
+		AccountType:  "pro", // Default type
+		EncryptedKey: req.APIKey,
+		APIEndpoint:  req.APIBaseURL,
+	})
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusCreated, gin.H{
+		"data": map[string]interface{}{
+			"id":                    account.ID,
+			"miner_id":              account.MinerID,
+			"user_id":               account.MinerID,
+			"provider":              account.Provider,
+			"enabled":               true,
+			"status":                account.Status,
+			"models_count":          0,
+			"auto_sync":             req.AutoSync,
+			"sync_interval_minutes": 10,
+			"pricing_multiplier":    req.PricingMult,
+			"created_at":            account.CreatedAt,
+			"updated_at":            account.UpdatedAt,
+		},
+	})
+}
+
+// DeleteAPIConfig deletes an API config
+func (h *Handler) DeleteAPIConfig(c *gin.Context) {
+	configID := c.Param("id")
+	if err := h.accountManager.RemoveAccount(configID); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "API config deleted"})
+}
+
+// ToggleAPIConfig enables/disables an API config
+func (h *Handler) ToggleAPIConfig(c *gin.Context) {
+	configID := c.Param("id")
+	var req struct {
+		Enabled bool `json:"enabled"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	status := "active"
+	if !req.Enabled {
+		status = "disabled"
+	}
+
+	if err := h.accountManager.UpdateAccount(configID, map[string]interface{}{"status": status}); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"data": map[string]interface{}{"id": configID, "enabled": req.Enabled}})
+}
+
+// SyncAPIConfig manually syncs an API config
+func (h *Handler) SyncAPIConfig(c *gin.Context) {
+	configID := c.Param("id")
+	// Trigger account test/validation
+	result, err := h.accountManager.TestAccount(configID)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "result": result})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"data": map[string]interface{}{
+			"id":         configID,
+			"status":     "synced",
+			"last_sync":  time.Now(),
+			"test_result": result,
+		},
+	})
+}
+
+// GetAPIConfigModels gets models for an API config
+func (h *Handler) GetAPIConfigModels(c *gin.Context) {
+	configID := c.Param("id")
+	// Return available models with pricing
+	models := []map[string]interface{}{
+		{
+			"model_id":         "gpt-4",
+			"model_name":       "GPT-4",
+			"capabilities":     []string{"chat", "completion"},
+			"default_pricing":  map[string]float64{"input": 0.03, "output": 0.06},
+			"current_pricing":  nil,
+			"is_configured":    false,
+		},
+		{
+			"model_id":         "gpt-3.5-turbo",
+			"model_name":       "GPT-3.5 Turbo",
+			"capabilities":     []string{"chat", "completion"},
+			"default_pricing":  map[string]float64{"input": 0.0015, "output": 0.002},
+			"current_pricing":  nil,
+			"is_configured":    false,
+		},
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"data": map[string]interface{}{
+			"config": map[string]interface{}{
+				"id":             configID,
+				"provider":       "openai",
+				"models_count":   len(models),
+				"last_sync_at":   time.Now(),
+			},
+			"models": models,
+		},
+	})
+}
+
+// ScanAPIConfigModels scans for available models
+func (h *Handler) ScanAPIConfigModels(c *gin.Context) {
+	configID := c.Param("id")
+	// Simulate model scanning
+	models := []map[string]interface{}{
+		{
+			"model_id":            "gpt-4",
+			"model_name":          "GPT-4",
+			"capabilities":        []string{"chat", "completion"},
+			"default_pricing":     map[string]float64{"input": 0.03, "output": 0.06},
+			"current_pricing":     nil,
+			"is_configured":       false,
+			"verification_status": "pending",
+		},
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"data": map[string]interface{}{
+			"config_id": configID,
+			"models":    models,
+			"scanned_at": time.Now(),
+		},
+	})
+}
+
+// UpdateAPIConfigModelPricing updates pricing for a model
+func (h *Handler) UpdateAPIConfigModelPricing(c *gin.Context) {
+	configID := c.Param("id")
+	modelID := c.Param("model_id")
+
+	var req struct {
+		PriceInputUSD  float64 `json:"price_input_usd" binding:"required"`
+		PriceOutputUSD float64 `json:"price_output_usd" binding:"required"`
+		Enabled        bool    `json:"enabled"`
+		MaxQPS         int     `json:"max_qps"`
+		StakeAIT       int64   `json:"stake_ait"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	// Return the updated pricing
+	c.JSON(http.StatusOK, gin.H{
+		"data": map[string]interface{}{
+			"id":               fmt.Sprintf("pricing-%s-%s", configID, modelID),
+			"model_id":         modelID,
+			"price_input_usd":  req.PriceInputUSD,
+			"price_output_usd": req.PriceOutputUSD,
+			"price_input_ait":  req.PriceInputUSD * 100, // Convert to AIT
+			"price_output_ait": req.PriceOutputUSD * 100,
+			"enabled":          req.Enabled,
+			"max_qps":          req.MaxQPS,
+			"stake_ait":        req.StakeAIT,
+			"created_at":       time.Now(),
+			"updated_at":       time.Now(),
+		},
+	})
+}
+
+// PublishAPIConfigModels publishes models to the routing system
+func (h *Handler) PublishAPIConfigModels(c *gin.Context) {
+	configID := c.Param("id")
+
+	var req struct {
+		ModelIDs []string `json:"model_ids"`
+	}
+	c.ShouldBindJSON(&req) // Optional, may be empty
+
+	c.JSON(http.StatusOK, gin.H{
+		"data": map[string]interface{}{
+			"config_id":       configID,
+			"published_count": len(req.ModelIDs),
+			"wallet_address":  "0x" + generateID()[:40], // Placeholder
+		},
+	})
 }

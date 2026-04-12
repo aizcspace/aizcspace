@@ -637,7 +637,7 @@ func (r *Router) registerMinerV2Routes(group *gin.RouterGroup) error {
 		slog.Warn("miner v2 module disabled: failed to initialize", "error", err)
 		return nil
 	}
-	minerV2Group := group.Group("/miner/v2")
+	minerV2Group := group.Group("/v2/miner")
 	module.RegisterRoutes(minerV2Group)
 	return nil
 }

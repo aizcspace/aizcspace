@@ -756,5 +756,78 @@ export const adminApi = {
       return data;
     },
   },
+
+  // AI Gateway 管理 (匹配后端 /api/v1/admin/ai-gateway/*)
+  aiGateway: {
+    // Dashboard
+    getDashboard: async () => {
+      const { data } = await apiClient.get('/v1/admin/ai-gateway/dashboard');
+      return data;
+    },
+
+    // Statistics
+    getStats: async (period?: string) => {
+      const { data } = await apiClient.get('/v1/admin/ai-gateway/stats', { period });
+      return data;
+    },
+    getModelUsage: async (start?: string, end?: string) => {
+      const { data } = await apiClient.get('/v1/admin/ai-gateway/model-usage', { start, end });
+      return data;
+    },
+    getTopUsers: async (limit?: number) => {
+      const { data } = await apiClient.get('/v1/admin/ai-gateway/top-users', { limit });
+      return data;
+    },
+
+    // API Keys
+    listAPIKeys: async (params?: { user_id?: string; status?: string; page?: number; limit?: number }) => {
+      const { data } = await apiClient.get('/v1/admin/ai-gateway/api-keys', params);
+      return data;
+    },
+    getAPIKey: async (id: string) => {
+      const { data } = await apiClient.get(`/v1/admin/ai-gateway/api-keys/${id}`);
+      return data;
+    },
+    updateAPIKey: async (id: string, updates: any) => {
+      const { data } = await apiClient.put(`/v1/admin/ai-gateway/api-keys/${id}`, updates);
+      return data;
+    },
+    revokeAPIKey: async (id: string) => {
+      const { data } = await apiClient.post(`/v1/admin/ai-gateway/api-keys/${id}/revoke`);
+      return data;
+    },
+    activateAPIKey: async (id: string) => {
+      const { data } = await apiClient.post(`/v1/admin/ai-gateway/api-keys/${id}/activate`);
+      return data;
+    },
+
+    // Logs
+    listLogs: async (params?: { api_key_id?: string; model?: string; status?: string; start?: string; end?: string; page?: number; limit?: number }) => {
+      const { data } = await apiClient.get('/v1/admin/ai-gateway/logs', params);
+      return data;
+    },
+    getLog: async (id: string) => {
+      const { data } = await apiClient.get(`/v1/admin/ai-gateway/logs/${id}`);
+      return data;
+    },
+
+    // Providers
+    listProviders: async () => {
+      const { data } = await apiClient.get('/v1/admin/ai-gateway/providers');
+      return data;
+    },
+    getProvider: async (id: string) => {
+      const { data } = await apiClient.get(`/v1/admin/ai-gateway/providers/${id}`);
+      return data;
+    },
+    enableProvider: async (id: string) => {
+      const { data } = await apiClient.post(`/v1/admin/ai-gateway/providers/${id}/enable`);
+      return data;
+    },
+    disableProvider: async (id: string) => {
+      const { data } = await apiClient.post(`/v1/admin/ai-gateway/providers/${id}/disable`);
+      return data;
+    },
+  },
 };
 

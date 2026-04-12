@@ -1,0 +1,170 @@
+# DaemonSet to fix Pod egress connectivity for OAuth services
+# This ensures all K8S nodes have proper iptables/ufw rules for Pod network egress
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: pod-egress-fix
+  namespace: kube-system
+  labels:
+    app: pod-egress-fix
+spec:
+  selector:
+    matchLabels:
+      app: pod-egress-fix
+  template:
+    metadata:
+      labels:
+        app: pod-egress-fix
+    spec:
+      hostNetwork: true
+      hostPID: true
+      containers:
+      - name: setup
+        image: alpine:latest
+        command:
+        - /bin/sh
+        - -c
+        - |
+          echo "=== Setting up Pod egress rules ==="
+
+          # Install iptables if not present
+          apk add --no-cache iptables
+
+          # Ensure IP forwarding is enabled
+          echo 1 > /proc/sys/net/ipv4/ip_forward
+          echo 1 > /proc/sys/net/ipv6/conf/all/forwarding
+
+          # Add MASQUERADE rule for Pod network (10.52.0.0/16)
+          # Check if rule already exists
+          if ! iptables -t nat -C POSTROUTING -s 10.52.0.0/16 ! -o lo -j MASQUERADE 2>/dev/null; then
+            echo "Adding MASQUERADE rule for 10.52.0.0/16"
+            iptables -t nat -A POSTROUTING -s 10.52.0.0/16 ! -o lo -j MASQUERADE
+          else
+            echo "MASQUERADE rule already exists"
+          fi
+
+          # Add FORWARD rules for Pod network
+          if ! iptables -C FORWARD -s 10.52.0.0/16 -j ACCEPT 2>/dev/null; then
+            echo "Adding FORWARD rule for 10.52.0.0/16 source"
+            iptables -A FORWARD -s 10.52.0.0/16 -j ACCEPT
+          fi
+
+          if ! iptables -C FORWARD -d 10.52.0.0/16 -j ACCEPT 2>/dev/null; then
+            echo "Adding FORWARD rule for 10.52.0.0/16 destination"
+            iptables -A FORWARD -d 10.52.0.0/16 -j ACCEPT
+          fi
+
+          # Allow established connections
+          if ! iptables -C FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null; then
+            echo "Adding ESTABLISHED connection rule"
+            iptables -A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+          fi
+
+          # Show current rules
+          echo "=== Current NAT rules ==="
+          iptables -t nat -L POSTROUTING -n -v | grep -E "Chain|MASQUERADE|10.52"
+
+          echo "=== Current FORWARD rules ==="
+          iptables -L FORWARD -n -v | grep -E "Chain|ACCEPT|10.52"
+
+          echo "=== Setup complete, sleeping ==="
+          sleep infinity
+        securityContext:
+          privileged: true
+          capabilities:
+            add:
+            - NET_ADMIN
+            - NET_RAW
+        resources:
+          requests:
+            cpu: 50m
+            memory: 32Mi
+          limits:
+            cpu: 100m
+            memory: 64Mi
+      tolerations:
+      - operator: Exists
+        effect: NoSchedule
+      - operator: Exists
+        effect: NoExecute
+      nodeSelector:
+        kubernetes.io/os: linux
+---
+# NetworkPolicy to allow Keycloak to access external OAuth providers
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: keycloak-allow-egress-oauth
+  namespace: gaas-platform
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: keycloak
+  policyTypes:
+  - Egress
+  egress:
+  # Allow DNS
+  - to:
+    - namespaceSelector: {}
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+  # Allow HTTPS to external OAuth providers
+  - to:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+        except:
+        - 10.0.0.0/8
+        - 172.16.0.0/12
+        - 192.168.0.0/16
+    ports:
+    - protocol: TCP
+      port: 443
+    - protocol: TCP
+      port: 80
+  # Allow internal communication
+  - to:
+    - podSelector: {}
+    - namespaceSelector:
+        matchLabels:
+          name: gaas-platform
+---
+# ConfigMap for debugging network issues
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: network-debug-info
+  namespace: kube-system
+data:
+  fix-script.sh: |
+    #!/bin/bash
+    echo "=== Network Debug Script ==="
+    echo "Date: $(date)"
+    echo "Node: $(hostname)"
+    echo ""
+
+    echo "=== IP Routes ==="
+    ip route show
+    echo ""
+
+    echo "=== IP Links ==="
+    ip link show | grep -E "^[0-9]|mtu"
+    echo ""
+
+    echo "=== NAT Rules ==="
+    iptables -t nat -L POSTROUTING -n -v
+    echo ""
+
+    echo "=== FORWARD Rules ==="
+    iptables -L FORWARD -n -v
+    echo ""
+
+    echo "=== Filter Rules (UFW) ==="
+    iptables -L -n -v | head -30
+    echo ""
+
+    echo "=== Testing external connectivity ==="
+    ping -c 1 -W 2 8.8.8.8
+    nslookup accounts.google.com
