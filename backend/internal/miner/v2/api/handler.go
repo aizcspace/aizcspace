@@ -103,7 +103,9 @@ func RegisterRoutes(router *gin.RouterGroup, h *Handler) {
 
 		// Subscription
 		miner.GET("/subscription", h.GetSubscription)
+		miner.GET("/subscription/plans", h.GetSubscriptionPlans)
 		miner.POST("/subscription", h.CreateSubscription)
+		miner.PUT("/subscription/cancel", h.CancelSubscription)
 
 		// Miner Pod Management
 		miner.POST("/pods", h.CreateMinerPod)
@@ -646,11 +648,62 @@ func (h *Handler) GetSubscription(c *gin.Context) {
 		"status":            sub.Status,
 		"billing_cycle":     sub.BillingCycle,
 		"start_date":        sub.StartDate,
+		"end_date":          sub.EndDate,
 		"next_billing_date": sub.NextBillingDate,
 		"monthly_fee":       sub.MonthlyFee,
 		"auto_deduct":       sub.AutoDeductEnabled,
+		"resources":         sub.Resources,
+		"usage":             sub.Usage,
 		"created_at":        sub.CreatedAt,
 		"updated_at":        sub.UpdatedAt,
+	})
+}
+
+// GetSubscriptionPlans returns all available subscription plans
+func (h *Handler) GetSubscriptionPlans(c *gin.Context) {
+	// Check if billing scheduler is available
+	if h.billingScheduler == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "billing scheduler not initialized"})
+		return
+	}
+
+	// Get plans from billing scheduler
+	plans, err := h.billingScheduler.GetBillingPlans()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"plans": plans,
+	})
+}
+
+// CancelSubscription cancels a miner's subscription
+func (h *Handler) CancelSubscription(c *gin.Context) {
+	minerID := c.GetString("miner_id")
+	if minerID == "" {
+		minerID = c.GetString("user_id")
+	}
+	if minerID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "miner_id or user_id required"})
+		return
+	}
+
+	// Check if billing scheduler is available
+	if h.billingScheduler == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "billing scheduler not initialized"})
+		return
+	}
+
+	// Cancel subscription using billing scheduler
+	if err := h.billingScheduler.CancelSubscription(c.Request.Context(), minerID); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "subscription cancelled successfully",
 	})
 }
 
@@ -677,8 +730,34 @@ func (h *Handler) CreateSubscription(c *gin.Context) {
 		return
 	}
 
+	// Convert custom resources if provided
+	var customResources *billing.PodResources
+	if req.Resources != nil {
+		customResources = &billing.PodResources{
+			CPU:     req.Resources.CPU,
+			Memory:  req.Resources.Memory,
+			Storage: req.Resources.Storage,
+			IPCount: req.Resources.IPCount,
+		}
+	}
+
+	// Determine billing cycle
+	cycle := "monthly"
+	if req.AutoRenew {
+		cycle = "yearly"
+	}
+
 	// Create subscription using billing scheduler
-	sub, err := h.billingScheduler.CreateSubscription(c.Request.Context(), minerID, req.PlanID, "monthly", "")
+	sub, err := h.billingScheduler.CreateSubscription(c.Request.Context(), minerID, req.PlanID, cycle, "", customResources)
+
+	// Determine billing cycle
+	cycle := "monthly"
+	if req.AutoRenew {
+		cycle = "yearly"
+	}
+
+	// Create subscription using billing scheduler
+	sub, err := h.billingScheduler.CreateSubscription(c.Request.Context(), minerID, req.PlanID, cycle, "", customResources)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -692,6 +771,7 @@ func (h *Handler) CreateSubscription(c *gin.Context) {
 		"billing_cycle":     sub.BillingCycle,
 		"next_billing_date": sub.NextBillingDate,
 		"monthly_fee":       sub.MonthlyFee,
+		"resources":         sub.Resources,
 		"message":           "subscription created",
 	})
 }
@@ -1153,7 +1233,9 @@ type AddProxyRequest struct {
 }
 
 type CreateSubscriptionRequest struct {
-	PlanID string `json:"plan_id" binding:"required"`
+	PlanID    string                        `json:"plan_id" binding:"required"`
+	Resources *SubscriptionResourcesRequest `json:"resources,omitempty"` // Custom resource configuration
+	AutoRenew bool                          `json:"auto_renew"`
 }
 
 type CreateMinerPodRequest struct {
@@ -1182,6 +1264,14 @@ type PodResourcesRequest struct {
 	CPULimit      string `json:"cpu_limit"`
 	MemoryRequest string `json:"memory_request"`
 	MemoryLimit   string `json:"memory_limit"`
+}
+
+// SubscriptionResourcesRequest represents resource configuration for subscription plans
+type SubscriptionResourcesRequest struct {
+	CPU     int `json:"cpu" binding:"min=1,max=32"`         // CPU cores
+	Memory  int `json:"memory" binding:"min=2,max=128"`     // Memory GB
+	Storage int `json:"storage" binding:"min=10,max=1000"`  // Storage GB
+	IPCount int `json:"ip_count" binding:"min=0,max=50"`    // Residential IP count
 }
 
 type ScaleMinerPodRequest struct {

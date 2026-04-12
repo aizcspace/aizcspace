@@ -223,7 +223,7 @@ export default function MinerSubscriptionPage() {
       description: '根据需求灵活配置资源',
       price_monthly: calculatePrice(customResources),
       price_yearly: calculatePrice(customResources) * 10, // 年付优惠
-      features: {
+      resources: {
         cpu: customResources.cpu,
         memory: customResources.memory,
         storage: customResources.storage,
@@ -313,7 +313,7 @@ export default function MinerSubscriptionPage() {
                   <Cpu className="w-4 h-4" /> CPU
                 </span>
                 <span className="text-sm text-white">
-                  {subscription.features?.cpu || 0} 核
+                  {subscription.resources?.cpu || 0} 核
                 </span>
               </div>
               <Progress value={75} className="h-2 bg-slate-700" />
@@ -325,7 +325,7 @@ export default function MinerSubscriptionPage() {
                   <MemoryStick className="w-4 h-4" /> 内存
                 </span>
                 <span className="text-sm text-white">
-                  {subscription.features?.memory || 0} GB
+                  {subscription.resources?.memory || 0} GB
                 </span>
               </div>
               <Progress value={60} className="h-2 bg-slate-700" />
@@ -337,7 +337,7 @@ export default function MinerSubscriptionPage() {
                   <HardDrive className="w-4 h-4" /> 存储
                 </span>
                 <span className="text-sm text-white">
-                  {subscription.features?.storage || 0} GB
+                  {subscription.resources?.storage || 0} GB
                 </span>
               </div>
               <Progress value={45} className="h-2 bg-slate-700" />
@@ -349,7 +349,7 @@ export default function MinerSubscriptionPage() {
                   <Globe className="w-4 h-4" /> 住宅IP
                 </span>
                 <span className="text-sm text-white">
-                  {subscription.features?.ip_count || 0} 个
+                  {subscription.resources?.ip_count || 0} 个
                 </span>
               </div>
               <Progress value={30} className="h-2 bg-slate-700" />
@@ -412,7 +412,7 @@ export default function MinerSubscriptionPage() {
                       {isCustom ? (
                         <span className="text-blue-400">{customResources.cpu} 核 CPU</span>
                       ) : (
-                        `${plan.features?.cpu || PRESET_CONFIGS[plan.id]?.cpu || 0} 核 CPU`
+                        `${plan.resources?.cpu || PRESET_CONFIGS[plan.id]?.cpu || 0} 核 CPU`
                       )}
                     </span>
                   </div>
@@ -422,7 +422,7 @@ export default function MinerSubscriptionPage() {
                       {isCustom ? (
                         <span className="text-blue-400">{customResources.memory} GB 内存</span>
                       ) : (
-                        `${plan.features?.memory || PRESET_CONFIGS[plan.id]?.memory || 0} GB 内存`
+                        `${plan.resources?.memory || PRESET_CONFIGS[plan.id]?.memory || 0} GB 内存`
                       )}
                     </span>
                   </div>
@@ -432,7 +432,7 @@ export default function MinerSubscriptionPage() {
                       {isCustom ? (
                         <span className="text-blue-400">{customResources.storage} GB 存储</span>
                       ) : (
-                        `${plan.features?.storage || PRESET_CONFIGS[plan.id]?.storage || 0} GB 存储`
+                        `${plan.resources?.storage || PRESET_CONFIGS[plan.id]?.storage || 0} GB 存储`
                       )}
                     </span>
                   </div>
@@ -442,7 +442,7 @@ export default function MinerSubscriptionPage() {
                       {isCustom ? (
                         <span className="text-blue-400">{customResources.ipCount} 个住宅IP</span>
                       ) : (
-                        `${plan.features?.ip_count || PRESET_CONFIGS[plan.id]?.ipCount || 0} 个住宅IP`
+                        `${plan.resources?.ip_count || PRESET_CONFIGS[plan.id]?.ipCount || 0} 个住宅IP`
                       )}
                     </span>
                   </div>

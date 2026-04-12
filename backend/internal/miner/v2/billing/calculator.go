@@ -7,21 +7,31 @@ import (
 
 // Calculator provides billing calculation utilities
 type Calculator struct {
-	// Base rates (in cents)
-	BaseCPURate     int64 // per core per month
-	BaseMemoryRate  int64 // per GB per month
-	BaseStorageRate int64 // per GB per month
-	BaseGPURate     int64 // per GPU per month
+	// Base rates (in cents) - Pod resource pricing model
+	BaseCPURate     int64 // per core per month ($5)
+	BaseMemoryRate  int64 // per GB per month ($3)
+	BaseStorageRate int64 // per GB per month ($0.50)
+	BaseIPRate      int64 // per IP per month ($10)
 }
 
 // NewCalculator creates a new billing calculator with default rates
 func NewCalculator() *Calculator {
 	return &Calculator{
-		BaseCPURate:     1000,  // $10 per core
-		BaseMemoryRate:  200,   // $2 per GB
-		BaseStorageRate: 10,    // $0.10 per GB
-		BaseGPURate:     10000, // $100 per GPU
+		BaseCPURate:     500,   // $5 per core per month
+		BaseMemoryRate:  300,   // $3 per GB per month
+		BaseStorageRate: 50,    // $0.50 per GB per month
+		BaseIPRate:      1000,  // $10 per IP per month
 	}
+}
+
+// CalculatePodResourcesFee calculates monthly fee based on Pod resources
+func (c *Calculator) CalculatePodResourcesFee(resources PodResources) int64 {
+	cpuCost := int64(resources.CPU) * c.BaseCPURate
+	memoryCost := int64(resources.Memory) * c.BaseMemoryRate
+	storageCost := int64(resources.Storage) * c.BaseStorageRate
+	ipCost := int64(resources.IPCount) * c.BaseIPRate
+
+	return cpuCost + memoryCost + storageCost + ipCost
 }
 
 // CalculateMonthlyFee calculates the monthly fee for a subscription
@@ -37,14 +47,15 @@ func (c *Calculator) CalculateMonthlyFee(sub *Subscription) int64 {
 	return baseFee
 }
 
-// CalculateVMMonthlyCost calculates the monthly cost for a VM based on resources
-func (c *Calculator) CalculateVMMonthlyCost(cpu, memoryGB, storageGB, gpu int) int64 {
-	cpuCost := int64(cpu) * c.BaseCPURate
-	memoryCost := int64(memoryGB) * c.BaseMemoryRate
-	storageCost := int64(storageGB) * c.BaseStorageRate
-	gpuCost := int64(gpu) * c.BaseGPURate
-
-	return cpuCost + memoryCost + storageCost + gpuCost
+// CalculatePodMonthlyCost calculates the monthly cost for a Pod based on resources
+func (c *Calculator) CalculatePodMonthlyCost(cpu, memoryGB, storageGB, ipCount int) int64 {
+	resources := PodResources{
+		CPU:     cpu,
+		Memory:  memoryGB,
+		Storage: storageGB,
+		IPCount: ipCount,
+	}
+	return c.CalculatePodResourcesFee(resources)
 }
 
 // CalculateProratedFee calculates a prorated fee for partial month
@@ -86,30 +97,30 @@ func (c *Calculator) CalculateAnnualSavings(monthlyFee int64, yearlyDiscountPerc
 	return monthlyTotal - yearlyFee
 }
 
-// ResourceUsage holds resource usage metrics
-type ResourceUsage struct {
-	CPUHours     float64
-	MemoryGBHours float64
+// PodResourceUsage holds hourly resource usage metrics
+type PodResourceUsage struct {
+	CPUHours       float64
+	MemoryGBHours  float64
 	StorageGBHours float64
-	GPUHours     float64
+	IPHours        float64
 }
 
 // CalculateUsageCost calculates cost based on actual usage
-func (c *Calculator) CalculateUsageCost(usage *ResourceUsage) int64 {
+func (c *Calculator) CalculateUsageCost(usage *PodResourceUsage) int64 {
 	// Convert hourly rates from monthly
 	hoursInMonth := 24 * 30 // Approximate
 
 	cpuRatePerHour := float64(c.BaseCPURate) / float64(hoursInMonth)
 	memoryRatePerHour := float64(c.BaseMemoryRate) / float64(hoursInMonth)
 	storageRatePerHour := float64(c.BaseStorageRate) / float64(hoursInMonth)
-	gpuRatePerHour := float64(c.BaseGPURate) / float64(hoursInMonth)
+	ipRatePerHour := float64(c.BaseIPRate) / float64(hoursInMonth)
 
 	cpuCost := int64(usage.CPUHours * cpuRatePerHour)
 	memoryCost := int64(usage.MemoryGBHours * memoryRatePerHour)
 	storageCost := int64(usage.StorageGBHours * storageRatePerHour)
-	gpuCost := int64(usage.GPUHours * gpuRatePerHour)
+	ipCost := int64(usage.IPHours * ipRatePerHour)
 
-	return cpuCost + memoryCost + storageCost + gpuCost
+	return cpuCost + memoryCost + storageCost + ipCost
 }
 
 // BillingSummary provides a summary of billing information

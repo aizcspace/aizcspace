@@ -32,11 +32,27 @@ const (
 	DeductionRetrying  DeductionStatus = "retrying"
 )
 
-// Subscription represents a miner's subscription
+// PodResources represents pod resource configuration
+type PodResources struct {
+	CPU     int `json:"cpu" gorm:"default:2"`           // CPU cores
+	Memory  int `json:"memory" gorm:"default:4"`        // Memory GB
+	Storage int `json:"storage" gorm:"default:50"`      // Storage GB
+	IPCount int `json:"ip_count" gorm:"default:1"`      // Residential IP count
+}
+
+// ResourceUsage represents current resource usage
+type ResourceUsage struct {
+	CPUUsed     int `json:"cpu_used" gorm:"default:0"`
+	MemoryUsed  int `json:"memory_used" gorm:"default:0"`
+	StorageUsed int `json:"storage_used" gorm:"default:0"`
+	IPUsed      int `json:"ip_used" gorm:"default:0"`
+}
+
+// Subscription represents a miner's subscription with Pod resources
 type Subscription struct {
 	ID              string             `json:"id" gorm:"primaryKey"`
 	MinerID         string             `json:"miner_id" gorm:"index;not null;uniqueIndex"`
-	PlanID          string             `json:"plan_id" gorm:"not null"`
+	PlanID          string             `json:"plan_id" gorm:"not null"` // basic, pro, enterprise, custom
 	Status          SubscriptionStatus `json:"status" gorm:"index;default:'active'"`
 
 	// Billing cycle
@@ -45,8 +61,12 @@ type Subscription struct {
 	NextBillingDate time.Time `json:"next_billing_date" gorm:"index"`
 	EndDate         *time.Time `json:"end_date"`
 
-	// Pricing
-	MonthlyFee      int64     `json:"monthly_fee"` // in cents
+	// Pod Resources (new model - replaces MaxVMs/MaxAccounts)
+	Resources PodResources `json:"resources" gorm:"embedded;embeddedPrefix:res_"`
+	Usage     ResourceUsage `json:"usage" gorm:"embedded;embeddedPrefix:usage_"`
+
+	// Pricing - calculated based on resources
+	MonthlyFee      int64     `json:"monthly_fee"` // in cents, calculated from resources
 	DiscountPercent float64   `json:"discount_percent"` // 0-100
 
 	// Payment method
@@ -82,7 +102,7 @@ type DeductionRecord struct {
 	CreatedAt       time.Time       `json:"created_at"`
 }
 
-// BillingPlan represents a subscription plan
+// BillingPlan represents a subscription plan with Pod resources
 type BillingPlan struct {
 	ID              string    `json:"id" gorm:"primaryKey"`
 	Name            string    `json:"name" gorm:"not null"`
@@ -90,9 +110,13 @@ type BillingPlan struct {
 	MonthlyFee      int64     `json:"monthly_fee"` // in cents
 	YearlyFee       int64     `json:"yearly_fee"`  // in cents (with discount)
 	Features        []string  `json:"features" gorm:"type:text[]"`
-	MaxVMs          int       `json:"max_vms"`
-	MaxAccounts     int       `json:"max_accounts"`
-	SupportLevel    string    `json:"support_level"`
+
+	// Pod Resources (new model)
+	Resources PodResources `json:"resources" gorm:"embedded;embeddedPrefix:res_"`
+
+	// Support level
+	SupportLevel    string    `json:"support_level"` // basic, priority, enterprise
+	IsCustom        bool      `json:"is_custom" gorm:"default:false"` // Allow custom resource configuration
 	IsActive        bool      `json:"is_active" gorm:"default:true"`
 	CreatedAt       time.Time `json:"created_at"`
 }
@@ -159,8 +183,8 @@ func NewScheduler(cfg *SchedulerConfig, db *gorm.DB, logger *slog.Logger, paymen
 	return s, nil
 }
 
-// CreateSubscription creates a new subscription for a miner
-func (s *Scheduler) CreateSubscription(ctx context.Context, minerID, planID string, cycle string, walletAddress string) (*Subscription, error) {
+// CreateSubscription creates a new subscription for a miner with Pod resources
+func (s *Scheduler) CreateSubscription(ctx context.Context, minerID, planID string, cycle string, walletAddress string, customResources *PodResources) (*Subscription, error) {
 	// Check if subscription already exists
 	var existing Subscription
 	if err := s.db.Where("miner_id = ?", minerID).First(&existing).Error; err == nil {
@@ -173,9 +197,16 @@ func (s *Scheduler) CreateSubscription(ctx context.Context, minerID, planID stri
 		return nil, fmt.Errorf("invalid or inactive billing plan: %w", err)
 	}
 
-	// Calculate fees
-	monthlyFee := plan.MonthlyFee
+	// Determine resources - use custom if provided and plan allows it
+	resources := plan.Resources
+	if customResources != nil && plan.IsCustom {
+		resources = *customResources
+	}
+
+	// Calculate monthly fee based on resources
+	monthlyFee := s.calculator.CalculatePodResourcesFee(resources)
 	if cycle == "yearly" {
+		// Apply yearly discount (e.g., 2 months free)
 		monthlyFee = plan.YearlyFee / 12
 	}
 
@@ -190,6 +221,8 @@ func (s *Scheduler) CreateSubscription(ctx context.Context, minerID, planID stri
 		BillingCycle:      cycle,
 		StartDate:         now,
 		NextBillingDate:   nextBilling,
+		Resources:         resources,
+		Usage:             ResourceUsage{}, // Initialize empty usage
 		MonthlyFee:        monthlyFee,
 		DiscountPercent:   0,
 		WalletAddress:     walletAddress,
@@ -205,7 +238,15 @@ func (s *Scheduler) CreateSubscription(ctx context.Context, minerID, planID stri
 		return nil, fmt.Errorf("failed to create subscription: %w", err)
 	}
 
-	s.logger.Info("subscription created", "miner_id", minerID, "plan_id", planID, "cycle", cycle)
+	s.logger.Info("subscription created",
+		"miner_id", minerID,
+		"plan_id", planID,
+		"cycle", cycle,
+		"cpu", resources.CPU,
+		"memory", resources.Memory,
+		"storage", resources.Storage,
+		"ip_count", resources.IPCount,
+		"monthly_fee", monthlyFee)
 	return sub, nil
 }
 
@@ -219,6 +260,15 @@ func (s *Scheduler) GetSubscription(minerID string) (*Subscription, error) {
 		return nil, err
 	}
 	return &sub, nil
+}
+
+// GetBillingPlans returns all active billing plans
+func (s *Scheduler) GetBillingPlans() ([]BillingPlan, error) {
+	var plans []BillingPlan
+	if err := s.db.Where("is_active = ?", true).Find(&plans).Error; err != nil {
+		return nil, err
+	}
+	return plans, nil
 }
 
 // CancelSubscription cancels a miner's subscription
