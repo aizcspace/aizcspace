@@ -43,6 +43,18 @@ spec:
           env:
             - name: PORT
               value: "8080"
+            - name: DATABASE_URL
+              value: "postgres://gaas:gaas@pgvector.gaas-platform.svc.cluster.local:5432/bifrost?sslmode=disable"
+            - name: BIFROST_DB_HOST
+              value: "pgvector.gaas-platform.svc.cluster.local"
+            - name: BIFROST_DB_PORT
+              value: "5432"
+            - name: BIFROST_DB_NAME
+              value: "bifrost"
+            - name: BIFROST_DB_USER
+              value: "gaas"
+            - name: BIFROST_DB_PASSWORD
+              value: "gaas"
           resources:
             requests:
               memory: "256Mi"
@@ -66,16 +78,9 @@ spec:
             periodSeconds: 5
             timeoutSeconds: 3
             failureThreshold: 3
-          volumeMounts:
-            - name: data
-              mountPath: /app/data
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: false
             capabilities:
               drop:
                 - ALL
-      volumes:
-        - name: data
-          persistentVolumeClaim:
-            claimName: gaas-bifrost-data
