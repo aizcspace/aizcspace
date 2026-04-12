@@ -4,7 +4,7 @@
 FROM alpine:latest
 
 # Install CA certificates and timezone data
-RUN apk --no-cache add ca-certificates tzdata
+RUN apk --no-cache add ca-certificates tzdata libc6-compat
 
 WORKDIR /root/
 
