@@ -38,10 +38,20 @@ type Handler struct {
 	registryManager      *registry.Manager
 	billingScheduler     *billing.Scheduler
 	userProviderManager  *deployment.UserProviderManager
+	db                   interface{} // Database connection for proxy config
+	config               *Config     // Configuration for proxy gateway URL
+}
+
+// Config holds handler configuration
+type Config struct {
+	ProxyGatewayURL string
 }
 
 // NewHandler creates a new handler
-func NewHandler(am *account.Manager, pe *pricing.Engine, mpmgr *pricing.ModelPricingManager, pp *proxy.Pool, rs *reward.Service, mpm MinerPodManagerInterface, rm *registry.Manager, bs *billing.Scheduler, upm *deployment.UserProviderManager) *Handler {
+func NewHandler(am *account.Manager, pe *pricing.Engine, mpmgr *pricing.ModelPricingManager, pp *proxy.Pool, rs *reward.Service, mpm MinerPodManagerInterface, rm *registry.Manager, bs *billing.Scheduler, upm *deployment.UserProviderManager, db interface{}, cfg *Config) *Handler {
+	if cfg == nil {
+		cfg = &Config{}
+	}
 	return &Handler{
 		accountManager:      am,
 		pricingEngine:       pe,
@@ -52,6 +62,8 @@ func NewHandler(am *account.Manager, pe *pricing.Engine, mpmgr *pricing.ModelPri
 		registryManager:     rm,
 		billingScheduler:    bs,
 		userProviderManager: upm,
+		db:                  db,
+		config:              cfg,
 	}
 }
 
@@ -106,6 +118,12 @@ func RegisterRoutes(router *gin.RouterGroup, h *Handler) {
 		miner.GET("/subscription/plans", h.GetSubscriptionPlans)
 		miner.POST("/subscription", h.CreateSubscription)
 		miner.PUT("/subscription/cancel", h.CancelSubscription)
+
+		// Proxy Configuration (Residential IP)
+		miner.GET("/proxy/config", h.GetProxyConfig)
+		miner.POST("/proxy/config", h.CreateProxyConfig)
+		miner.POST("/proxy/config/rotate-key", h.RotateProxyAPIKey)
+		miner.GET("/proxy/stats", h.GetProxyStats)
 
 		// Miner Pod Management
 		miner.POST("/pods", h.CreateMinerPod)
@@ -740,15 +758,6 @@ func (h *Handler) CreateSubscription(c *gin.Context) {
 			IPCount: req.Resources.IPCount,
 		}
 	}
-
-	// Determine billing cycle
-	cycle := "monthly"
-	if req.AutoRenew {
-		cycle = "yearly"
-	}
-
-	// Create subscription using billing scheduler
-	sub, err := h.billingScheduler.CreateSubscription(c.Request.Context(), minerID, req.PlanID, cycle, "", customResources)
 
 	// Determine billing cycle
 	cycle := "monthly"
