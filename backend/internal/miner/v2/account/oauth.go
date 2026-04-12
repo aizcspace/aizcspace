@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -469,7 +470,7 @@ func (p *ClaudeProvider) RefreshToken(ctx context.Context, refreshToken string) 
 		TokenType:    "Bearer",
 		ExpiresAt:    time.Now().Add(time.Hour),
 		RefreshToken: refreshToken,
-	}
+	}, nil
 }
 
 // ValidateToken validates the access token
@@ -534,13 +535,12 @@ func (p *GeminiProvider) ExchangeCode(ctx context.Context, code string) (*OAuthT
 		"redirect_uri":  {p.redirectURL},
 	}
 
-	req, err := http.NewRequestWithContext(ctx, "POST", "https://oauth2.googleapis.com/token", nil)
+	req, err := http.NewRequestWithContext(ctx, "POST", "https://oauth2.googleapis.com/token", strings.NewReader(data.Encode()))
 	if err != nil {
 		return nil, err
 	}
 
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Body = nil
 
 	// Implementation for Google OAuth
 	resp, err := http.DefaultClient.Do(req)
@@ -584,15 +584,12 @@ func (p *GeminiProvider) RefreshToken(ctx context.Context, refreshToken string) 
 		"client_secret": {p.clientSecret},
 	}
 
-	req, err := http.NewRequestWithContext(ctx, "POST", "https://oauth2.googleapis.com/token", nil)
+	req, err := http.NewRequestWithContext(ctx, "POST", "https://oauth2.googleapis.com/token", strings.NewReader(data.Encode()))
 	if err != nil {
 		return nil, err
 	}
 
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-
-	// Build request body
-	req.Body = io.NopCloser(nil)
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {

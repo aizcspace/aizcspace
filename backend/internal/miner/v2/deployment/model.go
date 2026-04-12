@@ -32,7 +32,7 @@ type ModelDeployment struct {
 	Port        int32     `json:"port" gorm:"default:8080"`
 
 	// Health check configuration
-	HealthCheck HealthCheckConfig `json:"health_check" gorm:"type:jsonb"`
+	HealthCheck ModelHealthCheckConfig `json:"health_check" gorm:"type:jsonb"`
 
 	// Environment variables
 	Environment map[string]string `json:"environment" gorm:"type:jsonb"`
@@ -66,8 +66,8 @@ type ResourceRequirements struct {
 	Storage string `json:"storage"` // "50Gi"
 }
 
-// HealthCheckConfig represents health check configuration
-type HealthCheckConfig struct {
+// ModelHealthCheckConfig represents health check configuration for model deployments
+type ModelHealthCheckConfig struct {
 	Path                string `json:"path"`                 // /health
 	Port                int32  `json:"port"`                 // 8080
 	InitialDelaySeconds int32  `json:"initial_delay_seconds"` // 30
@@ -99,7 +99,7 @@ type CreateModelDeploymentInput struct {
 	Resources    ResourceRequirements
 	Replicas     int32
 	Port         int32
-	HealthCheck  *HealthCheckConfig
+	HealthCheck  *ModelHealthCheckConfig
 	Environment  map[string]string
 }
 
@@ -133,7 +133,7 @@ func (m *ModelManager) CreateDeployment(ctx context.Context, input *CreateModelD
 		input.Port = 8080
 	}
 
-	healthCheck := HealthCheckConfig{
+	healthCheck := ModelHealthCheckConfig{
 		Path:                "/health",
 		Port:                input.Port,
 		InitialDelaySeconds: 30,
