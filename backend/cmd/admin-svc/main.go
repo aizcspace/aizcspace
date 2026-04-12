@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"log/slog"
 	"net"
@@ -16,6 +17,7 @@ import (
 	"google.golang.org/grpc/health"
 	"google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/reflection"
+	"golang.org/x/crypto/bcrypt"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 
@@ -60,6 +62,12 @@ func main() {
 		&types.AIProvider{},
 	)
 	log.Println("Database migrated")
+
+	// Initialize default data (admin user, permissions, etc.)
+	ctx := context.Background()
+	if err := initDefaultData(ctx, db); err != nil {
+		log.Printf("Warning: Failed to initialize default data: %v", err)
+	}
 
 	// Create repositories
 	adminRepo := repository.NewGormAdminRepository(db)
@@ -170,4 +178,120 @@ func getEnv(key, defaultValue string) string {
 		return value
 	}
 	return defaultValue
+}
+
+// initDefaultData initializes default data for admin module
+func initDefaultData(ctx context.Context, db *gorm.DB) error {
+	// Create repositories
+	permissionRepo := repository.NewGormPermissionRepository(db)
+	rolePermissionRepo := repository.NewGormRolePermissionRepository(db)
+	adminRepo := repository.NewGormAdminRepository(db)
+	configRepo := repository.NewGormSystemConfigRepository(db)
+
+	// Create services
+	rbacService := service.NewRBACService(permissionRepo, rolePermissionRepo, adminRepo)
+	configService := service.NewConfigService(configRepo)
+
+	// Create default permissions
+	defaultPermissions := []struct {
+		Name        string
+		Code        string
+		Category    string
+		Description string
+	}{
+		{Name: "User Read", Code: "user:read", Category: "user", Description: "Read user information"},
+		{Name: "User Write", Code: "user:write", Category: "user", Description: "Create, update, delete users"},
+		{Name: "Admin Read", Code: "admin:read", Category: "admin", Description: "Read admin information"},
+		{Name: "Admin Write", Code: "admin:write", Category: "admin", Description: "Create, update, delete admins"},
+		{Name: "Permission Read", Code: "permission:read", Category: "permission", Description: "Read permissions"},
+		{Name: "Permission Write", Code: "permission:write", Category: "permission", Description: "Manage permissions"},
+		{Name: "Role Read", Code: "role:read", Category: "role", Description: "Read roles"},
+		{Name: "Role Write", Code: "role:write", Category: "role", Description: "Manage role permissions"},
+		{Name: "Config Read", Code: "config:read", Category: "config", Description: "Read system config"},
+		{Name: "Config Write", Code: "config:write", Category: "config", Description: "Update system config"},
+		{Name: "System Read", Code: "system:read", Category: "system", Description: "Read system info"},
+		{Name: "System Write", Code: "system:write", Category: "system", Description: "Manage system"},
+		{Name: "Audit Read", Code: "audit:read", Category: "audit", Description: "Read audit logs"},
+		{Name: "Audit Write", Code: "audit:write", Category: "audit", Description: "Manage audit logs"},
+		{Name: "Finance Read", Code: "finance:read", Category: "finance", Description: "Read financial data"},
+		{Name: "Finance Write", Code: "finance:write", Category: "finance", Description: "Manage financial operations"},
+		{Name: "Content Read", Code: "content:read", Category: "content", Description: "Read content"},
+		{Name: "Content Write", Code: "content:write", Category: "content", Description: "Manage content"},
+		{Name: "Ticket Read", Code: "ticket:read", Category: "ticket", Description: "Read tickets"},
+		{Name: "Ticket Write", Code: "ticket:write", Category: "ticket", Description: "Manage tickets"},
+	}
+
+	for _, perm := range defaultPermissions {
+		existing, _ := permissionRepo.GetByCode(ctx, perm.Code)
+		if existing == nil {
+			p := &types.Permission{
+				ID:          generateID("perm"),
+				Name:        perm.Name,
+				Code:        perm.Code,
+				Description: perm.Description,
+				Category:    perm.Category,
+				CreatedAt:   time.Now(),
+				UpdatedAt:   time.Now(),
+			}
+			_ = permissionRepo.Create(ctx, p)
+		}
+	}
+
+	// Initialize default role permissions
+	_ = rbacService.InitDefaultRolePermissions(ctx)
+
+	// Initialize default configs
+	_ = configService.InitDefaultConfigs(ctx, "system")
+
+	// Initialize default super admin
+	_ = initDefaultAdmin(ctx, adminRepo)
+
+	return nil
+}
+
+// initDefaultAdmin creates the default super admin if it doesn't exist
+func initDefaultAdmin(ctx context.Context, adminRepo repository.AdminRepository) error {
+	// Check if admin already exists
+	existing, _ := adminRepo.GetByUsername(ctx, "admin")
+	if existing != nil {
+		// Auto-unlock default admin if it was locked
+		if existing.Status == types.AdminStatusLocked {
+			_ = adminRepo.UnlockAdmin(ctx, existing.ID)
+		}
+		return nil
+	}
+
+	// Create super admin with default password from env
+	initialPassword := os.Getenv("ADMIN_INITIAL_PASSWORD")
+	if initialPassword == "" {
+		return fmt.Errorf("ADMIN_INITIAL_PASSWORD not set")
+	}
+
+	hash, err := bcrypt.GenerateFromPassword([]byte(initialPassword), bcrypt.DefaultCost)
+	if err != nil {
+		return fmt.Errorf("failed to hash password: %w", err)
+	}
+
+	admin := &types.Admin{
+		ID:           generateID("admin"),
+		Username:     "admin",
+		Email:        "admin@aizcspace.com",
+		PasswordHash: string(hash),
+		Role:         types.AdminRoleSuper,
+		Status:       types.AdminStatusActive,
+		CreatedAt:    time.Now(),
+		UpdatedAt:    time.Now(),
+	}
+
+	if err := adminRepo.Create(ctx, admin); err != nil {
+		return fmt.Errorf("failed to create default admin: %w", err)
+	}
+
+	log.Println("Default admin user created successfully")
+	return nil
+}
+
+// generateID generates a unique ID with prefix
+func generateID(prefix string) string {
+	return fmt.Sprintf("%s_%d", prefix, time.Now().UnixNano())
 }
