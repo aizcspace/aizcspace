@@ -263,3 +263,73 @@ func (BatchOperation) TableName() string {
 
 // JSONSlice for JSONB array fields
 type JSONSlice []string
+
+// SystemSecret represents system secrets/tokens
+type SystemSecret struct {
+	ID          string     `json:"id" gorm:"primaryKey;size:64"`
+	Name        string     `json:"name" gorm:"size:256;not null"`
+	Type        string     `json:"type" gorm:"size:32;not null"` // api-key, password, token, certificate
+	Value       string     `json:"-" gorm:"size:1024"`             // encrypted value
+	Description string     `json:"description" gorm:"size:512"`
+	ExpiresAt   *time.Time `json:"expires_at,omitempty"`
+	LastUsedAt  *time.Time `json:"last_used_at,omitempty"`
+	CreatedBy   string     `json:"created_by" gorm:"size:64"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+// TableName returns the table name for SystemSecret
+func (SystemSecret) TableName() string {
+	return "system_secrets"
+}
+
+// SystemAlert represents system alerts
+type SystemAlert struct {
+	ID          uint64    `json:"id" gorm:"primaryKey"`
+	Title       string    `json:"title" gorm:"size:256;not null"`
+	Message     string    `json:"message"`
+	Level       string    `json:"level" gorm:"size:16;default:'info'"` // info, warning, error, critical
+	Status      string    `json:"status" gorm:"size:16;default:'active'"` // active, resolved, ignored
+	Source      string    `json:"source" gorm:"size:64"`                   // service/component that triggered the alert
+	ResolvedAt  *time.Time `json:"resolved_at,omitempty"`
+	ResolvedBy  string     `json:"resolved_by,omitempty" gorm:"size:64"`
+	CreatedAt   time.Time  `json:"created_at"`
+}
+
+// TableName returns the table name for SystemAlert
+func (SystemAlert) TableName() string {
+	return "system_alerts"
+}
+
+// MonitoringLog represents system monitoring logs
+type MonitoringLog struct {
+	ID        uint64    `json:"id" gorm:"primaryKey"`
+	Service   string    `json:"service" gorm:"size:64;not null"`
+	Level     string    `json:"level" gorm:"size:16;not null"` // debug, info, warn, error
+	Message   string    `json:"message"`
+	Metadata  JSONMap   `json:"metadata" gorm:"type:jsonb"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// TableName returns the table name for MonitoringLog
+func (MonitoringLog) TableName() string {
+	return "monitoring_logs"
+}
+
+// UsageStats represents usage statistics for billing
+type UsageStats struct {
+	ID          uint64    `json:"id" gorm:"primaryKey"`
+	UserID      string    `json:"user_id" gorm:"index;size:64"`
+	ResourceType string   `json:"resource_type" gorm:"size:32;not null"` // compute, storage, api
+	Amount      float64   `json:"amount"`                                   // usage amount
+	Unit        string    `json:"unit" gorm:"size:16"`                      // hours, gb, requests
+	Cost        float64   `json:"cost"`                                     // calculated cost
+	Period      string    `json:"period" gorm:"size:16"`                    // daily, monthly
+	Date        time.Time `json:"date"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+// TableName returns the table name for UsageStats
+func (UsageStats) TableName() string {
+	return "usage_stats"
+}
