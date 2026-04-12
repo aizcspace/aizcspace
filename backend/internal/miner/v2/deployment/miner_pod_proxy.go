@@ -29,22 +29,12 @@ type MinerPodProxyConfig struct {
 	ProxyAPIKey     string
 
 	// Resource configuration
-	Resources PodResourcesRequest
+	Resources PodResources
 
 	// Scaling
 	AutoScale   bool
 	MinReplicas int32
 	MaxReplicas int32
-}
-
-// ProviderConfig holds AI provider configuration
-type ProviderConfig struct {
-	Name      string   `json:"name"`      // openai, anthropic, gemini, etc.
-	Enabled   bool     `json:"enabled"`
-	Models    []string `json:"models"`
-	APIKey    string   `json:"api_key"`
-	BaseURL   string   `json:"base_url"`
-	RateLimit int      `json:"rate_limit"` // requests per minute
 }
 
 // BuildMinerPodWithProxy builds a miner pod specification with proxy configuration
@@ -147,12 +137,12 @@ func (m *VMManager) BuildMinerPodWithProxy(ctx context.Context, config *MinerPod
 	pod := &corev1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      podName,
-			Namespace: m.namespace,
+			Namespace: m.config.DefaultNamespace,
 			Labels: map[string]string{
-				"app":       "miner",
-				"miner-id":  config.MinerID,
-				"user-id":   config.UserID,
-				"mode":      config.Mode,
+				"app":        "miner",
+				"miner-id":   config.MinerID,
+				"user-id":    config.UserID,
+				"mode":       config.Mode,
 				"managed-by": "gaas-platform",
 			},
 			Annotations: map[string]string{
@@ -225,7 +215,7 @@ func (m *VMManager) BuildMinerDeploymentWithProxy(ctx context.Context, config *M
 	deployment := &appsv1.Deployment{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      pod.Name,
-			Namespace: m.namespace,
+			Namespace: m.config.DefaultNamespace,
 			Labels:    pod.Labels,
 		},
 		Spec: appsv1.DeploymentSpec{
@@ -251,7 +241,7 @@ func (m *VMManager) BuildMinerDeploymentWithProxy(ctx context.Context, config *M
 		hpa := &autoscalingv2.HorizontalPodAutoscaler{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      fmt.Sprintf("%s-hpa", pod.Name),
-				Namespace: m.namespace,
+				Namespace: m.config.DefaultNamespace,
 			},
 			Spec: autoscalingv2.HorizontalPodAutoscalerSpec{
 				ScaleTargetRef: autoscalingv2.CrossVersionObjectReference{
@@ -285,8 +275,4 @@ func (m *VMManager) BuildMinerDeploymentWithProxy(ctx context.Context, config *M
 
 func generatePodSuffix() string {
 	return fmt.Sprintf("%d", time.Now().Unix())
-}
-
-func int32Ptr(i int32) *int32 {
-	return &i
 }

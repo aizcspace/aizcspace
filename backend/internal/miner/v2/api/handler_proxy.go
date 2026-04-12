@@ -118,6 +118,13 @@ func (h *Handler) RotateProxyAPIKey(c *gin.Context) {
 		return
 	}
 
+	// Type assert db to *gorm.DB
+	db, ok := h.db.(*gorm.DB)
+	if !ok {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "database not initialized"})
+		return
+	}
+
 	// Get gateway URL from config
 	gatewayURL := h.config.ProxyGatewayURL
 	if gatewayURL == "" {
@@ -125,7 +132,7 @@ func (h *Handler) RotateProxyAPIKey(c *gin.Context) {
 	}
 
 	// Rotate API key via proxy gateway
-	proxyManager := deployment.NewProxyConfigManager(h.db, gatewayURL)
+	proxyManager := deployment.NewProxyConfigManager(db, gatewayURL)
 	config, newAPIKey, err := proxyManager.RotateAPIKey(c.Request.Context(), minerID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})

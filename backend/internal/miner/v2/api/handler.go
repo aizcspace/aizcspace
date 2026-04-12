@@ -16,6 +16,7 @@ import (
 	"gaas-platform/backend/internal/miner/v2/reward"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 // MinerPodManagerInterface defines the interface for miner pod management
