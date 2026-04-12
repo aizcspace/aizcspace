@@ -109,10 +109,20 @@ func RegisterRoutes(router *gin.RouterGroup, h *Handler) {
 		miner.GET("/rewards/locked", h.GetLockedRewards)
 		miner.GET("/rewards/available", h.GetAvailableRewards)
 
-		// Proxy
-		miner.GET("/proxies", h.ListProxies)
-		miner.POST("/proxies", h.AddProxy)
-		miner.DELETE("/proxies/:id", h.ReleaseProxy)
+		// Proxy Traffic Management (新设计)
+		miner.GET("/traffic/quota", h.GetTrafficQuota)          // 获取流量额度
+		miner.GET("/traffic/usage", h.GetTrafficUsage)          // 获取流量使用历史
+		miner.GET("/traffic/bills", h.GetTrafficBills)          // 获取流量账单
+		miner.GET("/traffic/plans", h.ListTrafficPlans)         // 获取流量套餐列表
+		miner.POST("/traffic/subscribe", h.SubscribeTrafficPlan) // 订阅流量套餐
+		miner.GET("/traffic/proxy", h.GetProxyAssignment)       // 获取当前代理分配
+		miner.POST("/traffic/proxy/refresh", h.RequestNewProxy) // 请求新代理
+		miner.POST("/traffic/report", h.ReportTrafficUsage)     // 上报流量使用（内部使用）
+
+		// Proxy (兼容旧接口，标记为废弃)
+		miner.GET("/proxies", h.ListProxies)      // deprecated
+		miner.POST("/proxies", h.AddProxy)        // deprecated
+		miner.DELETE("/proxies/:id", h.ReleaseProxy) // deprecated
 
 		// Subscription
 		miner.GET("/subscription", h.GetSubscription)
