@@ -100,8 +100,9 @@ export const consoleRoutes: RouteObject[] = [
       { path: 'bridge', element: withSuspense(BridgePage) },
       { path: 'token-economy/*', element: withSuspense(TokenEconomyPage) },
       { path: 'investment/*', element: withSuspense(InvestmentPage) },
-      { path: 'miner/*', element: withSuspense(MinerPage) },
+      // 矿工中心子路由必须在 miner/* 之前，否则会被通配符捕获
       ...consoleMinerRoutes,
+      { path: 'miner/*', element: withSuspense(MinerPage) },
       { path: 'dex/*', element: withSuspense(DEXPage) },
       { path: 'launchpad/*', element: withSuspense(LaunchpadPage) },
 
