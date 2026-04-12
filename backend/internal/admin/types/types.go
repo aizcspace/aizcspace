@@ -200,3 +200,66 @@ const (
 	NotifStatusUnread NotifStatus = "unread"
 	NotifStatusRead   NotifStatus = "read"
 )
+
+// Backup represents a system backup record
+type Backup struct {
+	ID          string         `json:"id" gorm:"primaryKey;size:64"`
+	Name        string         `json:"name" gorm:"size:256;not null"`
+	Type        string         `json:"type" gorm:"size:32;not null"` // database, files, full
+	Size        int64          `json:"size"`                         // bytes
+	Path        string         `json:"path" gorm:"size:512"`
+	Status      string         `json:"status" gorm:"size:16;default:'completed'"` // pending, completed, failed
+	CreatedBy   string         `json:"created_by" gorm:"size:64"`
+	CreatedAt   time.Time      `json:"created_at"`
+	CompletedAt *time.Time     `json:"completed_at,omitempty"`
+}
+
+// TableName returns the table name for Backup
+func (Backup) TableName() string {
+	return "backups"
+}
+
+// ExportRecord represents an export operation record
+type ExportRecord struct {
+	ID         uint64    `json:"id" gorm:"primaryKey"`
+	AdminID    string    `json:"admin_id" gorm:"index;size:64"`
+	Type       string    `json:"type" gorm:"size:32;not null"` // audit, users, billing
+	Format     string    `json:"format" gorm:"size:16;default:'csv'"` // csv, json, xlsx
+	FilePath   string    `json:"file_path" gorm:"size:512"`
+	FileSize   int64     `json:"file_size"`
+	Status     string    `json:"status" gorm:"size:16;default:'pending'"` // pending, processing, completed, failed
+	Filters    JSONMap   `json:"filters" gorm:"type:jsonb"`
+	CreatedAt  time.Time `json:"created_at"`
+	CompletedAt *time.Time `json:"completed_at,omitempty"`
+}
+
+// TableName returns the table name for ExportRecord
+func (ExportRecord) TableName() string {
+	return "export_records"
+}
+
+// JSONMap for JSONB fields
+type JSONMap map[string]interface{}
+
+// BatchOperation represents a batch operation record
+type BatchOperation struct {
+	ID          uint64    `json:"id" gorm:"primaryKey"`
+	AdminID     string    `json:"admin_id" gorm:"index;size:64;not null"`
+	Operation   string    `json:"operation" gorm:"size:32;not null"` // update_status, set_roles, delete
+	TargetType  string    `json:"target_type" gorm:"size:32;not null"` // user, project
+	TargetIDs   JSONSlice `json:"target_ids" gorm:"type:jsonb"`
+	Params      JSONMap   `json:"params" gorm:"type:jsonb"`
+	Status      string    `json:"status" gorm:"size:16;default:'processing'"` // processing, completed, failed
+	SuccessCount int      `json:"success_count" gorm:"default:0"`
+	FailCount   int       `json:"fail_count" gorm:"default:0"`
+	CreatedAt   time.Time `json:"created_at"`
+	CompletedAt *time.Time `json:"completed_at,omitempty"`
+}
+
+// TableName returns the table name for BatchOperation
+func (BatchOperation) TableName() string {
+	return "batch_operations"
+}
+
+// JSONSlice for JSONB array fields
+type JSONSlice []string
