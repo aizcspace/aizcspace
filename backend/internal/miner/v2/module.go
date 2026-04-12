@@ -6,8 +6,11 @@ import (
 
 	"gaas-platform/backend/internal/miner/v2/account"
 	"gaas-platform/backend/internal/miner/v2/api"
+	"gaas-platform/backend/internal/miner/v2/billing"
+	"gaas-platform/backend/internal/miner/v2/deployment"
 	"gaas-platform/backend/internal/miner/v2/pricing"
 	"gaas-platform/backend/internal/miner/v2/proxy"
+	"gaas-platform/backend/internal/miner/v2/registry"
 	"gaas-platform/backend/internal/miner/v2/reward"
 	"gaas-platform/backend/internal/miner/v2/router"
 
@@ -17,12 +20,14 @@ import (
 
 // Module represents the miner v2 module
 type Module struct {
-	AccountManager *account.Manager
-	ProxyPool     *proxy.Pool
-	PricingEngine *pricing.Engine
-	RewardService *reward.Service
-	Router        *router.Router
-	APIHandler    *api.Handler
+	AccountManager   *account.Manager
+	ProxyPool        *proxy.Pool
+	PricingEngine    *pricing.Engine
+	RewardService    *reward.Service
+	Router           *router.Router
+	APIHandler       *api.Handler
+	RegistryManager  *registry.Manager
+	BillingScheduler *billing.Scheduler
 }
 
 // Config holds the miner v2 configuration
@@ -75,16 +80,33 @@ func NewModule(cfg *Config) (*Module, error) {
 	// Initialize ModelPricingManager
 	modelPricingManager := pricing.NewModelPricingManager(cfg.DB, cfg.Logger)
 
+	// Initialize Registry Manager
+	registryManager, err := registry.NewManager(cfg.DB, cfg.Logger, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	// Initialize Billing Scheduler (without payment service and notifier for now)
+	billingScheduler, err := billing.NewScheduler(&billing.SchedulerConfig{}, cfg.DB, cfg.Logger, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	// Initialize UserProviderManager
+	userProviderManager := deployment.NewUserProviderManager(cfg.DB, "", "", cfg.Logger)
+
 	// Initialize API handler with all dependencies
-	handler := api.NewHandler(accountManager, pricingEngine, modelPricingManager, proxyPool, rewardService, minerPodMgr)
+	handler := api.NewHandler(accountManager, pricingEngine, modelPricingManager, proxyPool, rewardService, minerPodMgr, registryManager, billingScheduler, userProviderManager)
 
 	return &Module{
-		AccountManager: accountManager,
-		ProxyPool:      proxyPool,
-		PricingEngine:  pricingEngine,
-		RewardService:  rewardService,
-		Router:         r,
-		APIHandler:     handler,
+		AccountManager:   accountManager,
+		ProxyPool:        proxyPool,
+		PricingEngine:    pricingEngine,
+		RewardService:    rewardService,
+		Router:           r,
+		APIHandler:       handler,
+		RegistryManager:  registryManager,
+		BillingScheduler: billingScheduler,
 	}, nil
 }
 
@@ -105,6 +127,13 @@ func (m *Module) Start() error {
 		return err
 	}
 
+	// Start billing scheduler
+	if m.BillingScheduler != nil {
+		if err := m.BillingScheduler.Start(); err != nil {
+			return err
+		}
+	}
+
 	return nil
 }
 
@@ -112,4 +141,7 @@ func (m *Module) Start() error {
 func (m *Module) Stop() {
 	m.AccountManager.StopHealthChecker()
 	m.ProxyPool.StopRotation()
+	if m.BillingScheduler != nil {
+		m.BillingScheduler.Stop()
+	}
 }

@@ -29,18 +29,19 @@ type MinerPodManagerInterface interface {
 
 // Handler provides HTTP handlers for miner v2
 type Handler struct {
-	accountManager      *account.Manager
-	pricingEngine       *pricing.Engine
-	modelPricingManager *pricing.ModelPricingManager
-	proxyPool           *proxy.Pool
-	rewardService       *reward.Service
-	minerPodMgr         MinerPodManagerInterface
-	registryManager     *registry.Manager
-	billingScheduler    *billing.Scheduler
+	accountManager       *account.Manager
+	pricingEngine        *pricing.Engine
+	modelPricingManager  *pricing.ModelPricingManager
+	proxyPool            *proxy.Pool
+	rewardService        *reward.Service
+	minerPodMgr          MinerPodManagerInterface
+	registryManager      *registry.Manager
+	billingScheduler     *billing.Scheduler
+	userProviderManager  *deployment.UserProviderManager
 }
 
 // NewHandler creates a new handler
-func NewHandler(am *account.Manager, pe *pricing.Engine, mpmgr *pricing.ModelPricingManager, pp *proxy.Pool, rs *reward.Service, mpm MinerPodManagerInterface, rm *registry.Manager, bs *billing.Scheduler) *Handler {
+func NewHandler(am *account.Manager, pe *pricing.Engine, mpmgr *pricing.ModelPricingManager, pp *proxy.Pool, rs *reward.Service, mpm MinerPodManagerInterface, rm *registry.Manager, bs *billing.Scheduler, upm *deployment.UserProviderManager) *Handler {
 	return &Handler{
 		accountManager:      am,
 		pricingEngine:       pe,
@@ -50,6 +51,7 @@ func NewHandler(am *account.Manager, pe *pricing.Engine, mpmgr *pricing.ModelPri
 		minerPodMgr:         mpm,
 		registryManager:     rm,
 		billingScheduler:    bs,
+		userProviderManager: upm,
 	}
 }
 
@@ -654,14 +656,44 @@ func (h *Handler) GetSubscription(c *gin.Context) {
 
 // CreateSubscription creates a new subscription
 func (h *Handler) CreateSubscription(c *gin.Context) {
+	minerID := c.GetString("miner_id")
+	if minerID == "" {
+		minerID = c.GetString("user_id")
+	}
+	if minerID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "miner_id or user_id required"})
+		return
+	}
+
 	var req CreateSubscriptionRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
-	// TODO: Implement subscription creation
-	c.JSON(http.StatusCreated, gin.H{"message": "subscription created"})
+	// Check if billing scheduler is available
+	if h.billingScheduler == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "billing scheduler not initialized"})
+		return
+	}
+
+	// Create subscription using billing scheduler
+	sub, err := h.billingScheduler.CreateSubscription(c.Request.Context(), minerID, req.PlanID, "monthly", "")
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusCreated, gin.H{
+		"id":                sub.ID,
+		"miner_id":          sub.MinerID,
+		"plan_id":           sub.PlanID,
+		"status":            sub.Status,
+		"billing_cycle":     sub.BillingCycle,
+		"next_billing_date": sub.NextBillingDate,
+		"monthly_fee":       sub.MonthlyFee,
+		"message":           "subscription created",
+	})
 }
 
 // CreateMinerPod creates a new miner pod and registers user as provider with Bifrost
@@ -824,9 +856,15 @@ func (h *Handler) GetModelPricingList(c *gin.Context) {
 		return
 	}
 
-	// Return empty list for now - actual implementation would query pricing manager
+	// Query all pricing from database
+	pricingList, err := h.modelPricingManager.GetUserPricing(c.Request.Context(), userID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{
-		"pricing": []interface{}{},
+		"pricing": pricingList,
 	})
 }
 
@@ -844,14 +882,23 @@ func (h *Handler) GetModelPricing(c *gin.Context) {
 		return
 	}
 
-	// Return default pricing for now
+	// Get pricing from database
+	pricing, err := h.modelPricingManager.GetModelPricing(c.Request.Context(), userID, modelID)
+	if err != nil {
+		// Return default pricing if not found
+		pricing = h.modelPricingManager.GetDefaultPricing(userID, modelID)
+	}
+
 	c.JSON(http.StatusOK, gin.H{
-		"model_id":       modelID,
-		"user_id":        userID,
-		"input_price":    0.001,
-		"output_price":   0.002,
-		"miner_discount": 0.8,
-		"status":         "active",
+		"model_id":       pricing.ModelID,
+		"user_id":        pricing.UserID,
+		"input_price":    pricing.InputPrice,
+		"output_price":   pricing.OutputPrice,
+		"miner_discount": pricing.MinerDiscount,
+		"status":         pricing.Status,
+		"is_default":     pricing.IsDefault,
+		"created_at":     pricing.CreatedAt,
+		"updated_at":     pricing.UpdatedAt,
 	})
 }
 
@@ -862,6 +909,9 @@ func (h *Handler) SetModelPricing(c *gin.Context) {
 	if userID == "" {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "user not authenticated"})
 		return
+	}
+	if minerID == "" {
+		minerID = userID
 	}
 
 	modelID := c.Param("model_id")
@@ -876,7 +926,21 @@ func (h *Handler) SetModelPricing(c *gin.Context) {
 		return
 	}
 
-	// TODO: Actually save to pricing manager
+	// Save pricing to database
+	pricing := &pricing.ModelPricing{
+		ModelID:       modelID,
+		InputPrice:    req.InputPrice,
+		OutputPrice:   req.OutputPrice,
+		MinerDiscount: req.MinerDiscount,
+		Status:        "active",
+		IsDefault:     false,
+	}
+
+	if err := h.modelPricingManager.SetModelPricing(c.Request.Context(), userID, minerID, pricing); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"message":        "model pricing updated",
 		"model_id":       modelID,
@@ -885,6 +949,7 @@ func (h *Handler) SetModelPricing(c *gin.Context) {
 		"input_price":    req.InputPrice,
 		"output_price":   req.OutputPrice,
 		"miner_discount": req.MinerDiscount,
+		"updated_at":     pricing.UpdatedAt,
 	})
 }
 
@@ -902,7 +967,12 @@ func (h *Handler) DeleteModelPricing(c *gin.Context) {
 		return
 	}
 
-	// TODO: Actually delete from pricing manager
+	// Delete from database
+	if err := h.modelPricingManager.DeleteModelPricing(c.Request.Context(), userID, modelID); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"message":  "model pricing deleted",
 		"model_id": modelID,
@@ -917,44 +987,25 @@ func (h *Handler) GetAvailableModels(c *gin.Context) {
 		return
 	}
 
-	// Return list of available models with pricing
-	models := []gin.H{
-		{
-			"model_id":       "gpt-4",
-			"model_name":     "GPT-4",
-			"provider":       "openai",
-			"input_price":    0.03,
-			"output_price":   0.06,
-			"miner_discount": 0.8,
-			"status":         "active",
-		},
-		{
-			"model_id":       "gpt-3.5-turbo",
-			"model_name":     "GPT-3.5 Turbo",
-			"provider":       "openai",
-			"input_price":    0.0015,
-			"output_price":   0.002,
-			"miner_discount": 0.8,
-			"status":         "active",
-		},
-		{
-			"model_id":       "claude-3-opus",
-			"model_name":     "Claude 3 Opus",
-			"provider":       "claude",
-			"input_price":    0.015,
-			"output_price":   0.075,
-			"miner_discount": 0.8,
-			"status":         "active",
-		},
-		{
-			"model_id":       "claude-3-sonnet",
-			"model_name":     "Claude 3 Sonnet",
-			"provider":       "claude",
-			"input_price":    0.003,
-			"output_price":   0.015,
-			"miner_discount": 0.8,
-			"status":         "active",
-		},
+	// Get available models from pricing manager
+	pricingList, err := h.modelPricingManager.GetAvailableModels(c.Request.Context(), userID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	// Transform to response format
+	var models []gin.H
+	for _, pricing := range pricingList {
+		models = append(models, gin.H{
+			"model_id":       pricing.ModelID,
+			"provider":       pricing.Provider,
+			"input_price":    pricing.InputPrice,
+			"output_price":   pricing.OutputPrice,
+			"miner_discount": pricing.MinerDiscount,
+			"status":         pricing.Status,
+			"is_default":     pricing.IsDefault,
+		})
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -964,20 +1015,27 @@ func (h *Handler) GetAvailableModels(c *gin.Context) {
 
 // ListProviders returns all active providers with their models
 func (h *Handler) ListProviders(c *gin.Context) {
-	// TODO: Query UserProviderManager for active providers
-	providers := []gin.H{
-		{
-			"provider_id":   "user-demo",
-			"provider_name": "Demo Provider",
-			"endpoint":      "http://gaas-bifrost-gateway.gaas-platform.svc.cluster.local:8080",
-			"status":        "active",
-			"models": []gin.H{
-				{"id": "gpt-4", "name": "GPT-4", "input_price": 0.03, "output_price": 0.06},
-				{"id": "claude-3-opus", "name": "Claude 3 Opus", "input_price": 0.015, "output_price": 0.075},
-			},
-		},
+	var providers []gin.H
+
+	// Try to get from UserProviderManager if available
+	if h.userProviderManager != nil {
+		regs, err := h.userProviderManager.ListActiveProviders()
+		if err == nil {
+			for _, reg := range regs {
+				providers = append(providers, gin.H{
+					"provider_id":   reg.ProviderID,
+					"provider_name": reg.ProviderName,
+					"endpoint":      reg.Endpoint,
+					"status":        reg.Status,
+					"total_models":  reg.TotalModels,
+					"active_models": reg.ActiveModels,
+					"models":        []gin.H{}, // Models would be fetched separately
+				})
+			}
+		}
 	}
 
+	// If no providers found, return empty list
 	c.JSON(http.StatusOK, gin.H{
 		"providers": providers,
 	})
@@ -987,12 +1045,35 @@ func (h *Handler) ListProviders(c *gin.Context) {
 func (h *Handler) GetProviderModels(c *gin.Context) {
 	providerID := c.Param("provider_id")
 
-	// TODO: Query actual provider models from UserProviderManager
-	models := []gin.H{
-		{"id": "gpt-4", "name": "GPT-4", "input_price": 0.03, "output_price": 0.06, "currency": "AIT"},
-		{"id": "gpt-3.5-turbo", "name": "GPT-3.5 Turbo", "input_price": 0.0015, "output_price": 0.002, "currency": "AIT"},
+	// Get user_id from the provider_id (format: user-{user_id})
+	var userID string
+	if len(providerID) > 5 && providerID[:5] == "user-" {
+		userID = providerID[5:]
+	} else {
+		userID = providerID
 	}
 
+	// Get user's model pricing from database
+	var models []gin.H
+	if h.modelPricingManager != nil {
+		pricingList, err := h.modelPricingManager.GetUserPricing(c.Request.Context(), userID)
+		if err == nil && len(pricingList) > 0 {
+			for _, pricing := range pricingList {
+				if pricing.Status == "active" {
+					models = append(models, gin.H{
+						"id":           pricing.ModelID,
+						"name":         pricing.ModelID,
+						"provider":     pricing.Provider,
+						"input_price":  pricing.InputPrice,
+						"output_price": pricing.OutputPrice,
+						"currency":     "AIT",
+					})
+				}
+			}
+		}
+	}
+
+	// If no models found, return empty list
 	c.JSON(http.StatusOK, gin.H{
 		"provider_id": providerID,
 		"models":      models,
