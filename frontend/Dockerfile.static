@@ -1,0 +1,21 @@
+# GAAS Platform Frontend Dockerfile (Static)
+FROM registry.aizcspace.com/gaas/alpine:latest
+
+# Install nginx
+RUN apk add --no-cache nginx
+
+# Create nginx user and required directories
+RUN mkdir -p /run/nginx /usr/share/nginx/html /var/log/nginx /etc/nginx/http.d
+
+# Copy build output
+COPY dist /usr/share/nginx/html
+
+# Remove default configs that might conflict
+RUN rm -f /etc/nginx/conf.d/* /etc/nginx/http.d/*
+
+# Simple nginx config in http.d (where nginx.conf expects it)
+RUN echo 'server { listen 80; root /usr/share/nginx/html; index index.html; location / { try_files $uri $uri/ /index.html; } location /health { access_log off; return 200 "healthy\n"; add_header Content-Type text/plain; } }' > /etc/nginx/http.d/default.conf
+
+EXPOSE 80
+
+CMD ["nginx", "-g", "daemon off;"]

@@ -2,7 +2,6 @@
 
 # Build artifacts
 server
-dist
 *.tar.gz
 
 # Dependencies
