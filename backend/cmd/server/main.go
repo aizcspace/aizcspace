@@ -414,6 +414,28 @@ func main() {
 		c.JSON(http.StatusOK, gin.H{"status": "started"})
 	})
 
+	// OpenAI-compatible API routes (for api.aizcspace.com)
+	// These routes provide direct OpenAI API compatibility
+	{
+		bifrostURL := getEnv("BIFROST_URL", "http://gaas-bifrost-gateway.gaas-platform.svc.cluster.local:8080")
+		openAIConfig := gateway.DefaultModuleConfig()
+		openAIConfig.BifrostURL = bifrostURL
+		openAIModule := gateway.NewModule(db, nil, openAIConfig)
+
+		// OpenAI API v1 routes
+		openai := router.Group("/v1")
+		{
+			// Models list (public)
+			openai.GET("/models", openAIModule.ListModelsHandler())
+
+			// Chat completions (requires API Key)
+			openai.POST("/chat/completions", openAIModule.APIKeyMiddleware(), openAIModule.RateLimitMiddleware(), openAIModule.ChatCompletionsHandler())
+
+			// Embeddings (requires API Key)
+			openai.POST("/embeddings", openAIModule.APIKeyMiddleware(), openAIModule.RateLimitMiddleware(), openAIModule.EmbeddingsHandler())
+		}
+	}
+
 	// Start server
 	port := getEnv("PORT", "8080")
 	log.Printf("Starting server on port %s", port)

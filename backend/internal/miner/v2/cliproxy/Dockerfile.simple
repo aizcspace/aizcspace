@@ -1,0 +1,19 @@
+FROM alpine:3.19
+
+RUN apk add --no-cache ca-certificates wget
+
+WORKDIR /app
+
+# Copy pre-built binary
+COPY cliproxy /app/cliproxy
+RUN chmod +x /app/cliproxy
+
+# Expose ports
+EXPOSE 8080 9090
+
+# Health check
+HEALTHCHECK --interval=10s --timeout=5s --start-period=5s --retries=3 \
+    CMD wget -qO- http://localhost:8080/health || exit 1
+
+# Run the proxy
+CMD ["/app/cliproxy"]
