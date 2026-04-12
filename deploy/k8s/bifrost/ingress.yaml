@@ -1,0 +1,55 @@
+# BIFROST AI Gateway Ingress Configuration
+# Provides external access to BIFROST via https://api.aizcspace.com
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: gaas-bifrost-ingress
+  namespace: gaas-platform
+  annotations:
+    kubernetes.io/ingress.class: traefik
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    cert-manager.io/cluster-issuer: cloudflare-dns01
+    # Enable CORS for web frontend access
+    traefik.ingress.kubernetes.io/router.middlewares: "gaas-platform-cors@kubernetescrd"
+spec:
+  ingressClassName: traefik
+  rules:
+  - host: api.aizcspace.com
+    http:
+      paths:
+      - backend:
+          service:
+            name: gaas-bifrost-gateway
+            port:
+              number: 8080
+        path: /
+        pathType: Prefix
+  tls:
+  - hosts:
+    - api.aizcspace.com
+    secretName: gaas-bifrost-tls
+---
+# CORS Middleware for BIFROST API
+apiVersion: traefik.containo.us/v1alpha1
+kind: Middleware
+metadata:
+  name: cors
+  namespace: gaas-platform
+spec:
+  headers:
+    accessControlAllowMethods:
+      - GET
+      - POST
+      - PUT
+      - DELETE
+      - OPTIONS
+    accessControlAllowHeaders:
+      - Authorization
+      - Content-Type
+      - X-API-Key
+    accessControlAllowOriginList:
+      - https://console.aizcspace.com
+      - https://aizcspace.com
+      - https://www.aizcspace.com
+    accessControlMaxAge: 86400
+    addVaryHeader: true

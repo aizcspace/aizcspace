@@ -422,8 +422,13 @@ func (r *Router) registerAuthRoutes(group *gin.RouterGroup) error {
 
 // registerGatewayRoutes registers gateway routes
 func (r *Router) registerGatewayRoutes(group *gin.RouterGroup) error {
-	// TODO: Load gateway config from environment or config file
-	module := gateway.NewModule(r.db, nil, &gateway.ModuleConfig{BifrostURL: "http://localhost:7080"})
+	// Load BIFROST_URL from environment variable, fallback to localhost for development
+	bifrostURL := os.Getenv("BIFROST_URL")
+	if bifrostURL == "" {
+		bifrostURL = "http://localhost:7080"
+	}
+
+	module := gateway.NewModule(r.db, nil, &gateway.ModuleConfig{BifrostURL: bifrostURL})
 
 	// Gateway middleware is applied to specific routes
 	// For now, just register any gateway-specific admin routes

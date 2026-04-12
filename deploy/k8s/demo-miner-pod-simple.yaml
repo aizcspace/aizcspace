@@ -1,0 +1,293 @@
+# Demo Miner Pod 配置 (简化版)
+# 使用通用镜像演示矿工Pod结构
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gaas-miners
+  labels:
+    app.kubernetes.io/managed-by: gaas-platform
+
+---
+# ConfigMap: 存储AI提供商配置
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: miner-demo-providers
+  namespace: gaas-miners
+data:
+  config.yaml: |
+    server:
+      port: 8080
+      log_level: info
+
+    # 提供商配置 - 需要用户填写自己的API密钥
+    providers:
+      openai:
+        enabled: true
+        name: "OpenAI GPT"
+        models: ["gpt-4o", "gpt-4o-mini", "gpt-3.5-turbo"]
+        rate_multiplier: 1.0
+        base_url: "https://api.openai.com/v1"
+        # api_key: 从Secret读取
+
+      claude:
+        enabled: true
+        name: "Claude API"
+        models: ["claude-3-5-sonnet-20241022", "claude-3-opus-20240229"]
+        rate_multiplier: 1.2
+        base_url: "https://api.anthropic.com/v1"
+        # api_key: 从Secret读取
+
+      gemini:
+        enabled: true
+        name: "Google Gemini"
+        models: ["gemini-1.5-pro", "gemini-1.5-flash"]
+        rate_multiplier: 0.9
+        base_url: "https://generativelanguage.googleapis.com/v1beta"
+        # api_key: 从Secret读取
+
+    # Bifrost网关配置
+    gateway:
+      bifrost_url: "http://gaas-bifrost-gateway:8080"
+      health_check_interval: 30s
+
+    # 限流配置
+    rate_limit:
+      enabled: true
+      requests_per_min: 60
+      tokens_per_min: 100000
+
+    # 缓存配置
+    cache:
+      enabled: true
+      ttl: 300
+      max_size: 100
+
+---
+# Secret: 存储API密钥（需要用户自行配置）
+apiVersion: v1
+kind: Secret
+metadata:
+  name: miner-demo-credentials
+  namespace: gaas-miners
+type: Opaque
+stringData:
+  # ============================================
+  # 注意：以下密钥需要用户从管理后台配置
+  # 这些只是占位符，不会实际工作
+  # ============================================
+  openai-key: "sk-xxx-REPLACE-WITH-REAL-KEY"
+  claude-key: "sk-ant-xxx-REPLACE-WITH-REAL-KEY"
+  gemini-key: "AIza-xxx-REPLACE-WITH-REAL-KEY"
+  bifrost-key: "bifrost-api-key"
+
+---
+# Deployment: Miner Pod (使用简化镜像)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: miner-pod-demo
+  namespace: gaas-miners
+  labels:
+    app: miner-pod
+    miner-id: demo-miner-001
+    miner-type: cliproxy
+    managed-by: gaas-platform
+    version: v1.0.0
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: miner-pod
+      miner-id: demo-miner-001
+  template:
+    metadata:
+      labels:
+        app: miner-pod
+        miner-id: demo-miner-001
+        miner-type: cliproxy
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+        # 配置哈希 - 用于检测配置变更
+        config-hash: "v1-demo"
+    spec:
+      serviceAccountName: gaas-miner-pod
+      containers:
+      - name: miner-proxy
+        # 使用Nginx作为演示代理
+        # 实际部署时替换为: registry.aizcspace.com/gaas/cliproxy:latest
+        image: nginx:alpine
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: http
+          containerPort: 8080
+          protocol: TCP
+        env:
+        # Pod身份信息
+        - name: POD_ID
+          value: "miner-pod-demo"
+        - name: MINER_ID
+          value: "demo-miner-001"
+        - name: POD_TYPE
+          value: "cliproxy"
+        - name: CONCURRENCY
+          value: "10"
+
+        # Bifrost网关配置
+        - name: BIFROST_GATEWAY_URL
+          value: "http://gaas-bifrost-gateway.gaas-platform.svc.cluster.local:8080"
+        - name: BIFROST_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: miner-demo-credentials
+              key: bifrost-key
+              optional: true
+
+        # 简单的健康检查端点
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 10
+
+        # 资源限制
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: 200m
+            memory: 256Mi
+
+        # 配置挂载
+        volumeMounts:
+        - name: config
+          mountPath: /etc/miner
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+
+        command: ["sh", "-c"]
+        args:
+        - |
+          cat > /etc/nginx/conf.d/default.conf << 'EOF'
+          server {
+              listen 8080;
+              server_name localhost;
+
+              location / {
+                  root /usr/share/nginx/html;
+                  index index.html;
+              }
+
+              location /health {
+                  access_log off;
+                  return 200 "healthy\n";
+                  add_header Content-Type text/plain;
+              }
+
+              location /ready {
+                  access_log off;
+                  return 200 "ready\n";
+                  add_header Content-Type text/plain;
+              }
+
+              location /metrics {
+                  access_log off;
+                  return 200 "# Miner Pod Metrics\nminer_pod_up 1\n";
+                  add_header Content-Type text/plain;
+              }
+          }
+          EOF
+          nginx -g 'daemon off;'
+
+      volumes:
+      - name: config
+        configMap:
+          name: miner-demo-providers
+      - name: tmp
+        emptyDir: {}
+
+---
+# Service: Miner Pod服务
+apiVersion: v1
+kind: Service
+metadata:
+  name: miner-pod-demo-service
+  namespace: gaas-miners
+  labels:
+    app: miner-pod
+    miner-id: demo-miner-001
+spec:
+  selector:
+    app: miner-pod
+    miner-id: demo-miner-001
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8080
+    protocol: TCP
+  type: ClusterIP
+
+---
+# ServiceAccount
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: gaas-miner-pod
+  namespace: gaas-miners
+
+---
+# NetworkPolicy: 网络策略
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: miner-pod-policy
+  namespace: gaas-miners
+spec:
+  podSelector:
+    matchLabels:
+      app: miner-pod
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  # 允许来自gaas-platform命名空间的访问（Bifrost网关）
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: gaas-platform
+    ports:
+    - protocol: TCP
+      port: 8080
+  # 允许来自同一namespace的访问
+  - from:
+    - podSelector: {}
+    ports:
+    - protocol: TCP
+      port: 8080
+  egress:
+  # 允许访问外部API（OpenAI/Claude/Gemini等）
+  - to: []
+    ports:
+    - protocol: TCP
+      port: 443
+  - to: []
+    ports:
+    - protocol: TCP
+      port: 80
+  # 允许DNS查询
+  - to: []
+    ports:
+    - protocol: UDP
+      port: 53

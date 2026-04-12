@@ -1,0 +1,298 @@
+# Demo Miner Pod 配置
+# 用户CLIPROXY模式的Miner Pod，对接Bifrost网关
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gaas-miners
+  labels:
+    app.kubernetes.io/managed-by: gaas-platform
+    pod-security.kubernetes.io/enforce: privileged
+
+---
+# ConfigMap: 存储AI提供商配置
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: miner-demo-providers
+  namespace: gaas-miners
+data:
+  openai.json: |
+    {
+      "id": "openai-001",
+      "type": "openai",
+      "name": "OpenAI GPT",
+      "enabled": true,
+      "models": ["gpt-4o", "gpt-4o-mini", "gpt-3.5-turbo"],
+      "rate_multiplier": 1.0,
+      "base_url": "https://api.openai.com/v1"
+    }
+  claude.json: |
+    {
+      "id": "claude-001",
+      "type": "claude",
+      "name": "Claude API",
+      "enabled": true,
+      "models": ["claude-3-5-sonnet-20241022", "claude-3-opus-20240229"],
+      "rate_multiplier": 1.2,
+      "base_url": "https://api.anthropic.com/v1"
+    }
+  gemini.json: |
+    {
+      "id": "gemini-001",
+      "type": "gemini",
+      "name": "Google Gemini",
+      "enabled": true,
+      "models": ["gemini-1.5-pro", "gemini-1.5-flash"],
+      "rate_multiplier": 0.9,
+      "base_url": "https://generativelanguage.googleapis.com/v1beta"
+    }
+
+---
+# Secret: 存储API密钥（加密存储）
+apiVersion: v1
+kind: Secret
+metadata:
+  name: miner-demo-credentials
+  namespace: gaas-miners
+type: Opaque
+stringData:
+  # 注意：这些是需要用户配置的密钥
+  # 实际部署时从管理后台注入
+  openai-key: "sk-demo-placeholder"
+  claude-key: "sk-ant-demo-placeholder"
+  gemini-key: "AIza-demo-placeholder"
+
+---
+# Deployment: CLIPROXY Miner Pod
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: miner-pod-demo
+  namespace: gaas-miners
+  labels:
+    app: miner-pod
+    miner-id: demo-miner-001
+    miner-type: cliproxy
+    managed-by: gaas-platform
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: miner-pod
+      miner-id: demo-miner-001
+  template:
+    metadata:
+      labels:
+        app: miner-pod
+        miner-id: demo-miner-001
+        miner-type: cliproxy
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: gaas-miner-pod
+      containers:
+      - name: cliproxy
+        image: registry.aizcspace.com/gaas/cliproxy:latest
+        imagePullPolicy: Always
+        ports:
+        - name: http
+          containerPort: 8080
+          protocol: TCP
+        env:
+        # Pod身份信息
+        - name: POD_ID
+          value: "miner-pod-demo"
+        - name: MINER_ID
+          value: "demo-miner-001"
+        - name: POD_TYPE
+          value: "cliproxy"
+        - name: CONCURRENCY
+          value: "10"
+
+        # Bifrost网关配置
+        - name: BIFROST_GATEWAY_URL
+          value: "http://gaas-bifrost-gateway:8080"
+        - name: BIFROST_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: gaas-bifrost-credentials
+              key: api-key
+              optional: true
+
+        # 提供商配置路径
+        - name: PROVIDER_CONFIG_PATH
+          value: "/etc/cliproxy/providers"
+
+        # 日志级别
+        - name: LOG_LEVEL
+          value: "info"
+
+        # 健康检查配置
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+
+        # 资源限制
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+
+        # 配置挂载
+        volumeMounts:
+        - name: provider-config
+          mountPath: /etc/cliproxy/providers
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+
+      volumes:
+      - name: provider-config
+        configMap:
+          name: miner-demo-providers
+      - name: tmp
+        emptyDir: {}
+
+      # 调度策略
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - miner-pod
+              topologyKey: kubernetes.io/hostname
+
+---
+# Service: Miner Pod服务
+apiVersion: v1
+kind: Service
+metadata:
+  name: miner-pod-demo-service
+  namespace: gaas-miners
+  labels:
+    app: miner-pod
+    miner-id: demo-miner-001
+spec:
+  selector:
+    app: miner-pod
+    miner-id: demo-miner-001
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8080
+    protocol: TCP
+  type: ClusterIP
+
+---
+# ServiceAccount: Miner Pod使用的服务账号
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: gaas-miner-pod
+  namespace: gaas-miners
+
+---
+# NetworkPolicy: 网络隔离策略
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: miner-pod-policy
+  namespace: gaas-miners
+spec:
+  podSelector:
+    matchLabels:
+      app: miner-pod
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  # 允许来自Bifrost网关的访问
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          name: gaas-platform
+    - podSelector:
+        matchLabels:
+          app: gaas-bifrost-gateway
+    ports:
+    - protocol: TCP
+      port: 8080
+  # 允许来自同一namespace的访问
+  - from:
+    - podSelector: {}
+  egress:
+  # 允许访问外部API（OpenAI/Claude/Gemini）
+  - to: []
+    ports:
+    - protocol: TCP
+      port: 443
+  - to: []
+    ports:
+    - protocol: TCP
+      port: 80
+
+---
+# HorizontalPodAutoscaler: 自动扩缩容
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: miner-pod-demo-hpa
+  namespace: gaas-miners
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: miner-pod-demo
+  minReplicas: 1
+  maxReplicas: 5
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 60
+      policies:
+      - type: Percent
+        value: 100
+        periodSeconds: 15
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+      - type: Percent
+        value: 10
+        periodSeconds: 60
