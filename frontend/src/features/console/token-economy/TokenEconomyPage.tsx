@@ -687,7 +687,7 @@ export default function TokenEconomyPage() {
           {/* 右侧栏 */}
           <div className="w-80 flex flex-col border-l border-white/10 shrink-0">
             {/* 交易表单 */}
-            <div className="flex-1 min-h-0 overflow-auto">
+            <div className="flex-1 min-h-0 overflow-auto scrollbar-hide">
               <div className="flex border-b border-white/10">
                 <button onClick={() => setOrderType('limit')} className={`flex-1 py-2 text-xs font-medium ${orderType === 'limit' ? 'text-white border-b-2 border-white/40' : 'text-gray-400'}`}>限价</button>
                 <button onClick={() => setOrderType('market')} className={`flex-1 py-2 text-xs font-medium ${orderType === 'market' ? 'text-white border-b-2 border-white/40' : 'text-gray-400'}`}>市价</button>
