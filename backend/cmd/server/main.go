@@ -352,7 +352,9 @@ func main() {
 		{
 			// Initialize gateway module
 			bifrostURL := getEnv("BIFROST_URL", "http://gaas-bifrost-gateway.gaas-platform.svc.cluster.local:8080")
-			gwModule := gateway.NewModule(db, nil, &gateway.ModuleConfig{BifrostURL: bifrostURL})
+			gwConfig := gateway.DefaultModuleConfig()
+			gwConfig.BifrostURL = bifrostURL
+			gwModule := gateway.NewModule(db, nil, gwConfig)
 
 			// Health check (public)
 			ai.GET("/health", gwModule.HealthHandler())

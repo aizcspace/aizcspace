@@ -252,6 +252,34 @@ func (h *Handler) RegisterRoutes(router *gin.RouterGroup) {
 
 	// V2 admin stubs (frontend expects many /v2/admin/* endpoints)
 	h.RegisterV2Stubs(router)
+
+	// Miner management routes (admin API for managing miners)
+	miners := router.Group("/miners", requireAuth)
+	{
+		// Miner management
+		miners.GET("", h.ListMiners)
+		miners.GET("/stats", h.GetMinerStats)
+
+		// Miner accounts and sub-resources (register BEFORE /:id to avoid conflict)
+		miners.GET("/:id/accounts", h.ListMinerAccounts)
+		miners.GET("/:id/api-keys", h.ListMinerAPIKeys)
+		miners.POST("/:id/api-keys", h.CreateMinerAPIKey)
+		miners.GET("/:id/logs", h.GetMinerPodLogs)
+		miners.POST("/:id/restart", h.RestartMinerPod)
+		miners.POST("/:id/scale", h.ScaleMinerPod)
+		miners.PUT("/:id/status", h.UpdateMinerStatus)
+
+		// Specific miner routes (register AFTER all /:id/xxx routes)
+		miners.GET("/:id", h.GetMiner)
+
+		// Account management (using query param for miner_id)
+		miners.GET("/accounts/:id", h.GetMinerAccount)
+		miners.PUT("/accounts/:id", h.UpdateMinerAccount)
+		miners.POST("/accounts/:id/test", h.TestMinerAccount)
+
+		// API key management
+		miners.DELETE("/api-keys/:id", h.RevokeMinerAPIKey)
+	}
 }
 
 // Response represents a standard API response
