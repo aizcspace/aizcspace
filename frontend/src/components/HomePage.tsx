@@ -56,6 +56,8 @@ import {
   CheckCircle,
   Truck,
   Wallet,
+  Mail,
+  Send,
 } from 'lucide-react';
 
 // 多语言文本
@@ -1116,24 +1118,24 @@ export const HomePage: React.FC = () => {
                 <li><a href="#" className="text-slate-400 hover:text-white transition-colors text-[10px] sm:text-xs flex items-center gap-1 truncate"><BookOpen className="w-2.5 h-2.5 sm:w-3 sm:h-3 flex-shrink-0" />{t.footer.links.docs}</a></li>
                 <li><a href="#" className="text-slate-400 hover:text-white transition-colors text-[10px] sm:text-xs truncate">{t.footer.links.api}</a></li>
                 <li><a href="#" className="text-slate-400 hover:text-white transition-colors text-[10px] sm:text-xs truncate">{t.footer.links.sdk}</a></li>
-                <li><a href="#" className="text-slate-400 hover:text-white transition-colors text-[10px] sm:text-xs flex items-center gap-1 truncate"><Github className="w-2.5 h-2.5 sm:w-3 sm:h-3 flex-shrink-0" />{t.footer.links.github}</a></li>
+                <li><a href="https://github.com/aizcspace" target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-white transition-colors text-[10px] sm:text-xs flex items-center gap-1 truncate"><Github className="w-2.5 h-2.5 sm:w-3 sm:h-3 flex-shrink-0" />{t.footer.links.github}</a></li>
               </ul>
             </div>
             <div>
               <h4 className="text-white font-semibold mb-2 sm:mb-3 text-xs sm:text-sm">{t.footer.community}</h4>
               <ul className="space-y-1.5 sm:space-y-2">
-                <li><a href="#" className="text-slate-400 hover:text-white transition-colors text-[10px] sm:text-xs flex items-center gap-1 truncate"><MessageCircle className="w-2.5 h-2.5 sm:w-3 sm:h-3 flex-shrink-0" />{t.footer.links.forum}</a></li>
-                <li><a href="#" className="text-slate-400 hover:text-white transition-colors text-[10px] sm:text-xs truncate">{t.footer.links.discord}</a></li>
-                <li><a href="#" className="text-slate-400 hover:text-white transition-colors text-[10px] sm:text-xs flex items-center gap-1 truncate"><Twitter className="w-2.5 h-2.5 sm:w-3 sm:h-3 flex-shrink-0" />{t.footer.links.twitter}</a></li>
+                <li><a href="https://discord.gg/UcdmwYkem" target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-white transition-colors text-[10px] sm:text-xs flex items-center gap-1 truncate"><MessageCircle className="w-2.5 h-2.5 sm:w-3 sm:h-3 flex-shrink-0" />{t.footer.links.discord}</a></li>
+                <li><a href="https://t.me/aizcspace" target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-white transition-colors text-[10px] sm:text-xs flex items-center gap-1 truncate"><Send className="w-2.5 h-2.5 sm:w-3 sm:h-3 flex-shrink-0" />Telegram</a></li>
+                <li><a href="https://twitter.com/anzhe85" target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-white transition-colors text-[10px] sm:text-xs flex items-center gap-1 truncate"><Twitter className="w-2.5 h-2.5 sm:w-3 sm:h-3 flex-shrink-0" />Twitter (@anzhe85)</a></li>
                 <li><a href="#" className="text-slate-400 hover:text-white transition-colors text-[10px] sm:text-xs truncate">{t.footer.links.blog}</a></li>
               </ul>
             </div>
             <div>
               <h4 className="text-white font-semibold mb-2 sm:mb-3 text-xs sm:text-sm">{t.footer.about}</h4>
               <ul className="space-y-1.5 sm:space-y-2">
-                <li><a href="#" className="text-slate-400 hover:text-white transition-colors text-[10px] sm:text-xs truncate">{t.footer.links.team}</a></li>
-                <li><a href="#" className="text-slate-400 hover:text-white transition-colors text-[10px] sm:text-xs flex items-center gap-1 truncate"><FileText className="w-2.5 h-2.5 sm:w-3 sm:h-3 flex-shrink-0" />{t.footer.links.whitepaper}</a></li>
-                <li><a href="#" className="text-slate-400 hover:text-white transition-colors text-[10px] sm:text-xs truncate">{t.footer.links.contact}</a></li>
+                <li><a href="https://www.aizcspace.com" target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-white transition-colors text-[10px] sm:text-xs flex items-center gap-1 truncate"><Globe className="w-2.5 h-2.5 sm:w-3 sm:h-3 flex-shrink-0" />{t.footer.links.whitepaper}</a></li>
+                <li><a href="mailto:admin@aizcspace.com" className="text-slate-400 hover:text-white transition-colors text-[10px] sm:text-xs flex items-center gap-1 truncate"><Mail className="w-2.5 h-2.5 sm:w-3 sm:h-3 flex-shrink-0" />{t.footer.links.contact}</a></li>
+                <li><span className="text-slate-500 text-[10px] sm:text-xs flex items-center gap-1 truncate"><Send className="w-2.5 h-2.5 sm:w-3 sm:h-3 flex-shrink-0" />@Anzhe85</span></li>
               </ul>
             </div>
           </div>
@@ -1145,14 +1147,23 @@ export const HomePage: React.FC = () => {
               <span className="text-white font-semibold text-xs sm:text-sm">{t.brand}</span>
             </div>
             <div className="flex items-center gap-3">
-              <a href="#" className="text-slate-500 hover:text-white transition-colors">
+              <a href="https://github.com/aizcspace" target="_blank" rel="noopener noreferrer" className="text-slate-500 hover:text-white transition-colors" title="GitHub">
                 <Github className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </a>
-              <a href="#" className="text-slate-500 hover:text-white transition-colors">
+              <a href="https://twitter.com/anzhe85" target="_blank" rel="noopener noreferrer" className="text-slate-500 hover:text-white transition-colors" title="Twitter @anzhe85">
                 <Twitter className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </a>
-              <a href="#" className="text-slate-500 hover:text-white transition-colors">
+              <a href="https://discord.gg/UcdmwYkem" target="_blank" rel="noopener noreferrer" className="text-slate-500 hover:text-white transition-colors" title="Discord">
                 <MessageCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              </a>
+              <a href="https://t.me/aizcspace" target="_blank" rel="noopener noreferrer" className="text-slate-500 hover:text-white transition-colors" title="Telegram @aizcspace">
+                <Send className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              </a>
+              <a href="mailto:admin@aizcspace.com" className="text-slate-500 hover:text-white transition-colors" title="Email: admin@aizcspace.com">
+                <Mail className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              </a>
+              <a href="https://www.aizcspace.com" target="_blank" rel="noopener noreferrer" className="text-slate-500 hover:text-white transition-colors" title="Website">
+                <Globe className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </a>
             </div>
             <p className="text-slate-500 text-[10px] sm:text-xs">
