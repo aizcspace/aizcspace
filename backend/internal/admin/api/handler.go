@@ -18,13 +18,14 @@ import (
 
 // Handler provides HTTP handlers for admin module
 type Handler struct {
-	adminService   *service.AdminService
-	rbacService    *service.RBACService
-	auditService   *service.AuditService
-	configService  *service.ConfigService
-	jwtValidator   *jwt.Validator
-	keycloakClient *keycloak.Client
-	db             *gorm.DB
+	adminService      *service.AdminService
+	rbacService       *service.RBACService
+	auditService      *service.AuditService
+	configService     *service.ConfigService
+	aiGatewayService  *service.AIGatewayService
+	jwtValidator      *jwt.Validator
+	keycloakClient    *keycloak.Client
+	db                *gorm.DB
 }
 
 // NewHandler creates a new admin handler
@@ -33,18 +34,20 @@ func NewHandler(
 	rbacService *service.RBACService,
 	auditService *service.AuditService,
 	configService *service.ConfigService,
+	aiGatewayService *service.AIGatewayService,
 	jwtValidator *jwt.Validator,
 	keycloakClient *keycloak.Client,
 	db *gorm.DB,
 ) *Handler {
 	return &Handler{
-		adminService:   adminService,
-		rbacService:    rbacService,
-		auditService:   auditService,
-		configService:  configService,
-		jwtValidator:   jwtValidator,
-		keycloakClient: keycloakClient,
-		db:             db,
+		adminService:     adminService,
+		rbacService:      rbacService,
+		auditService:     auditService,
+		configService:    configService,
+		aiGatewayService: aiGatewayService,
+		jwtValidator:     jwtValidator,
+		keycloakClient:   keycloakClient,
+		db:               db,
 	}
 }
 
@@ -279,6 +282,41 @@ func (h *Handler) RegisterRoutes(router *gin.RouterGroup) {
 
 		// API key management
 		miners.DELETE("/api-keys/:id", h.RevokeMinerAPIKey)
+	}
+
+	// AI Gateway management routes
+	aiGateway := router.Group("/ai-gateway", requireAuth)
+	{
+		// Dashboard
+		aiGateway.GET("/dashboard", h.GetAIGatewayDashboard)
+
+		// Statistics
+		aiGateway.GET("/stats", h.GetAIGatewayStats)
+		aiGateway.GET("/model-usage", h.GetModelUsage)
+		aiGateway.GET("/top-users", h.GetTopUsers)
+
+		// API Keys management
+		apiKeys := aiGateway.Group("/api-keys")
+		{
+			apiKeys.GET("", h.ListAPIKeys)
+			apiKeys.GET("/:id", h.GetAPIKey)
+			apiKeys.PUT("/:id", h.UpdateAPIKey)
+			apiKeys.POST("/:id/revoke", h.RevokeAPIKey)
+			apiKeys.POST("/:id/activate", h.ActivateAPIKey)
+		}
+
+		// Request logs
+		aiGateway.GET("/logs", h.ListAIGatewayLogs)
+		aiGateway.GET("/logs/:id", h.GetAIGatewayLog)
+
+		// Provider management
+		providers := aiGateway.Group("/providers")
+		{
+			providers.GET("", h.ListAIProviders)
+			providers.GET("/:id", h.GetAIProvider)
+			providers.POST("/:id/enable", h.EnableAIProvider)
+			providers.POST("/:id/disable", h.DisableAIProvider)
+		}
 	}
 }
 

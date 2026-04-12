@@ -90,6 +90,26 @@ func (AIGatewayLog) TableName() string {
 	return "ai_gateway_logs"
 }
 
+// AIProvider represents an AI model provider configuration
+type AIProvider struct {
+	ID          string    `json:"id" gorm:"primaryKey"`
+	Name        string    `json:"name"`
+	Type        string    `json:"type"` // openai, anthropic, google, etc.
+	Endpoint    string    `json:"endpoint"`
+	Status      string    `json:"status"` // active, inactive
+	Models      string    `json:"models" gorm:"type:text"` // JSON array of supported models
+	Config      string    `json:"config" gorm:"type:text"` // JSON configuration
+	Priority    int       `json:"priority"` // routing priority
+	Weight      int       `json:"weight"`   // load balancing weight
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// TableName returns the table name for AIProvider
+func (AIProvider) TableName() string {
+	return "ai_providers"
+}
+
 // ListAPIKeysRequest represents a request to list API keys
 type ListAPIKeysRequest struct {
 	UserID     string `json:"user_id,omitempty" form:"user_id"`

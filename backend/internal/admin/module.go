@@ -39,6 +39,7 @@ func NewModule(db *gorm.DB, jwtSecret []byte, keycloakClient *keycloak.Client) *
 	userOperationRepo := repository.NewGormUserOperationRepository(db)
 	loginAttemptRepo := repository.NewGormLoginAttemptRepository(db)
 	configRepo := repository.NewGormSystemConfigRepository(db)
+	aiGatewayRepo := repository.NewGormAIGatewayRepository(db)
 
 	// Create services
 	adminService := service.NewAdminService(
@@ -58,6 +59,7 @@ func NewModule(db *gorm.DB, jwtSecret []byte, keycloakClient *keycloak.Client) *
 		userOperationRepo,
 	)
 	configService := service.NewConfigService(configRepo)
+	aiGatewayService := service.NewAIGatewayService(aiGatewayRepo)
 
 	// Create JWT validator for local HS256 token validation (backward compatibility)
 	validator := jwt.NewValidatorWithSecret(jwtSecret)
@@ -68,6 +70,7 @@ func NewModule(db *gorm.DB, jwtSecret []byte, keycloakClient *keycloak.Client) *
 		rbacService,
 		auditService,
 		configService,
+		aiGatewayService,
 		validator,
 		keycloakClient,
 		db,
@@ -224,6 +227,9 @@ func AutoMigrate(db *gorm.DB) error {
 		&types.SystemConfig{},
 		&types.UserOperation{},
 		&types.LoginAttempt{},
+		&types.APIKey{},
+		&types.AIGatewayLog{},
+		&types.AIProvider{},
 	)
 }
 
