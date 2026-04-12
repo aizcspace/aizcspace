@@ -414,34 +414,34 @@ func main() {
 		c.JSON(http.StatusOK, gin.H{"status": "started"})
 	})
 
-	// OpenAI-compatible API routes (for api.aizcspace.com)
-	// These routes provide direct OpenAI API compatibility
+	// OpenAI & Anthropic compatible API routes (for api.aizcspace.com)
+	// These routes provide both OpenAI and Anthropic API compatibility
 	{
 		bifrostURL := getEnv("BIFROST_URL", "http://gaas-bifrost-gateway.gaas-platform.svc.cluster.local:8080")
-		openAIConfig := gateway.DefaultModuleConfig()
-		openAIConfig.BifrostURL = bifrostURL
-		openAIModule := gateway.NewModule(db, nil, openAIConfig)
+		apiConfig := gateway.DefaultModuleConfig()
+		apiConfig.BifrostURL = bifrostURL
+		apiModule := gateway.NewModule(db, nil, apiConfig)
 
-		// OpenAI API v1 routes
-		openai := router.Group("/v1")
+		// Shared v1 routes for both OpenAI and Anthropic
+		apiV1 := router.Group("/v1")
 		{
+			// OpenAI-compatible endpoints
 			// Models list (public)
-			openai.GET("/models", openAIModule.ListModelsHandler())
+			apiV1.GET("/models", apiModule.ListModelsHandler())
 
 			// Chat completions (requires API Key)
-			openai.POST("/chat/completions", openAIModule.APIKeyMiddleware(), openAIModule.RateLimitMiddleware(), openAIModule.ChatCompletionsHandler())
+			apiV1.POST("/chat/completions", apiModule.APIKeyMiddleware(), apiModule.RateLimitMiddleware(), apiModule.ChatCompletionsHandler())
 
 			// Embeddings (requires API Key)
-			openai.POST("/embeddings", openAIModule.APIKeyMiddleware(), openAIModule.RateLimitMiddleware(), openAIModule.EmbeddingsHandler())
-		}
-	}
+			apiV1.POST("/embeddings", apiModule.APIKeyMiddleware(), apiModule.RateLimitMiddleware(), apiModule.EmbeddingsHandler())
 
-	// Anthropic-compatible API routes (for api.aizcspace.com)
-	// These routes provide Anthropic API compatibility
-	// Note: Using shared module with OpenAI routes above
-	{
-		// Anthropic-specific routes are already added above using the same module
-		// Anthropic uses different paths: /v1/messages and /v1/complete
+			// Anthropic-compatible endpoints
+			// Messages API (requires API Key)
+			apiV1.POST("/messages", apiModule.APIKeyMiddleware(), apiModule.RateLimitMiddleware(), apiModule.AnthropicMessagesHandler())
+
+			// Complete API legacy (requires API Key)
+			apiV1.POST("/complete", apiModule.APIKeyMiddleware(), apiModule.RateLimitMiddleware(), apiModule.AnthropicCompleteHandler())
+		}
 	}
 
 	// Start server

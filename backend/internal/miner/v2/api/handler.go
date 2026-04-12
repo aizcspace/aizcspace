@@ -21,6 +21,8 @@ type MinerPodManagerInterface interface {
 	CreateMinerPod(ctx context.Context, config *deployment.MinerPodConfig) error
 	DeleteMinerPod(ctx context.Context, minerID string) error
 	GetMinerPodStatus(ctx context.Context, minerID string) (*deployment.MinerPodStatus, error)
+	RegisterMinerPod(ctx context.Context, userID, userName string, config *deployment.MinerPodConfig) (*deployment.UserProviderRegistration, error)
+	UnregisterMinerPod(ctx context.Context, minerID string) error
 }
 
 // Handler provides HTTP handlers for miner v2
@@ -56,6 +58,9 @@ func RegisterRoutes(router *gin.RouterGroup, h *Handler) {
 		// Account management
 		miner.GET("/accounts", h.ListAccounts)
 		miner.POST("/accounts", h.AddAccount)
+		miner.POST("/accounts/oauth", h.AddOAuthAccount)
+		miner.POST("/accounts/oauth/:provider/auth", h.InitiateOAuth)
+		miner.GET("/accounts/oauth/callback", h.HandleOAuthCallback)
 		miner.GET("/accounts/:id", h.GetAccount)
 		miner.PUT("/accounts/:id", h.UpdateAccount)
 		miner.DELETE("/accounts/:id", h.RemoveAccount)
@@ -66,6 +71,13 @@ func RegisterRoutes(router *gin.RouterGroup, h *Handler) {
 		miner.GET("/pricing", h.GetPricing)
 		miner.PUT("/pricing", h.UpdatePricing)
 		miner.POST("/pricing/timeslots", h.AddTimeslot)
+
+		// Model Pricing (per-model pricing)
+		miner.GET("/model-pricing", h.GetModelPricingList)
+		miner.GET("/model-pricing/:model_id", h.GetModelPricing)
+		miner.PUT("/model-pricing/:model_id", h.SetModelPricing)
+		miner.DELETE("/model-pricing/:model_id", h.DeleteModelPricing)
+		miner.GET("/model-pricing/available/models", h.GetAvailableModels)
 
 		// Rewards
 		miner.GET("/rewards", h.GetRewards)
@@ -89,6 +101,14 @@ func RegisterRoutes(router *gin.RouterGroup, h *Handler) {
 		miner.DELETE("/pods/:id", h.DeleteMinerPod)
 		miner.GET("/pods/:id/status", h.GetMinerPodStatus)
 		miner.POST("/pods/:id/scale", h.ScaleMinerPod)
+	}
+
+	// Public/User APIs (for selecting suppliers)
+	public := router.Group("/v1")
+	{
+		// Get all available providers with their models and pricing
+		public.GET("/providers", h.ListProviders)
+		public.GET("/providers/:provider_id/models", h.GetProviderModels)
 	}
 }
 
@@ -230,6 +250,77 @@ func (h *Handler) GetAccountHealth(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, health)
+}
+
+// AddOAuthAccount adds a new AI account via OAuth
+func (h *Handler) AddOAuthAccount(c *gin.Context) {
+	var req AddOAuthAccountRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	minerID := c.GetString("miner_id")
+
+	// For now, return a placeholder response indicating OAuth flow initiation
+	c.JSON(http.StatusCreated, gin.H{
+		"message":       "OAuth account registration initiated",
+		"miner_id":      minerID,
+		"provider":      req.Provider,
+		"auth_url":      "/api/v1/miner/accounts/oauth/" + req.Provider + "/auth",
+		"account_type":  req.AccountType,
+		"status":        "pending_oauth",
+	})
+}
+
+// InitiateOAuth initiates OAuth flow for a provider
+func (h *Handler) InitiateOAuth(c *gin.Context) {
+	provider := c.Param("provider")
+	accountType := c.Query("account_type")
+	if accountType == "" {
+		accountType = "pro"
+	}
+
+	// TODO: Generate actual OAuth URL based on provider
+	var authURL string
+	switch provider {
+	case "openai":
+		authURL = "https://platform.openai.com/auth"
+	case "claude":
+		authURL = "https://console.anthropic.com/oauth"
+	case "gemini":
+		authURL = "https://accounts.google.com/o/oauth2/auth"
+	default:
+		c.JSON(http.StatusBadRequest, gin.H{"error": "unsupported provider: " + provider})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"provider":     provider,
+		"account_type": accountType,
+		"auth_url":     authURL,
+		"callback_url": "/api/v1/miner/accounts/oauth/callback",
+	})
+}
+
+// HandleOAuthCallback handles OAuth callback from AI providers
+func (h *Handler) HandleOAuthCallback(c *gin.Context) {
+	code := c.Query("code")
+	state := c.Query("state")
+	provider := c.Query("provider")
+
+	if code == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "authorization code is required"})
+		return
+	}
+
+	// TODO: Exchange code for access token and save account
+	c.JSON(http.StatusOK, gin.H{
+		"message":   "OAuth authorization successful",
+		"provider":  provider,
+		"state":     state,
+		"status":    "active",
+	})
 }
 
 // GetPricing returns pricing strategy
@@ -405,7 +496,7 @@ func (h *Handler) CreateSubscription(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"message": "subscription created"})
 }
 
-// CreateMinerPod creates a new miner pod
+// CreateMinerPod creates a new miner pod and registers user as provider with Bifrost
 func (h *Handler) CreateMinerPod(c *gin.Context) {
 	var req CreateMinerPodRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -421,6 +512,26 @@ func (h *Handler) CreateMinerPod(c *gin.Context) {
 	minerID := c.GetString("miner_id")
 	if minerID == "" {
 		minerID = req.MinerID
+	}
+	if minerID == "" {
+		minerID = generateID()
+	}
+
+	userID := c.GetString("user_id")
+	if userID == "" {
+		userID = req.UserID
+	}
+	if userID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "user_id is required"})
+		return
+	}
+
+	userName := req.UserName
+	if userName == "" {
+		userName = c.GetString("user_name")
+	}
+	if userName == "" {
+		userName = "miner-" + userID[:8]
 	}
 
 	// Build provider configs
@@ -438,7 +549,7 @@ func (h *Handler) CreateMinerPod(c *gin.Context) {
 
 	config := &deployment.MinerPodConfig{
 		MinerID:     minerID,
-		UserID:      c.GetString("user_id"),
+		UserID:      userID,
 		Mode:        req.Mode,
 		Providers:   providers,
 		AutoScale:   req.AutoScale,
@@ -452,15 +563,21 @@ func (h *Handler) CreateMinerPod(c *gin.Context) {
 		},
 	}
 
-	if err := h.minerPodMgr.CreateMinerPod(c.Request.Context(), config); err != nil {
+	// Use RegisterMinerPod to create pod AND register user as provider with Bifrost
+	reg, err := h.minerPodMgr.RegisterMinerPod(c.Request.Context(), userID, userName, config)
+	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
 
 	c.JSON(http.StatusCreated, gin.H{
-		"message":   "miner pod created successfully",
-		"miner_id":  minerID,
-		"namespace": "gaas-miners",
+		"message":      "miner pod created and user registered as provider successfully",
+		"miner_id":     minerID,
+		"user_id":      userID,
+		"provider_id":  reg.ProviderID,
+		"namespace":    "gaas-miners",
+		"endpoint":     reg.Endpoint,
+		"status":       reg.Status,
 	})
 }
 
@@ -495,7 +612,7 @@ func (h *Handler) GetMinerPodStatus(c *gin.Context) {
 	c.JSON(http.StatusOK, status)
 }
 
-// DeleteMinerPod deletes a miner pod
+// DeleteMinerPod deletes a miner pod and unregisters from Bifrost
 func (h *Handler) DeleteMinerPod(c *gin.Context) {
 	podID := c.Param("id")
 
@@ -504,12 +621,13 @@ func (h *Handler) DeleteMinerPod(c *gin.Context) {
 		return
 	}
 
-	if err := h.minerPodMgr.DeleteMinerPod(c.Request.Context(), podID); err != nil {
+	// Use UnregisterMinerPod to unregister from Bifrost AND delete the pod
+	if err := h.minerPodMgr.UnregisterMinerPod(c.Request.Context(), podID); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "miner pod deleted successfully"})
+	c.JSON(http.StatusOK, gin.H{"message": "miner pod deleted and unregistered from Bifrost successfully"})
 }
 
 // ScaleMinerPod scales a miner pod
@@ -524,9 +642,192 @@ func (h *Handler) ScaleMinerPod(c *gin.Context) {
 
 	// TODO: Implement scaling miner pod
 	c.JSON(http.StatusOK, gin.H{
-		"message":   "miner pod scaled",
-		"pod_id":    podID,
-		"replicas":  req.Replicas,
+		"message":  "miner pod scaled",
+		"pod_id":   podID,
+		"replicas": req.Replicas,
+	})
+}
+
+// GetModelPricingList returns all model pricing for the current miner
+func (h *Handler) GetModelPricingList(c *gin.Context) {
+	userID := c.GetString("user_id")
+	if userID == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "user not authenticated"})
+		return
+	}
+
+	// Return empty list for now - actual implementation would query pricing manager
+	c.JSON(http.StatusOK, gin.H{
+		"pricing": []interface{}{},
+	})
+}
+
+// GetModelPricing returns pricing for a specific model
+func (h *Handler) GetModelPricing(c *gin.Context) {
+	userID := c.GetString("user_id")
+	if userID == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "user not authenticated"})
+		return
+	}
+
+	modelID := c.Param("model_id")
+	if modelID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "model_id is required"})
+		return
+	}
+
+	// Return default pricing for now
+	c.JSON(http.StatusOK, gin.H{
+		"model_id":       modelID,
+		"user_id":        userID,
+		"input_price":    0.001,
+		"output_price":   0.002,
+		"miner_discount": 0.8,
+		"status":         "active",
+	})
+}
+
+// SetModelPricing sets pricing for a specific model
+func (h *Handler) SetModelPricing(c *gin.Context) {
+	userID := c.GetString("user_id")
+	minerID := c.GetString("miner_id")
+	if userID == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "user not authenticated"})
+		return
+	}
+
+	modelID := c.Param("model_id")
+	if modelID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "model_id is required"})
+		return
+	}
+
+	var req SetModelPricingRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	// TODO: Actually save to pricing manager
+	c.JSON(http.StatusOK, gin.H{
+		"message":        "model pricing updated",
+		"model_id":       modelID,
+		"user_id":        userID,
+		"miner_id":       minerID,
+		"input_price":    req.InputPrice,
+		"output_price":   req.OutputPrice,
+		"miner_discount": req.MinerDiscount,
+	})
+}
+
+// DeleteModelPricing deletes pricing for a specific model
+func (h *Handler) DeleteModelPricing(c *gin.Context) {
+	userID := c.GetString("user_id")
+	if userID == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "user not authenticated"})
+		return
+	}
+
+	modelID := c.Param("model_id")
+	if modelID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "model_id is required"})
+		return
+	}
+
+	// TODO: Actually delete from pricing manager
+	c.JSON(http.StatusOK, gin.H{
+		"message":  "model pricing deleted",
+		"model_id": modelID,
+	})
+}
+
+// GetAvailableModels returns all available models with pricing for a user
+func (h *Handler) GetAvailableModels(c *gin.Context) {
+	userID := c.GetString("user_id")
+	if userID == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "user not authenticated"})
+		return
+	}
+
+	// Return list of available models with pricing
+	models := []gin.H{
+		{
+			"model_id":       "gpt-4",
+			"model_name":     "GPT-4",
+			"provider":       "openai",
+			"input_price":    0.03,
+			"output_price":   0.06,
+			"miner_discount": 0.8,
+			"status":         "active",
+		},
+		{
+			"model_id":       "gpt-3.5-turbo",
+			"model_name":     "GPT-3.5 Turbo",
+			"provider":       "openai",
+			"input_price":    0.0015,
+			"output_price":   0.002,
+			"miner_discount": 0.8,
+			"status":         "active",
+		},
+		{
+			"model_id":       "claude-3-opus",
+			"model_name":     "Claude 3 Opus",
+			"provider":       "claude",
+			"input_price":    0.015,
+			"output_price":   0.075,
+			"miner_discount": 0.8,
+			"status":         "active",
+		},
+		{
+			"model_id":       "claude-3-sonnet",
+			"model_name":     "Claude 3 Sonnet",
+			"provider":       "claude",
+			"input_price":    0.003,
+			"output_price":   0.015,
+			"miner_discount": 0.8,
+			"status":         "active",
+		},
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"models": models,
+	})
+}
+
+// ListProviders returns all active providers with their models
+func (h *Handler) ListProviders(c *gin.Context) {
+	// TODO: Query UserProviderManager for active providers
+	providers := []gin.H{
+		{
+			"provider_id":   "user-demo",
+			"provider_name": "Demo Provider",
+			"endpoint":      "http://gaas-bifrost-gateway.gaas-platform.svc.cluster.local:8080",
+			"status":        "active",
+			"models": []gin.H{
+				{"id": "gpt-4", "name": "GPT-4", "input_price": 0.03, "output_price": 0.06},
+				{"id": "claude-3-opus", "name": "Claude 3 Opus", "input_price": 0.015, "output_price": 0.075},
+			},
+		},
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"providers": providers,
+	})
+}
+
+// GetProviderModels returns models offered by a specific provider
+func (h *Handler) GetProviderModels(c *gin.Context) {
+	providerID := c.Param("provider_id")
+
+	// TODO: Query actual provider models from UserProviderManager
+	models := []gin.H{
+		{"id": "gpt-4", "name": "GPT-4", "input_price": 0.03, "output_price": 0.06, "currency": "AIT"},
+		{"id": "gpt-3.5-turbo", "name": "GPT-3.5 Turbo", "input_price": 0.0015, "output_price": 0.002, "currency": "AIT"},
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"provider_id": providerID,
+		"models":      models,
 	})
 }
 
@@ -556,6 +857,11 @@ type AddAccountRequest struct {
 	AccountType  string `json:"account_type" binding:"required"`  // pro/plus/team
 	EncryptedKey string `json:"encrypted_key" binding:"required"`
 	APIEndpoint  string `json:"api_endpoint"`
+}
+
+type AddOAuthAccountRequest struct {
+	Provider    string `json:"provider" binding:"required"`     // claude/openai/gemini
+	AccountType string `json:"account_type" binding:"required"` // pro/plus/team
 }
 
 type UpdateAccountRequest struct {
@@ -602,13 +908,15 @@ type CreateSubscriptionRequest struct {
 }
 
 type CreateMinerPodRequest struct {
-	MinerID     string                   `json:"miner_id"`
-	Mode        string                   `json:"mode" binding:"required"` // cliproxy
-	Providers   []ProviderConfigRequest  `json:"providers" binding:"required"`
-	AutoScale   bool                     `json:"auto_scale"`
-	MinReplicas int32                    `json:"min_replicas"`
-	MaxReplicas int32                    `json:"max_replicas"`
-	Resources   PodResourcesRequest      `json:"resources"`
+	MinerID     string                  `json:"miner_id"`
+	UserID      string                  `json:"user_id"`
+	UserName    string                  `json:"user_name"`
+	Mode        string                  `json:"mode" binding:"required"` // cliproxy
+	Providers   []ProviderConfigRequest `json:"providers" binding:"required"`
+	AutoScale   bool                    `json:"auto_scale"`
+	MinReplicas int32                   `json:"min_replicas"`
+	MaxReplicas int32                   `json:"max_replicas"`
+	Resources   PodResourcesRequest     `json:"resources"`
 }
 
 type ProviderConfigRequest struct {
@@ -629,6 +937,12 @@ type PodResourcesRequest struct {
 
 type ScaleMinerPodRequest struct {
 	Replicas int32 `json:"replicas" binding:"required"`
+}
+
+type SetModelPricingRequest struct {
+	InputPrice    float64 `json:"input_price" binding:"required"`    // per 1K tokens
+	OutputPrice   float64 `json:"output_price" binding:"required"`   // per 1K tokens
+	MinerDiscount float64 `json:"miner_discount" binding:"required"` // 0.0-1.0, e.g., 0.8 means miner gets 80%
 }
 
 // Helper functions
