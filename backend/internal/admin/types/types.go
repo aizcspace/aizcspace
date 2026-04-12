@@ -509,3 +509,252 @@ type OpenHandsSession struct {
 func (OpenHandsSession) TableName() string {
 	return "openhands_sessions"
 }
+
+// WAFRules represents WAF rules configuration
+type WAFRules struct {
+	ID          uint64    `json:"id" gorm:"primaryKey"`
+	Name        string    `json:"name" gorm:"size:256;not null"`
+	Type        string    `json:"type" gorm:"size:32"` // xss, sql_injection, ddos, etc.
+	Pattern     string    `json:"pattern" gorm:"size:512"`
+	Action      string    `json:"action" gorm:"size:16;default:'block'"` // block, log, allow
+	Status      string    `json:"status" gorm:"size:16;default:'active'"`
+	Priority    int       `json:"priority" gorm:"default:0"`
+	Description string    `json:"description"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// TableName returns the table name for WAFRules
+func (WAFRules) TableName() string {
+	return "waf_rules"
+}
+
+// Pricing represents pricing configuration for services
+type Pricing struct {
+	ID          uint64    `json:"id" gorm:"primaryKey"`
+	Name        string    `json:"name" gorm:"size:256;not null"`
+	ServiceType string    `json:"service_type" gorm:"size:32"` // model, api, workflow, etc.
+	Tier        string    `json:"tier" gorm:"size:32"`         // free, basic, pro, enterprise
+	Price       float64   `json:"price"`
+	Currency    string    `json:"currency" gorm:"size:8;default:'AIZC'"`
+	Unit        string    `json:"unit" gorm:"size:32"` // per_call, per_token, per_month
+	Limits      JSONMap   `json:"limits" gorm:"type:jsonb"`
+	Features    JSONMap   `json:"features" gorm:"type:jsonb"`
+	Status      string    `json:"status" gorm:"size:16;default:'active'"`
+	Version     int       `json:"version" gorm:"default:1"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// TableName returns the table name for Pricing
+func (Pricing) TableName() string {
+	return "pricing"
+}
+
+// PricingVersion represents pricing version history
+type PricingVersion struct {
+	ID        uint64    `json:"id" gorm:"primaryKey"`
+	PricingID uint64    `json:"pricing_id"`
+	Version   int       `json:"version"`
+	Price     float64   `json:"price"`
+	Limits    JSONMap   `json:"limits" gorm:"type:jsonb"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// TableName returns the table name for PricingVersion
+func (PricingVersion) TableName() string {
+	return "pricing_versions"
+}
+
+// Transaction represents a billing transaction
+type Transaction struct {
+	ID            uint64    `json:"id" gorm:"primaryKey"`
+	UserID        string    `json:"user_id" gorm:"size:64"`
+	Type          string    `json:"type" gorm:"size:32"` // deposit, withdrawal, payment, refund
+	Amount        float64   `json:"amount"`
+	Currency      string    `json:"currency" gorm:"size:8"`
+	Status        string    `json:"status" gorm:"size:16;default:'pending'"`
+	ReferenceID   string    `json:"reference_id" gorm:"size:128"`
+	Description   string    `json:"description"`
+	CompletedAt   *time.Time `json:"completed_at,omitempty"`
+	CreatedAt     time.Time  `json:"created_at"`
+}
+
+// TableName returns the table name for Transaction
+func (Transaction) TableName() string {
+	return "transactions"
+}
+
+// Wallet represents user wallet
+type Wallet struct {
+	ID        string    `json:"id" gorm:"primaryKey;size:64"`
+	UserID    string    `json:"user_id" gorm:"size:64"`
+	Type      string    `json:"type" gorm:"size:16"` // aizc, ait, eth, apt
+	Balance   float64   `json:"balance" gorm:"default:0"`
+	Frozen    float64   `json:"frozen" gorm:"default:0"`
+	Address   string    `json:"address" gorm:"size:128"`
+	Status    string    `json:"status" gorm:"size:16;default:'active'"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// TableName returns the table name for Wallet
+func (Wallet) TableName() string {
+	return "wallets"
+}
+
+// TalentCandidate represents a talent candidate
+type TalentCandidate struct {
+	ID          string    `json:"id" gorm:"primaryKey;size:64"`
+	UserID      string    `json:"user_id" gorm:"size:64"`
+	Name        string    `json:"name" gorm:"size:256"`
+	Title       string    `json:"title" gorm:"size:256"`
+	Bio         string    `json:"bio"`
+	Skills      JSONMap   `json:"skills" gorm:"type:jsonb"`
+	Experience  int       `json:"experience"` // years
+	HourlyRate  float64   `json:"hourly_rate"`
+	Currency    string    `json:"currency" gorm:"size:8;default:'AIZC'"`
+	Status      string    `json:"status" gorm:"size:16;default:'active'"`
+	Rating      float64   `json:"rating" gorm:"default:0"`
+	Projects    int       `json:"projects" gorm:"default:0"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// TableName returns the table name for TalentCandidate
+func (TalentCandidate) TableName() string {
+	return "talent_candidates"
+}
+
+// TalentJob represents a job posting
+type TalentJob struct {
+	ID          uint64    `json:"id" gorm:"primaryKey"`
+	EmployerID  string    `json:"employer_id" gorm:"size:64"`
+	Title       string    `json:"title" gorm:"size:512;not null"`
+	Description string    `json:"description"`
+	Requirements string   `json:"requirements"`
+	Skills      JSONMap   `json:"skills" gorm:"type:jsonb"`
+	Budget      float64   `json:"budget"`
+	Currency    string    `json:"currency" gorm:"size:8;default:'AIZC'"`
+	Status      string    `json:"status" gorm:"size:16;default:'open'"` // open, closed, filled
+	Views       int       `json:"views" gorm:"default:0"`
+	Applications int      `json:"applications" gorm:"default:0"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// TableName returns the table name for TalentJob
+func (TalentJob) TableName() string {
+	return "talent_jobs"
+}
+
+// TalentApplication represents a job application
+type TalentApplication struct {
+	ID          uint64    `json:"id" gorm:"primaryKey"`
+	JobID       uint64    `json:"job_id"`
+	CandidateID string    `json:"candidate_id" gorm:"size:64"`
+	CoverLetter string    `json:"cover_letter"`
+	ProposedRate float64  `json:"proposed_rate"`
+	Currency    string    `json:"currency" gorm:"size:8;default:'AIZC'"`
+	Status      string    `json:"status" gorm:"size:16;default:'pending'"` // pending, accepted, rejected
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// TableName returns the table name for TalentApplication
+func (TalentApplication) TableName() string {
+	return "talent_applications"
+}
+
+// AIZCDataset represents an AIZC dataset
+type AIZCDataset struct {
+	ID          string    `json:"id" gorm:"primaryKey;size:64"`
+	Name        string    `json:"name" gorm:"size:256;not null"`
+	Description string    `json:"description"`
+	Type        string    `json:"type" gorm:"size:32"` // training, validation, test
+	Format      string    `json:"format" gorm:"size:32"` // csv, json, parquet
+	Size        int64     `json:"size"` // bytes
+	Records     int64     `json:"records"`
+	Source      string    `json:"source" gorm:"size:256"`
+	Status      string    `json:"status" gorm:"size:16;default:'active'"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// TableName returns the table name for AIZCDataset
+func (AIZCDataset) TableName() string {
+	return "aizc_datasets"
+}
+
+// AIZCIndex represents a vector index
+type AIZCIndex struct {
+	ID          string    `json:"id" gorm:"primaryKey;size:64"`
+	Name        string    `json:"name" gorm:"size:256;not null"`
+	Type        string    `json:"type" gorm:"size:32"` // faiss, pinecone, milvus
+	Dimensions  int       `json:"dimensions"`
+	Vectors     int64     `json:"vectors" gorm:"default:0"`
+	Status      string    `json:"status" gorm:"size:16;default:'active'"`
+	LastBuiltAt *time.Time `json:"last_built_at,omitempty"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+// TableName returns the table name for AIZCIndex
+func (AIZCIndex) TableName() string {
+	return "aizc_indexes"
+}
+
+// AIZCJob represents an AIZC training/indexing job
+type AIZCJob struct {
+	ID          string    `json:"id" gorm:"primaryKey;size:64"`
+	Name        string    `json:"name" gorm:"size:256;not null"`
+	Type        string    `json:"type" gorm:"size:32"` // training, indexing, embedding
+	Status      string    `json:"status" gorm:"size:16;default:'pending'"` // pending, running, completed, failed
+	Progress    float64   `json:"progress" gorm:"default:0"`
+	DatasetID   string    `json:"dataset_id" gorm:"size:64"`
+	Config      JSONMap   `json:"config" gorm:"type:jsonb"`
+	Result      JSONMap   `json:"result" gorm:"type:jsonb"`
+	Error       string    `json:"error"`
+	StartedAt   *time.Time `json:"started_at,omitempty"`
+	CompletedAt *time.Time `json:"completed_at,omitempty"`
+	CreatedAt   time.Time  `json:"created_at"`
+}
+
+// TableName returns the table name for AIZCJob
+func (AIZCJob) TableName() string {
+	return "aizc_jobs"
+}
+
+// ExternalConnector represents an external API connector
+type ExternalConnector struct {
+	ID          string    `json:"id" gorm:"primaryKey;size:64"`
+	Name        string    `json:"name" gorm:"size:256;not null"`
+	Type        string    `json:"type" gorm:"size:32"` // rest, graphql, grpc
+	BaseURL     string    `json:"base_url" gorm:"size:512"`
+	AuthType    string    `json:"auth_type" gorm:"size:32"` // none, api_key, oauth, basic
+	Status      string    `json:"status" gorm:"size:16;default:'active'"`
+	LastUsedAt  *time.Time `json:"last_used_at,omitempty"`
+	CreatedAt   time.Time  `json:"created_at"`
+}
+
+// TableName returns the table name for ExternalConnector
+func (ExternalConnector) TableName() string {
+	return "external_connectors"
+}
+
+// GatewayConfig represents gateway configuration
+type GatewayConfig struct {
+	ID          uint64    `json:"id" gorm:"primaryKey"`
+	Key         string    `json:"key" gorm:"size:128;not null;uniqueIndex"`
+	Value       string    `json:"value"`
+	Category    string    `json:"category" gorm:"size:32"`
+	Description string    `json:"description"`
+	UpdatedBy   string    `json:"updated_by" gorm:"size:64"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// TableName returns the table name for GatewayConfig
+func (GatewayConfig) TableName() string {
+	return "gateway_configs"
+}

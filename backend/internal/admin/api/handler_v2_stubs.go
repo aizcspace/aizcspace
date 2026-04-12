@@ -96,51 +96,51 @@ func (h *Handler) RegisterV2Stubs(router *gin.RouterGroup) {
 	// Workflows
 	wf := router.Group("/workflows", requireAuth)
 	{
-		wf.GET("/templates", hStubWorkflowTemplates)
-		wf.GET("/versions", hStubWorkflowVersions)
-		wf.GET("/releases", hStubWorkflowReleases)
-		wf.POST("/releases", hStubReleaseWorkflow)
-		wf.GET("/runs", hStubWorkflowRuns)
-		wf.POST("/runs", hStubStartWorkflowRun)
-		wf.POST("/runs/:id/cancel", hStubCancelWorkflowRun)
-		wf.GET("/runs/:id", hStubWorkflowRunDetail)
-		wf.GET("/runs/:id/logs", hStubWorkflowRunLogs)
+		wf.GET("/templates", h.hWorkflowTemplates)
+		wf.GET("/versions", h.hWorkflowVersions)
+		wf.GET("/releases", h.hWorkflowReleases)
+		wf.POST("/releases", h.hReleaseWorkflow)
+		wf.GET("/runs", h.hWorkflowRuns)
+		wf.POST("/runs", h.hStartWorkflowRun)
+		wf.POST("/runs/:id/cancel", h.hCancelWorkflowRun)
+		wf.GET("/runs/:id", h.hWorkflowRunDetail)
+		wf.GET("/runs/:id/logs", h.hWorkflowRunLogs)
 	}
 
 	// Launchpad
 	lp := router.Group("/launchpad", requireAuth)
 	{
-		lp.GET("/projects", hStubLaunchpadProjects)
+		lp.GET("/projects", h.hLaunchpadProjects)
 		lp.GET("/orders", hStubLaunchpadOrders)
-		lp.POST("/reviews/:id/approve", hStubLaunchpadApprove)
-		lp.POST("/reviews/:id/reject", hStubLaunchpadReject)
-		lp.POST("/projects/:id/launch", hStubLaunchpadLaunch)
+		lp.POST("/reviews/:id/approve", h.hLaunchpadApprove)
+		lp.POST("/reviews/:id/reject", h.hLaunchpadReject)
+		lp.POST("/projects/:id/launch", h.hLaunchpadLaunch)
 	}
 
 	// AI Agents
 	ai := router.Group("/ai-agents", requireAuth)
 	{
-		ai.GET("", hStubAIAgents)
-		ai.GET("/:id", hStubAIAgentByID)
-		ai.PUT("/:id/status", hStubAIAgentUpdateStatus)
-		ai.GET("/statistics", hStubAIAgentStatistics)
+		ai.GET("", h.hAIAgents)
+		ai.GET("/:id", h.hAIAgentByID)
+		ai.PUT("/:id/status", h.hAIAgentUpdateStatus)
+		ai.GET("/statistics", h.hAIAgentStatistics)
 	}
 
 	// OpenHands
 	oh := router.Group("/openhands", requireAuth)
 	{
-		oh.GET("/sessions", hStubOpenHandsSessions)
+		oh.GET("/sessions", h.hOpenHandsSessions)
 		oh.GET("/statistics", hStubOpenHandsStatistics)
-		oh.POST("/sessions/:id/force-stop", hStubOpenHandsForceStop)
+		oh.POST("/sessions/:id/force-stop", h.hOpenHandsForceStop)
 		oh.GET("/resources", hStubOpenHandsResources)
 	}
 
 	// Community
 	comm := router.Group("/community", requireAuth)
 	{
-		comm.GET("/posts", hStubCommunityPosts)
-		comm.POST("/posts/:id/review", hStubCommunityReviewPost)
-		comm.GET("/statistics", hStubCommunityStatistics)
+		comm.GET("/posts", h.hCommunityPosts)
+		comm.POST("/posts/:id/review", h.hCommunityReviewPost)
+		comm.GET("/statistics", h.hCommunityStatistics)
 	}
 
 	// Settings - Real Data
@@ -194,13 +194,13 @@ func (h *Handler) RegisterV2Stubs(router *gin.RouterGroup) {
 	// MCP Market
 	mcp := router.Group("/mcp-market", requireAuth)
 	{
-		mcp.GET("/servers", hStubMcpServers)
-		mcp.GET("/review-queue", hStubMcpReviewQueue)
-		mcp.POST("/servers/:id/review", hStubMcpReviewServer)
-		mcp.POST("/servers/publish", hStubMcpPublishServer)
-		mcp.POST("/servers", hStubMcpCreateServer)
-		mcp.GET("/statistics", hStubMcpStatistics)
-		mcp.GET("/kpis", hStubMcpKPIs)
+		mcp.GET("/servers", h.hMcpServers)
+		mcp.GET("/review-queue", h.hMcpReviewQueue)
+		mcp.POST("/servers/:id/review", h.hMcpReviewServer)
+		mcp.POST("/servers/publish", h.hMcpPublishServer)
+		mcp.POST("/servers", h.hMcpCreateServer)
+		mcp.GET("/statistics", h.hMcpStatistics)
+		mcp.GET("/kpis", h.hMcpKPIs)
 	}
 
 	// Export - Real Data
