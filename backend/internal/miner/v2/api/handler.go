@@ -8,9 +8,11 @@ import (
 	"time"
 
 	"gaas-platform/backend/internal/miner/v2/account"
+	"gaas-platform/backend/internal/miner/v2/billing"
 	"gaas-platform/backend/internal/miner/v2/deployment"
 	"gaas-platform/backend/internal/miner/v2/pricing"
 	"gaas-platform/backend/internal/miner/v2/proxy"
+	"gaas-platform/backend/internal/miner/v2/registry"
 	"gaas-platform/backend/internal/miner/v2/reward"
 
 	"github.com/gin-gonic/gin"
@@ -27,21 +29,27 @@ type MinerPodManagerInterface interface {
 
 // Handler provides HTTP handlers for miner v2
 type Handler struct {
-	accountManager *account.Manager
-	pricingEngine  *pricing.Engine
-	proxyPool      *proxy.Pool
-	rewardService  *reward.Service
-	minerPodMgr    MinerPodManagerInterface
+	accountManager      *account.Manager
+	pricingEngine       *pricing.Engine
+	modelPricingManager *pricing.ModelPricingManager
+	proxyPool           *proxy.Pool
+	rewardService       *reward.Service
+	minerPodMgr         MinerPodManagerInterface
+	registryManager     *registry.Manager
+	billingScheduler    *billing.Scheduler
 }
 
 // NewHandler creates a new handler
-func NewHandler(am *account.Manager, pe *pricing.Engine, pp *proxy.Pool, rs *reward.Service, mpm MinerPodManagerInterface) *Handler {
+func NewHandler(am *account.Manager, pe *pricing.Engine, mpmgr *pricing.ModelPricingManager, pp *proxy.Pool, rs *reward.Service, mpm MinerPodManagerInterface, rm *registry.Manager, bs *billing.Scheduler) *Handler {
 	return &Handler{
-		accountManager: am,
-		pricingEngine:  pe,
-		proxyPool:      pp,
-		rewardService:  rs,
-		minerPodMgr:    mpm,
+		accountManager:      am,
+		pricingEngine:       pe,
+		modelPricingManager: mpmgr,
+		proxyPool:           pp,
+		rewardService:       rs,
+		minerPodMgr:         mpm,
+		registryManager:     rm,
+		billingScheduler:    bs,
 	}
 }
 
@@ -146,28 +154,128 @@ func (h *Handler) RegisterMiner(c *gin.Context) {
 		return
 	}
 
-	// TODO: Implement miner registration logic
+	// Check if registry manager is available
+	if h.registryManager == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "miner registry not initialized"})
+		return
+	}
+
+	// Register miner using registry manager
+	miner, err := h.registryManager.RegisterMiner(c.Request.Context(), &registry.RegisterRequest{
+		UserID:   req.UserID,
+		Name:     req.UserID, // Use user_id as default name
+		Mode:     req.Mode,
+		Email:    "",
+		Phone:    "",
+		Hardware: registry.HardwareInfo{},
+	})
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusCreated, MinerResponse{
-		ID:                  "miner-" + generateID(),
-		UserID:              req.UserID,
-		Mode:                req.Mode,
-		Status:              "active",
-		SubscriptionStatus:  "active",
-		CreatedAt:           time.Now(),
+		ID:                 miner.ID,
+		UserID:             miner.UserID,
+		Mode:               miner.Mode,
+		Status:             miner.Status,
+		SubscriptionStatus: miner.SubscriptionStatus,
+		CreatedAt:          miner.CreatedAt,
 	})
 }
 
 // GetMinerProfile returns miner profile
 func (h *Handler) GetMinerProfile(c *gin.Context) {
-	// TODO: Implement profile retrieval
-	c.JSON(http.StatusOK, MinerResponse{})
+	minerID := c.GetString("miner_id")
+	if minerID == "" {
+		minerID = c.GetString("user_id")
+	}
+	if minerID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "miner_id or user_id required"})
+		return
+	}
+
+	// Check if registry manager is available
+	if h.registryManager == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "miner registry not initialized"})
+		return
+	}
+
+	// Get miner by user ID first
+	miner, err := h.registryManager.GetMinerByUser(minerID)
+	if err != nil {
+		// Try to get by miner ID directly
+		miner, err = h.registryManager.GetMiner(minerID)
+		if err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "miner not found"})
+			return
+		}
+	}
+
+	c.JSON(http.StatusOK, MinerResponse{
+		ID:                 miner.ID,
+		UserID:             miner.UserID,
+		Mode:               miner.Mode,
+		Status:             miner.Status,
+		SubscriptionStatus: miner.SubscriptionStatus,
+		CreatedAt:          miner.CreatedAt,
+	})
 }
 
 // UpdateMinerSettings updates miner settings
 func (h *Handler) UpdateMinerSettings(c *gin.Context) {
+	minerID := c.GetString("miner_id")
+	if minerID == "" {
+		minerID = c.GetString("user_id")
+	}
+	if minerID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "miner_id or user_id required"})
+		return
+	}
+
 	var req MinerSettingsRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	// Check if registry manager is available
+	if h.registryManager == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "miner registry not initialized"})
+		return
+	}
+
+	// Get miner by user ID first
+	miner, err := h.registryManager.GetMinerByUser(minerID)
+	if err != nil {
+		// Try to get by miner ID directly
+		miner, err = h.registryManager.GetMiner(minerID)
+		if err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "miner not found"})
+			return
+		}
+	}
+
+	// Update profile using registry manager
+	updates := &registry.UpdateProfileRequest{}
+	if name, ok := req.Settings["name"].(string); ok {
+		updates.Name = name
+	}
+	if email, ok := req.Settings["email"].(string); ok {
+		updates.Email = email
+	}
+	if phone, ok := req.Settings["phone"].(string); ok {
+		updates.Phone = phone
+	}
+	if region, ok := req.Settings["region"].(string); ok {
+		updates.Region = region
+	}
+	if country, ok := req.Settings["country"].(string); ok {
+		updates.Country = country
+	}
+
+	if err := h.registryManager.UpdateProfile(miner.ID, updates); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
 
@@ -504,9 +612,43 @@ func (h *Handler) ReleaseProxy(c *gin.Context) {
 
 // GetSubscription returns subscription status
 func (h *Handler) GetSubscription(c *gin.Context) {
-	// TODO: Implement subscription status
+	minerID := c.GetString("miner_id")
+	if minerID == "" {
+		minerID = c.GetString("user_id")
+	}
+	if minerID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "miner_id or user_id required"})
+		return
+	}
+
+	// Check if billing scheduler is available
+	if h.billingScheduler == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "billing scheduler not initialized"})
+		return
+	}
+
+	// Get subscription from billing scheduler
+	sub, err := h.billingScheduler.GetSubscription(minerID)
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{
+			"status": "inactive",
+			"message": "no active subscription found",
+		})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{
-		"status": "active",
+		"id":                sub.ID,
+		"miner_id":          sub.MinerID,
+		"plan_id":           sub.PlanID,
+		"status":            sub.Status,
+		"billing_cycle":     sub.BillingCycle,
+		"start_date":        sub.StartDate,
+		"next_billing_date": sub.NextBillingDate,
+		"monthly_fee":       sub.MonthlyFee,
+		"auto_deduct":       sub.AutoDeductEnabled,
+		"created_at":        sub.CreatedAt,
+		"updated_at":        sub.UpdatedAt,
 	})
 }
 
@@ -1115,37 +1257,91 @@ func (h *Handler) SyncAPIConfig(c *gin.Context) {
 // GetAPIConfigModels gets models for an API config
 func (h *Handler) GetAPIConfigModels(c *gin.Context) {
 	configID := c.Param("id")
-	// Return available models with pricing
-	models := []map[string]interface{}{
-		{
-			"model_id":         "gpt-4",
-			"model_name":       "GPT-4",
-			"capabilities":     []string{"chat", "completion"},
-			"default_pricing":  map[string]float64{"input": 0.03, "output": 0.06},
-			"current_pricing":  nil,
-			"is_configured":    false,
-		},
-		{
-			"model_id":         "gpt-3.5-turbo",
-			"model_name":       "GPT-3.5 Turbo",
-			"capabilities":     []string{"chat", "completion"},
-			"default_pricing":  map[string]float64{"input": 0.0015, "output": 0.002},
-			"current_pricing":  nil,
-			"is_configured":    false,
-		},
+	userID := c.GetString("user_id")
+	if userID == "" {
+		userID = c.GetString("miner_id")
+	}
+
+	// Get account to determine provider
+	acc, err := h.accountManager.GetAccountByID(c.Request.Context(), configID)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "API config not found"})
+		return
+	}
+
+	// Get user's model pricing from database
+	var modelsWithPricing []map[string]interface{}
+
+	// Define available models based on provider
+	availableModels := getAvailableModelsForProvider(acc.Provider)
+
+	for _, model := range availableModels {
+		modelID := model["model_id"].(string)
+
+		// Get pricing from database
+		pricing, err := h.modelPricingManager.GetModelPricing(c.Request.Context(), userID, modelID)
+		if err != nil {
+			// Use default pricing if not found
+			pricing = h.modelPricingManager.GetDefaultPricing(userID, modelID)
+		}
+
+		modelData := map[string]interface{}{
+			"model_id":         modelID,
+			"model_name":       model["model_name"],
+			"capabilities":     model["capabilities"],
+			"default_pricing":  map[string]float64{"input": pricing.OfficialInputPrice, "output": pricing.OfficialOutputPrice},
+			"current_pricing": map[string]interface{}{
+				"price_input_usd":  pricing.InputPrice,
+				"price_output_usd": pricing.OutputPrice,
+				"price_input_ait":  pricing.InputPrice * 100, // Convert to AIT
+				"price_output_ait": pricing.OutputPrice * 100,
+				"enabled":          pricing.Status == "active",
+				"max_qps":          pricing.MaxConcurrency,
+				"stake_ait":        0, // TODO: get from staking service
+			},
+			"is_configured": pricing != nil && !pricing.IsDefault,
+		}
+		modelsWithPricing = append(modelsWithPricing, modelData)
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"data": map[string]interface{}{
 			"config": map[string]interface{}{
 				"id":             configID,
-				"provider":       "openai",
-				"models_count":   len(models),
-				"last_sync_at":   time.Now(),
+				"provider":       acc.Provider,
+				"models_count":   len(modelsWithPricing),
+				"last_sync_at":   acc.LastCheckAt,
 			},
-			"models": models,
+			"models": modelsWithPricing,
 		},
 	})
+}
+
+// getAvailableModelsForProvider returns available models for a provider
+func getAvailableModelsForProvider(provider string) []map[string]interface{} {
+	switch provider {
+	case "openai":
+		return []map[string]interface{}{
+			{"model_id": "gpt-4", "model_name": "GPT-4", "capabilities": []string{"chat", "completion"}},
+			{"model_id": "gpt-4-turbo", "model_name": "GPT-4 Turbo", "capabilities": []string{"chat", "completion"}},
+			{"model_id": "gpt-3.5-turbo", "model_name": "GPT-3.5 Turbo", "capabilities": []string{"chat", "completion"}},
+		}
+	case "anthropic", "claude":
+		return []map[string]interface{}{
+			{"model_id": "claude-3-opus", "model_name": "Claude 3 Opus", "capabilities": []string{"chat", "completion"}},
+			{"model_id": "claude-3-sonnet", "model_name": "Claude 3 Sonnet", "capabilities": []string{"chat", "completion"}},
+			{"model_id": "claude-3-haiku", "model_name": "Claude 3 Haiku", "capabilities": []string{"chat", "completion"}},
+		}
+	case "google", "gemini":
+		return []map[string]interface{}{
+			{"model_id": "gemini-pro", "model_name": "Gemini Pro", "capabilities": []string{"chat", "completion"}},
+			{"model_id": "gemini-ultra", "model_name": "Gemini Ultra", "capabilities": []string{"chat", "completion"}},
+		}
+	default:
+		return []map[string]interface{}{
+			{"model_id": "default-model", "model_name": "Default Model", "capabilities": []string{"chat"}},
+		}
+	}
 }
 
 // ScanAPIConfigModels scans for available models
@@ -1177,6 +1373,10 @@ func (h *Handler) ScanAPIConfigModels(c *gin.Context) {
 func (h *Handler) UpdateAPIConfigModelPricing(c *gin.Context) {
 	configID := c.Param("id")
 	modelID := c.Param("model_id")
+	userID := c.GetString("user_id")
+	if userID == "" {
+		userID = c.GetString("miner_id")
+	}
 
 	var req struct {
 		PriceInputUSD  float64 `json:"price_input_usd" binding:"required"`
@@ -1190,7 +1390,28 @@ func (h *Handler) UpdateAPIConfigModelPricing(c *gin.Context) {
 		return
 	}
 
-	// Return the updated pricing
+	// Get account to get provider info
+	acc, err := h.accountManager.GetAccountByID(c.Request.Context(), configID)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "API config not found"})
+		return
+	}
+
+	// Save pricing to database
+	pricing := &pricing.ModelPricing{
+		ModelID:       modelID,
+		Provider:      acc.Provider,
+		InputPrice:    req.PriceInputUSD,
+		OutputPrice:   req.PriceOutputUSD,
+		Status:        map[bool]string{true: "active", false: "inactive"}[req.Enabled],
+		MaxConcurrency: req.MaxQPS,
+	}
+
+	if err := h.modelPricingManager.SetModelPricing(c.Request.Context(), userID, configID, pricing); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"data": map[string]interface{}{
 			"id":               fmt.Sprintf("pricing-%s-%s", configID, modelID),
@@ -1202,8 +1423,8 @@ func (h *Handler) UpdateAPIConfigModelPricing(c *gin.Context) {
 			"enabled":          req.Enabled,
 			"max_qps":          req.MaxQPS,
 			"stake_ait":        req.StakeAIT,
-			"created_at":       time.Now(),
-			"updated_at":       time.Now(),
+			"created_at":       pricing.CreatedAt,
+			"updated_at":       pricing.UpdatedAt,
 		},
 	})
 }

@@ -34,6 +34,9 @@ type ModelPricing struct {
 	Status    string `json:"status" gorm:"size:16;default:'active'"` // active, inactive, suspended
 	IsDefault bool   `json:"is_default" gorm:"default:false"`        // use official pricing
 
+	// Concurrency limits
+	MaxConcurrency int `json:"max_concurrency" gorm:"default:10"` // max requests per second
+
 	// Metadata
 	Description string `json:"description" gorm:"size:512"`
 	Region      string `json:"region" gorm:"size:64"`
@@ -144,7 +147,7 @@ func (pm *ModelPricingManager) GetModelPricing(ctx context.Context, userID, mode
 	if err := pm.db.Where("user_id = ? AND model_id = ?", userID, modelID).First(&pricing).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
 			// Return default pricing
-			return pm.getDefaultPricing(userID, modelID), nil
+			return pm.GetDefaultPricing(userID, modelID), nil
 		}
 		return nil, err
 	}
@@ -238,8 +241,8 @@ func (pm *ModelPricingManager) UpdateOfficialPrices(ctx context.Context, modelID
 		}).Error
 }
 
-// getDefaultPricing returns default pricing for a model
-func (pm *ModelPricingManager) getDefaultPricing(userID, modelID string) *ModelPricing {
+// GetDefaultPricing returns default pricing for a model
+func (pm *ModelPricingManager) GetDefaultPricing(userID, modelID string) *ModelPricing {
 	// Default pricing based on model type
 	inputPrice := 0.001
 	outputPrice := 0.002

@@ -72,8 +72,11 @@ func NewModule(cfg *Config) (*Module, error) {
 	// For now, pass nil - it will be initialized properly in production
 	var minerPodMgr api.MinerPodManagerInterface
 
+	// Initialize ModelPricingManager
+	modelPricingManager := pricing.NewModelPricingManager(cfg.DB, cfg.Logger)
+
 	// Initialize API handler with all dependencies
-	handler := api.NewHandler(accountManager, pricingEngine, proxyPool, rewardService, minerPodMgr)
+	handler := api.NewHandler(accountManager, pricingEngine, modelPricingManager, proxyPool, rewardService, minerPodMgr)
 
 	return &Module{
 		AccountManager: accountManager,
