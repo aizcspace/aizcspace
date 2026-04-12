@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: gaas-bifrost-data
+  namespace: gaas-platform
+  labels:
+    app: gaas-bifrost-gateway
+    component: gateway
+spec:
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 1Gi
+  storageClassName: longhorn
