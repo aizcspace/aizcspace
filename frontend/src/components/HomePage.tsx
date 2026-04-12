@@ -1094,13 +1094,15 @@ export const HomePage: React.FC = () => {
               <p className="text-slate-400 text-sm sm:text-lg mb-6 sm:mb-8 max-w-2xl mx-auto px-2">
                 {t.cta.subtitle}
               </p>
-              <Button
-                size="lg"
-                className="bg-white text-slate-900 hover:bg-slate-100 px-6 sm:px-8 py-5 sm:py-6 text-base sm:text-lg rounded-xl shadow-xl w-full sm:w-auto"
-              >
-                <Rocket className="w-4 h-4 sm:w-5 sm:h-5 mr-2" />
-                {t.cta.button}
-              </Button>
+              <Link to="/auth/login" className="w-full sm:w-auto">
+                <Button
+                  size="lg"
+                  className="bg-white text-slate-900 hover:bg-slate-100 px-6 sm:px-8 py-5 sm:py-6 text-base sm:text-lg rounded-xl shadow-xl w-full sm:w-auto"
+                >
+                  <Rocket className="w-4 h-4 sm:w-5 sm:h-5 mr-2" />
+                  {t.cta.button}
+                </Button>
+              </Link>
               <p className="mt-3 sm:mt-4 text-xs sm:text-sm text-slate-500">
                 {t.cta.hint}
               </p>

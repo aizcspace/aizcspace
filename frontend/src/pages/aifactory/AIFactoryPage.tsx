@@ -1294,19 +1294,19 @@ export function AIFactoryPage() {
                   {t.cta.subtitle}
                 </p>
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
-                  <Link to="/console" className="w-full sm:w-auto">
+                  <Link to="/auth/login" className="w-full sm:w-auto">
                     <Button size="lg" className="w-full sm:w-auto bg-blue-500 hover:bg-blue-600 text-white px-4 sm:px-6">
                       <Users className="w-4 h-4 mr-2" />
                       {t.cta.consumer}
                     </Button>
                   </Link>
-                  <Link to="/console" className="w-full sm:w-auto">
+                  <Link to="/auth/login" className="w-full sm:w-auto">
                     <Button size="lg" className="w-full sm:w-auto bg-green-500 hover:bg-green-600 text-white px-4 sm:px-6">
                       <Factory className="w-4 h-4 mr-2" />
                       {t.cta.factory}
                     </Button>
                   </Link>
-                  <Link to="/console" className="w-full sm:w-auto">
+                  <Link to="/auth/login" className="w-full sm:w-auto">
                     <Button size="lg" className="w-full sm:w-auto bg-purple-500 hover:bg-purple-600 text-white px-4 sm:px-6">
                       <Code className="w-4 h-4 mr-2" />
                       {t.cta.developer}
