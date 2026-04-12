@@ -155,3 +155,48 @@ type LoginAttempt struct {
 func (LoginAttempt) TableName() string {
 	return "login_attempts"
 }
+
+// Notification represents a system notification
+// CREATE TABLE IF NOT EXISTS notifications (
+//     id BIGSERIAL PRIMARY KEY,
+//     admin_id VARCHAR(64),
+//     title VARCHAR(256) NOT NULL,
+//     message TEXT,
+//     type VARCHAR(32) DEFAULT 'info',
+//     status VARCHAR(16) DEFAULT 'unread',
+//     created_at TIMESTAMP DEFAULT NOW(),
+//     read_at TIMESTAMP
+// );
+type Notification struct {
+	ID        uint64           `json:"id" gorm:"primaryKey"`
+	AdminID   string           `json:"admin_id,omitempty" gorm:"index;size:64"`
+	Title     string           `json:"title" gorm:"size:256;not null"`
+	Message   string           `json:"message"`
+	Type      NotificationType `json:"type" gorm:"size:32;default:'info'"`
+	Status    NotifStatus      `json:"status" gorm:"size:16;default:'unread'"`
+	CreatedAt time.Time        `json:"created_at"`
+	ReadAt    *time.Time       `json:"read_at,omitempty"`
+}
+
+// TableName returns the table name for Notification
+func (Notification) TableName() string {
+	return "notifications"
+}
+
+// NotificationType represents notification type
+type NotificationType string
+
+const (
+	NotifTypeInfo    NotificationType = "info"
+	NotifTypeWarning NotificationType = "warning"
+	NotifTypeError   NotificationType = "error"
+	NotifTypeSuccess NotificationType = "success"
+)
+
+// NotifStatus represents notification status
+type NotifStatus string
+
+const (
+	NotifStatusUnread NotifStatus = "unread"
+	NotifStatusRead   NotifStatus = "read"
+)
