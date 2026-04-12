@@ -78,6 +78,8 @@ import { AIModelMarketPage } from './features/console/ai-model-market/AIModelMar
 import { ModelDetailPage } from './features/console/ai-model-market/ModelDetailPage';
 import SimpleAIModelsPage from './pages/ai-models/SimpleAIModelsPage';
 import { AIModelsListPage } from './pages/ai-models/AIModelsListPage';
+import { WhitepaperPage } from './pages/WhitepaperPage';
+import { DocsPage } from './pages/DocsPage';
 // import SimpleAIModelsPage from './pages/ai-models/SimpleAIModelsPage';
 import { MinerSettingsPage } from './features/console/miner/components/MinerSettingsPage';
 import { MinerAiRouterProvidersPage } from './features/console/miner/components/MinerAiRouterProvidersPage';
@@ -297,7 +299,19 @@ function App() {
             <Route path="/test" element={<TestPage />} />
             <Route path="/test/wallet" element={<WalletTestPage />} />
             <Route path="/test/marketplace" element={<TestMarketplace />} />
-            
+
+            {/* 白皮书和文档页面 */}
+            <Route path="/whitepaper" element={
+              <>
+                <WhitepaperPage />
+              </>
+            } />
+            <Route path="/docs" element={
+              <>
+                <DocsPage />
+              </>
+            } />
+
             {/* 用户控制台路由 */}
             <Route path="/console" element={
               <AuthGuard>

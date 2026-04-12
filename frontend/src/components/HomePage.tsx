@@ -840,6 +840,7 @@ export const HomePage: React.FC = () => {
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 px-4 sm:px-0 animate-fade-in" style={{ animationDelay: '300ms' }}>
               <Button
                 size="lg"
+                onClick={() => window.location.href = '/auth/login'}
                 className="w-full sm:w-auto bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600 text-white px-6 sm:px-8 py-5 sm:py-6 text-base sm:text-lg rounded-xl shadow-lg shadow-purple-500/25 hover:shadow-purple-500/40 transition-all"
               >
                 <Rocket className="w-4 h-4 sm:w-5 sm:h-5 mr-2" />
@@ -848,10 +849,20 @@ export const HomePage: React.FC = () => {
               <Button
                 size="lg"
                 variant="outline"
+                onClick={() => window.location.href = '/whitepaper'}
                 className="w-full sm:w-auto border-slate-600 text-slate-300 hover:bg-slate-800 hover:text-white px-6 sm:px-8 py-5 sm:py-6 text-base sm:text-lg rounded-xl"
               >
-                <BookOpen className="w-4 h-4 sm:w-5 sm:h-5 mr-2" />
+                <FileText className="w-4 h-4 sm:w-5 sm:h-5 mr-2" />
                 {t.hero.cta2}
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                onClick={() => window.open('https://github.com/aizcspace', '_blank')}
+                className="w-full sm:w-auto border-slate-600 text-slate-300 hover:bg-slate-800 hover:text-white px-6 sm:px-8 py-5 sm:py-6 text-base sm:text-lg rounded-xl"
+              >
+                <Github className="w-4 h-4 sm:w-5 sm:h-5 mr-2" />
+                GitHub
               </Button>
             </div>
 
