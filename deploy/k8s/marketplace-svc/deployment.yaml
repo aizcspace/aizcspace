@@ -48,7 +48,7 @@ spec:
           value: "marketplace-svc"
         # BIFROST AI Gateway 配置
         - name: BIFROST_URL
-          value: "https://api.aizcspace.com"
+          value: "http://gaas-bifrost-gateway.gaas-platform.svc.cluster.local:8080"
         - name: LOG_LEVEL
           value: "info"
         - name: PORT

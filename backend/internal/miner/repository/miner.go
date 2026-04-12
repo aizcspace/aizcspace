@@ -70,7 +70,7 @@ func (r *GormMinerRepository) ListOnlineMiners(ctx context.Context, page, pageSi
 	var miners []*types.Miner
 	var total int64
 
-	query := r.db.WithContext(ctx).Model(&types.Miner{}).Where("status IN ?", []types.MinerStatus{types.StatusOnline, types.StatusMining})
+	query := r.db.WithContext(ctx).Model(&types.Miner{}).Where("status = ?", types.MinerStatusOnline)
 	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}

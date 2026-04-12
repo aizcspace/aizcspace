@@ -2,6 +2,7 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"time"
@@ -412,6 +413,11 @@ func (h *Handler) CreateMinerPod(c *gin.Context) {
 		return
 	}
 
+	if h.minerPodMgr == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "miner pod manager not initialized"})
+		return
+	}
+
 	minerID := c.GetString("miner_id")
 	if minerID == "" {
 		minerID = req.MinerID
@@ -475,6 +481,11 @@ func (h *Handler) GetMinerPod(c *gin.Context) {
 func (h *Handler) GetMinerPodStatus(c *gin.Context) {
 	podID := c.Param("id")
 
+	if h.minerPodMgr == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "miner pod manager not initialized"})
+		return
+	}
+
 	status, err := h.minerPodMgr.GetMinerPodStatus(c.Request.Context(), podID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
@@ -487,6 +498,11 @@ func (h *Handler) GetMinerPodStatus(c *gin.Context) {
 // DeleteMinerPod deletes a miner pod
 func (h *Handler) DeleteMinerPod(c *gin.Context) {
 	podID := c.Param("id")
+
+	if h.minerPodMgr == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "miner pod manager not initialized"})
+		return
+	}
 
 	if err := h.minerPodMgr.DeleteMinerPod(c.Request.Context(), podID); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
