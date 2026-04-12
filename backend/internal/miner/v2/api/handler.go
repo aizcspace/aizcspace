@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"gaas-platform/backend/internal/miner/v2/account"
+	"gaas-platform/backend/internal/miner/v2/deployment"
 	"gaas-platform/backend/internal/miner/v2/pricing"
 	"gaas-platform/backend/internal/miner/v2/proxy"
 	"gaas-platform/backend/internal/miner/v2/reward"
@@ -14,21 +15,30 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// MinerPodManagerInterface defines the interface for miner pod management
+type MinerPodManagerInterface interface {
+	CreateMinerPod(ctx context.Context, config *deployment.MinerPodConfig) error
+	DeleteMinerPod(ctx context.Context, minerID string) error
+	GetMinerPodStatus(ctx context.Context, minerID string) (*deployment.MinerPodStatus, error)
+}
+
 // Handler provides HTTP handlers for miner v2
 type Handler struct {
 	accountManager *account.Manager
-	pricingEngine *pricing.Engine
-	proxyPool     *proxy.Pool
-	rewardService *reward.Service
+	pricingEngine  *pricing.Engine
+	proxyPool      *proxy.Pool
+	rewardService  *reward.Service
+	minerPodMgr    MinerPodManagerInterface
 }
 
 // NewHandler creates a new handler
-func NewHandler(am *account.Manager, pe *pricing.Engine, pp *proxy.Pool, rs *reward.Service) *Handler {
+func NewHandler(am *account.Manager, pe *pricing.Engine, pp *proxy.Pool, rs *reward.Service, mpm MinerPodManagerInterface) *Handler {
 	return &Handler{
 		accountManager: am,
 		pricingEngine:  pe,
 		proxyPool:      pp,
 		rewardService:  rs,
+		minerPodMgr:    mpm,
 	}
 }
 
@@ -70,6 +80,14 @@ func RegisterRoutes(router *gin.RouterGroup, h *Handler) {
 		// Subscription
 		miner.GET("/subscription", h.GetSubscription)
 		miner.POST("/subscription", h.CreateSubscription)
+
+		// Miner Pod Management
+		miner.POST("/pods", h.CreateMinerPod)
+		miner.GET("/pods", h.ListMinerPods)
+		miner.GET("/pods/:id", h.GetMinerPod)
+		miner.DELETE("/pods/:id", h.DeleteMinerPod)
+		miner.GET("/pods/:id/status", h.GetMinerPodStatus)
+		miner.POST("/pods/:id/scale", h.ScaleMinerPod)
 	}
 }
 
@@ -386,6 +404,116 @@ func (h *Handler) CreateSubscription(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"message": "subscription created"})
 }
 
+// CreateMinerPod creates a new miner pod
+func (h *Handler) CreateMinerPod(c *gin.Context) {
+	var req CreateMinerPodRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	minerID := c.GetString("miner_id")
+	if minerID == "" {
+		minerID = req.MinerID
+	}
+
+	// Build provider configs
+	var providers []deployment.ProviderConfig
+	for _, p := range req.Providers {
+		providers = append(providers, deployment.ProviderConfig{
+			Name:      p.Name,
+			Enabled:   p.Enabled,
+			Models:    p.Models,
+			APIKey:    p.APIKey,
+			BaseURL:   p.BaseURL,
+			RateLimit: p.RateLimit,
+		})
+	}
+
+	config := &deployment.MinerPodConfig{
+		MinerID:     minerID,
+		UserID:      c.GetString("user_id"),
+		Mode:        req.Mode,
+		Providers:   providers,
+		AutoScale:   req.AutoScale,
+		MinReplicas: req.MinReplicas,
+		MaxReplicas: req.MaxReplicas,
+		Resources: deployment.PodResources{
+			CPURequest:    req.Resources.CPURequest,
+			CPULimit:      req.Resources.CPULimit,
+			MemoryRequest: req.Resources.MemoryRequest,
+			MemoryLimit:   req.Resources.MemoryLimit,
+		},
+	}
+
+	if err := h.minerPodMgr.CreateMinerPod(c.Request.Context(), config); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusCreated, gin.H{
+		"message":   "miner pod created successfully",
+		"miner_id":  minerID,
+		"namespace": "gaas-miners",
+	})
+}
+
+// ListMinerPods lists all miner pods for the current miner
+func (h *Handler) ListMinerPods(c *gin.Context) {
+	// TODO: Implement listing miner pods
+	c.JSON(http.StatusOK, gin.H{"pods": []interface{}{}})
+}
+
+// GetMinerPod gets details of a specific miner pod
+func (h *Handler) GetMinerPod(c *gin.Context) {
+	podID := c.Param("id")
+	// TODO: Implement getting miner pod details
+	c.JSON(http.StatusOK, gin.H{"pod_id": podID})
+}
+
+// GetMinerPodStatus gets the status of a miner pod
+func (h *Handler) GetMinerPodStatus(c *gin.Context) {
+	podID := c.Param("id")
+
+	status, err := h.minerPodMgr.GetMinerPodStatus(c.Request.Context(), podID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, status)
+}
+
+// DeleteMinerPod deletes a miner pod
+func (h *Handler) DeleteMinerPod(c *gin.Context) {
+	podID := c.Param("id")
+
+	if err := h.minerPodMgr.DeleteMinerPod(c.Request.Context(), podID); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "miner pod deleted successfully"})
+}
+
+// ScaleMinerPod scales a miner pod
+func (h *Handler) ScaleMinerPod(c *gin.Context) {
+	podID := c.Param("id")
+
+	var req ScaleMinerPodRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	// TODO: Implement scaling miner pod
+	c.JSON(http.StatusOK, gin.H{
+		"message":   "miner pod scaled",
+		"pod_id":    podID,
+		"replicas":  req.Replicas,
+	})
+}
+
 // Request/Response types
 
 type MinerRegisterRequest struct {
@@ -455,6 +583,36 @@ type AddProxyRequest struct {
 
 type CreateSubscriptionRequest struct {
 	PlanID string `json:"plan_id" binding:"required"`
+}
+
+type CreateMinerPodRequest struct {
+	MinerID     string                   `json:"miner_id"`
+	Mode        string                   `json:"mode" binding:"required"` // cliproxy
+	Providers   []ProviderConfigRequest  `json:"providers" binding:"required"`
+	AutoScale   bool                     `json:"auto_scale"`
+	MinReplicas int32                    `json:"min_replicas"`
+	MaxReplicas int32                    `json:"max_replicas"`
+	Resources   PodResourcesRequest      `json:"resources"`
+}
+
+type ProviderConfigRequest struct {
+	Name      string   `json:"name" binding:"required"`
+	Enabled   bool     `json:"enabled"`
+	Models    []string `json:"models"`
+	APIKey    string   `json:"api_key"`
+	BaseURL   string   `json:"base_url"`
+	RateLimit int      `json:"rate_limit"`
+}
+
+type PodResourcesRequest struct {
+	CPURequest    string `json:"cpu_request"`
+	CPULimit      string `json:"cpu_limit"`
+	MemoryRequest string `json:"memory_request"`
+	MemoryLimit   string `json:"memory_limit"`
+}
+
+type ScaleMinerPodRequest struct {
+	Replicas int32 `json:"replicas" binding:"required"`
 }
 
 // Helper functions

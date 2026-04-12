@@ -68,16 +68,20 @@ func NewModule(cfg *Config) (*Module, error) {
 		return nil, err
 	}
 
+	// Initialize MinerPodManager (will use in-cluster config when running in K8S)
+	// For now, pass nil - it will be initialized properly in production
+	var minerPodMgr interface{} // *deployment.MinerPodManager
+
 	// Initialize API handler with all dependencies
-	handler := api.NewHandler(accountManager, pricingEngine, proxyPool, rewardService)
+	handler := api.NewHandler(accountManager, pricingEngine, proxyPool, rewardService, minerPodMgr)
 
 	return &Module{
 		AccountManager: accountManager,
 		ProxyPool:      proxyPool,
 		PricingEngine:  pricingEngine,
 		RewardService:  rewardService,
-		Router:        r,
-		APIHandler:    handler,
+		Router:         r,
+		APIHandler:     handler,
 	}, nil
 }
 

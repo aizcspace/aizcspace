@@ -10,7 +10,8 @@ metadata:
     traefik.ingress.kubernetes.io/router.tls: "true"
     cert-manager.io/cluster-issuer: cloudflare-dns01
     # Enable CORS for web frontend access
-    traefik.ingress.kubernetes.io/router.middlewares: "gaas-platform-cors@kubernetescrd"
+    # Traefik CRD middleware format: {name}-{namespace}@kubernetescrd
+    traefik.ingress.kubernetes.io/router.middlewares: "cors-gaas-platform@kubernetescrd"
 spec:
   ingressClassName: traefik
   rules:
