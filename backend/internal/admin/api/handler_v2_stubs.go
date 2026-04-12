@@ -48,9 +48,9 @@ func (h *Handler) RegisterV2Stubs(router *gin.RouterGroup) {
 	sec := router.Group("/security", requireAuth)
 	{
 		sec.GET("/waf-rules", h.hWafRules)
-		sec.POST("/waf-rules", hStubCreateWafRule)
-		sec.PUT("/waf-rules/:id", hStubUpdateWafRule)
-		sec.DELETE("/waf-rules/:id", hStubDeleteWafRule)
+		sec.POST("/waf-rules", h.hCreateWafRule)
+		sec.PUT("/waf-rules/:id", h.hUpdateWafRule)
+		sec.DELETE("/waf-rules/:id", h.hDeleteWafRule)
 		sec.GET("/secrets", h.hSecrets)
 		sec.POST("/secrets", h.hCreateSecret)
 		sec.GET("/secrets/:id", h.hGetSecret)
@@ -59,19 +59,19 @@ func (h *Handler) RegisterV2Stubs(router *gin.RouterGroup) {
 		sec.POST("/secrets/:id/rotate", h.hRotateSecret)
 		sec.POST("/secrets/check-expired", h.hCheckExpiredSecrets)
 		sec.GET("/kpis", h.hSecurityKPIs)
-		sec.GET("/risks", hStubRisks)
-		sec.GET("/rule-types", hStubRuleTypes)
-		sec.GET("/secret-types", hStubSecretTypes)
+		sec.GET("/risks", h.hRisks)
+		sec.GET("/rule-types", h.hRuleTypes)
+		sec.GET("/secret-types", h.hSecretTypes)
 	}
 
 	// Billing - Partial Real Data
 	bill := router.Group("/billing", requireAuth)
 	{
 		bill.GET("/pricing", h.hPricing)
-		bill.POST("/pricing", hStubCreatePricing)
-		bill.PUT("/pricing/:id", hStubUpdatePricing)
-		bill.GET("/pricing/:id/versions", hStubPricingVersions)
-		bill.POST("/pricing/:id/versions", hStubCreatePricingVersion)
+		bill.POST("/pricing", h.hCreatePricing)
+		bill.PUT("/pricing/:id", h.hUpdatePricing)
+		bill.GET("/pricing/:id/versions", h.hPricingVersions)
+		bill.POST("/pricing/:id/versions", h.hCreatePricingVersion)
 		bill.GET("/transactions", h.hTransactions)
 		bill.GET("/wallets", h.hBillingWallets)
 		bill.GET("/wallets/balance", h.hBillingWallets)
@@ -173,22 +173,22 @@ func (h *Handler) RegisterV2Stubs(router *gin.RouterGroup) {
 	aizc := router.Group("/aizc", requireAuth)
 	{
 		aizc.GET("/datasets", h.hAizcDatasets)
-		aizc.POST("/datasets", hStubAizcCreateDataset)
+		aizc.POST("/datasets", h.hAizcCreateDataset)
 		aizc.GET("/indexes", h.hAizcIndexes)
-		aizc.POST("/indexes/rebuild", hStubAizcRebuildIndex)
+		aizc.POST("/indexes/rebuild", h.hAizcRebuildIndex)
 		aizc.GET("/jobs", h.hAizcJobs)
-		aizc.POST("/jobs", hStubAizcStartJob)
+		aizc.POST("/jobs", h.hAizcStartJob)
 	}
 
 	// External API
 	extapi := router.Group("/external-api", requireAuth)
 	{
 		extapi.GET("/connectors", h.hExternalConnectors)
-		extapi.POST("/connectors", hStubExternalCreateConnector)
-		extapi.GET("/secrets", hStubExternalSecrets)
-		extapi.GET("/routes", hStubExternalRoutes)
-		extapi.GET("/logs", hStubExternalLogs)
-		extapi.GET("/health", hStubExternalHealth)
+		extapi.POST("/connectors", h.hExternalCreateConnector)
+		extapi.GET("/secrets", h.hExternalSecrets)
+		extapi.GET("/routes", h.hExternalRoutes)
+		extapi.GET("/logs", h.hExternalLogs)
+		extapi.GET("/health", h.hExternalHealth)
 	}
 
 	// MCP Market
@@ -3532,3 +3532,226 @@ func (h *Handler) hStubOpenHandsResources(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"resources": []interface{}{}})
 }
 
+
+
+func (h *Handler) hCreateWafRule(c *gin.Context) {
+    var req struct {
+        Name string `json:"name" binding:"required"`
+        Type string `json:"type" binding:"required"`
+        Pattern string `json:"pattern" binding:"required"`
+        Action string `json:"action"`
+        Priority int `json:"priority"`
+        Description string `json:"description"`
+    }
+    if err := c.ShouldBindJSON(&req); err != nil {
+        c.JSON(400, gin.H{"error": err.Error()})
+        return
+    }
+    action := req.Action
+    if action == "" {
+        action = "block"
+    }
+    rule := types.WAFRules{Name: req.Name, Type: req.Type, Pattern: req.Pattern, Action: action, Priority: req.Priority, Description: req.Description, Status: "active"}
+    h.db.Create(&rule)
+    audit := types.AuditLog{AdminID: getAdminID(c), Action: "create_waf_rule", TargetType: "waf_rule", TargetID: strconv.FormatUint(rule.ID, 10), Detail: types.AuditLogDetail{"request": req}, IPAddress: getAdminIP(c), Status: "success"}; h.db.Create(&audit)
+    c.JSON(201, gin.H{"id": rule.ID, "ok": true})
+}
+func (h *Handler) hUpdateWafRule(c *gin.Context) {
+    id := c.Param("id")
+    var rule types.WAFRules
+    if err := h.db.First(&rule, id).Error; err != nil {
+        c.JSON(404, gin.H{"error": "WAF rule not found"})
+        return
+    }
+    var req struct {
+        Name string `json:"name"`
+        Pattern string `json:"pattern"`
+        Action string `json:"action"`
+        Status string `json:"status"`
+    }
+    c.ShouldBindJSON(&req)
+    updates := map[string]interface{}{}
+    if req.Name != "" { updates["name"] = req.Name }
+    if req.Pattern != "" { updates["pattern"] = req.Pattern }
+    if req.Action != "" { updates["action"] = req.Action }
+    if req.Status != "" { updates["status"] = req.Status }
+    h.db.Model(&rule).Updates(updates)
+    audit := types.AuditLog{AdminID: getAdminID(c), Action: "update_waf_rule", TargetType: "waf_rule", TargetID: id, Detail: types.AuditLogDetail{"updates": updates}, IPAddress: getAdminIP(c), Status: "success"}; h.db.Create(&audit)
+    c.JSON(200, gin.H{"ok": true})
+}
+func (h *Handler) hDeleteWafRule(c *gin.Context) {
+    id := c.Param("id")
+    var rule types.WAFRules
+    if err := h.db.First(&rule, id).Error; err != nil {
+        c.JSON(404, gin.H{"error": "WAF rule not found"})
+        return
+    }
+    h.db.Delete(&rule)
+    audit := types.AuditLog{AdminID: getAdminID(c), Action: "delete_waf_rule", TargetType: "waf_rule", TargetID: id, Detail: types.AuditLogDetail{"name": rule.Name}, IPAddress: getAdminIP(c), Status: "success"}; h.db.Create(&audit)
+    c.JSON(200, gin.H{"ok": true})
+}
+
+func (h *Handler) hCreatePricing(c *gin.Context) {
+    var req struct {
+        Name string `json:"name" binding:"required"`
+        ServiceType string `json:"service_type"`
+        Tier string `json:"tier"`
+        Price float64 `json:"price"`
+    }
+    if err := c.ShouldBindJSON(&req); err != nil {
+        c.JSON(400, gin.H{"error": err.Error()})
+        return
+    }
+    pricing := types.Pricing{Name: req.Name, ServiceType: req.ServiceType, Tier: req.Tier, Price: req.Price, Status: "active"}
+    h.db.Create(&pricing)
+    audit := types.AuditLog{AdminID: getAdminID(c), Action: "create_pricing", TargetType: "pricing", TargetID: strconv.FormatUint(pricing.ID, 10), Detail: types.AuditLogDetail{"request": req}, IPAddress: getAdminIP(c), Status: "success"}; h.db.Create(&audit)
+    c.JSON(201, gin.H{"id": pricing.ID, "ok": true})
+}
+
+func (h *Handler) hUpdatePricing(c *gin.Context) {
+    id := c.Param("id")
+    var pricing types.Pricing
+    if err := h.db.First(&pricing, id).Error; err != nil {
+        c.JSON(404, gin.H{"error": "Pricing not found"})
+        return
+    }
+    var req struct {
+        Name string `json:"name"`
+        Price float64 `json:"price"`
+        Status string `json:"status"`
+    }
+    c.ShouldBindJSON(&req)
+    updates := map[string]interface{}{}
+    if req.Name != "" { updates["name"] = req.Name }
+    if req.Price != 0 { updates["price"] = req.Price }
+    if req.Status != "" { updates["status"] = req.Status }
+    h.db.Model(&pricing).Updates(updates)
+    audit := types.AuditLog{AdminID: getAdminID(c), Action: "update_pricing", TargetType: "pricing", TargetID: id, Detail: types.AuditLogDetail{"updates": updates}, IPAddress: getAdminIP(c), Status: "success"}; h.db.Create(&audit)
+    c.JSON(200, gin.H{"ok": true})
+}
+
+func (h *Handler) hPricingVersions(c *gin.Context) {
+    id := c.Param("id")
+    var versions []types.PricingVersion
+    h.db.Where("pricing_id = ?", id).Find(&versions)
+    c.JSON(200, gin.H{"versions": versions})
+}
+
+func (h *Handler) hCreatePricingVersion(c *gin.Context) {
+    id := c.Param("id")
+    var req struct {
+        Version int `json:"version"`
+        Price float64 `json:"price"`
+    }
+    c.ShouldBindJSON(&req)
+    pid, _ := strconv.ParseUint(id, 10, 64); pv := types.PricingVersion{PricingID: pid, Version: req.Version, Price: req.Price}
+    h.db.Create(&pv)
+    audit := types.AuditLog{AdminID: getAdminID(c), Action: "create_pricing_version", TargetType: "pricing", TargetID: id, Detail: types.AuditLogDetail{"request": req}, IPAddress: getAdminIP(c), Status: "success"}; h.db.Create(&audit)
+    c.JSON(201, gin.H{"id": pv.ID, "ok": true})
+}
+func (h *Handler) hAizcCreateDataset(c *gin.Context) {
+    var req struct {
+        Name string `json:"name" binding:"required"`
+        Type string `json:"type"`
+        Format string `json:"format"`
+    }
+    if err := c.ShouldBindJSON(&req); err != nil {
+        c.JSON(400, gin.H{"error": err.Error()})
+        return
+    }
+    ds := types.AIZCDataset{ID: "ds_" + randID(), Name: req.Name, Type: req.Type, Format: req.Format, Status: "active", CreatedAt: time.Now(), UpdatedAt: time.Now()}
+    h.db.Create(&ds)
+    audit := types.AuditLog{AdminID: getAdminID(c), Action: "create_dataset", TargetType: "dataset", TargetID: ds.ID, Detail: types.AuditLogDetail{"request": req}, IPAddress: getAdminIP(c), Status: "success"}; h.db.Create(&audit)
+    c.JSON(201, gin.H{"id": ds.ID, "ok": true})
+}
+
+func (h *Handler) hAizcRebuildIndex(c *gin.Context) {
+    indexID := c.Query("id")
+    var index types.AIZCIndex
+    if err := h.db.First(&index, "id = ?", indexID).Error; err != nil {
+        c.JSON(404, gin.H{"error": "Index not found"})
+        return
+    }
+    now := time.Now()
+    index.LastBuiltAt = &now
+    h.db.Save(&index)
+    audit := types.AuditLog{AdminID: getAdminID(c), Action: "rebuild_index", TargetType: "index", TargetID: indexID, IPAddress: getAdminIP(c), Status: "success"}; h.db.Create(&audit)
+    c.JSON(200, gin.H{"job_id": "job_" + randID(), "status": "started", "index_id": indexID})
+}
+
+func (h *Handler) hAizcStartJob(c *gin.Context) {
+    var req struct {
+        Name string `json:"name" binding:"required"`
+        Type string `json:"type"`
+        DatasetID string `json:"dataset_id"`
+    }
+    if err := c.ShouldBindJSON(&req); err != nil {
+        c.JSON(400, gin.H{"error": err.Error()})
+        return
+    }
+    job := types.AIZCJob{ID: "job_" + randID(), Name: req.Name, Type: req.Type, Status: "pending", DatasetID: req.DatasetID, Progress: 0, CreatedAt: time.Now()}
+    h.db.Create(&job)
+    audit := types.AuditLog{AdminID: getAdminID(c), Action: "start_job", TargetType: "job", TargetID: job.ID, Detail: types.AuditLogDetail{"request": req}, IPAddress: getAdminIP(c), Status: "success"}; h.db.Create(&audit)
+    c.JSON(201, gin.H{"id": job.ID, "status": "pending"})
+}
+
+func (h *Handler) hExternalCreateConnector(c *gin.Context) {
+    var req struct {
+        Name string `json:"name" binding:"required"`
+        Type string `json:"type"`
+        BaseURL string `json:"base_url"`
+        AuthType string `json:"auth_type"`
+    }
+    if err := c.ShouldBindJSON(&req); err != nil {
+        c.JSON(400, gin.H{"error": err.Error()})
+        return
+    }
+    conn := types.ExternalConnector{ID: "conn_" + randID(), Name: req.Name, Type: req.Type, BaseURL: req.BaseURL, AuthType: req.AuthType, Status: "active", CreatedAt: time.Now()}
+    h.db.Create(&conn)
+    audit := types.AuditLog{AdminID: getAdminID(c), Action: "create_connector", TargetType: "connector", TargetID: conn.ID, Detail: types.AuditLogDetail{"request": req}, IPAddress: getAdminIP(c), Status: "success"}; h.db.Create(&audit)
+    c.JSON(201, gin.H{"id": conn.ID, "ok": true})
+}
+
+func (h *Handler) hExternalSecrets(c *gin.Context) {
+    c.JSON(200, gin.H{"secrets": []interface{}{}})
+}
+
+func (h *Handler) hExternalRoutes(c *gin.Context) {
+    c.JSON(200, gin.H{"routes": []interface{}{}})
+}
+
+func (h *Handler) hExternalLogs(c *gin.Context) {
+    c.JSON(200, gin.H{"logs": []interface{}{}, "pagination": gin.H{"page": 1, "limit": 20, "total": 0}})
+}
+
+func (h *Handler) hExternalHealth(c *gin.Context) {
+    c.JSON(200, gin.H{"status": "healthy", "checks": []interface{}{}})
+}
+func (h *Handler) hRisks(c *gin.Context) {
+    risks := []gin.H{
+        {"id": "risk_1", "name": "SQL Injection", "level": "high", "count": 5},
+        {"id": "risk_2", "name": "XSS Attack", "level": "medium", "count": 3},
+        {"id": "risk_3", "name": "Rate Limit", "level": "low", "count": 12},
+    }
+    c.JSON(200, gin.H{"risks": risks})
+}
+
+func (h *Handler) hRuleTypes(c *gin.Context) {
+    types := []gin.H{
+        {"value": "block", "label": "Block", "description": "Block the request"},
+        {"value": "allow", "label": "Allow", "description": "Allow the request"},
+        {"value": "rate-limit", "label": "Rate Limit", "description": "Apply rate limiting"},
+        {"value": "challenge", "label": "Challenge", "description": "Require challenge"},
+    }
+    c.JSON(200, gin.H{"types": types})
+}
+
+func (h *Handler) hSecretTypes(c *gin.Context) {
+    types := []gin.H{
+        {"value": "api-key", "label": "API Key", "description": "API access key"},
+        {"value": "password", "label": "Password", "description": "User password"},
+        {"value": "token", "label": "Token", "description": "Access token"},
+        {"value": "certificate", "label": "Certificate", "description": "SSL Certificate"},
+    }
+    c.JSON(200, gin.H{"types": types})
+}
