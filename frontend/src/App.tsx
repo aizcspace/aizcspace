@@ -97,12 +97,12 @@ import { MinerQuotaManagementPage } from './features/console/miner/components/Mi
 import { MinerTimeSlotControlPage } from './features/console/miner/components/MinerTimeSlotControlPage';
 import MinerConsolePage from './features/console/miner/MinerConsolePage';
 // 新增矿工中心子页面
-import { MinerAccountsPage } from './features/console/miner/pages/MinerAccountsPage';
-import { MinerEarningsV2Page } from './features/console/miner/pages/MinerEarningsV2Page';
-import { MinerVMsPage } from './features/console/miner/pages/MinerVMsPage';
-import { MinerProxiesPage } from './features/console/miner/pages/MinerProxiesPage';
-import { MinerSubscriptionPage } from './features/console/miner/pages/MinerSubscriptionPage';
-import { MinerGatewayPage } from './features/console/miner/pages/MinerGatewayPage';
+import MinerAccountsPage from './features/console/miner/pages/MinerAccountsPage';
+import MinerEarningsV2Page from './features/console/miner/pages/MinerEarningsV2Page';
+import MinerVMsPage from './features/console/miner/pages/MinerVMsPage';
+import MinerProxiesPage from './features/console/miner/pages/MinerProxiesPage';
+import MinerSubscriptionPage from './features/console/miner/pages/MinerSubscriptionPage';
+import MinerGatewayPage from './features/console/miner/pages/MinerGatewayPage';
 import { MinerPageWrapper } from './features/console/miner/components/MinerPageWrapper';
 import FinancialWorkbenchPage from './features/console/financial/FinancialWorkbenchPage';
 import { VideoWorkbenchPage } from './features/console/video/VideoWorkbenchPage';
