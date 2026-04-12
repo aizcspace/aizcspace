@@ -42,6 +42,7 @@ import {
   cancelSubscription,
   type MinerSubscription,
   type SubscriptionPlan,
+  type PodResourcesInput,
 } from '../api/minerV2Api';
 import { MinerLayout } from '../components/MinerLayout';
 
@@ -142,7 +143,7 @@ export default function MinerSubscriptionPage() {
 
   // 订阅
   const subscribeMutation = useMutation({
-    mutationFn: ({ planId, resources, autoRenew }: { planId: string; resources: PodResources; autoRenew: boolean }) =>
+    mutationFn: ({ planId, resources, autoRenew }: { planId: string; resources: PodResourcesInput; autoRenew: boolean }) =>
       subscribe(planId, autoRenew, resources),
     onSuccess: () => {
       toast({ title: '订阅成功', description: '您的矿工服务已开通！' });

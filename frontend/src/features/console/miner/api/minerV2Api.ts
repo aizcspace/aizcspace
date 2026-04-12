@@ -161,6 +161,14 @@ export interface PodResources {
   ip_count: number;      // 住宅IP数量
 }
 
+// 前端使用的 camelCase 版本
+export interface PodResourcesInput {
+  cpu: number;
+  memory: number;
+  storage: number;
+  ipCount: number;
+}
+
 // 单价配置
 export interface UnitPrices {
   cpu: number;           // $/核/月
@@ -664,11 +672,16 @@ export async function fetchSubscriptionPlans(): Promise<SubscriptionPlan[]> {
 export async function subscribe(
   planId: string,
   autoRenew: boolean = true,
-  resources?: PodResources
+  resources?: PodResourcesInput
 ): Promise<MinerSubscription> {
   const body: Record<string, unknown> = { plan_id: planId, auto_renew: autoRenew };
   if (resources) {
-    body.resources = resources;
+    body.resources = {
+      cpu: resources.cpu,
+      memory: resources.memory,
+      storage: resources.storage,
+      ip_count: resources.ipCount,
+    };
   }
 
   const response = await fetch(`${API_V2_BASE}/subscription`, {
