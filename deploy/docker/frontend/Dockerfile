@@ -17,7 +17,7 @@ RUN if [ -f frontend/.npmrc ]; then cp frontend/.npmrc ./; fi
 
 # 安装依赖 - 强制安装 rollup 原生模块和 aptos 相关依赖
 RUN npm install --legacy-peer-deps && \
-    npm install @rollup/rollup-linux-x64-musl @aptos-labs/ts-sdk @wallet-standard/core @telegram-apps/bridge --save-optional --legacy-peer-deps
+    npm install @rollup/rollup-linux-x64-musl @aptos-labs/ts-sdk @wallet-standard/core @telegram-apps/bridge qrcode.react --save-optional --legacy-peer-deps
 
 # 复制源代码
 COPY frontend/ .
