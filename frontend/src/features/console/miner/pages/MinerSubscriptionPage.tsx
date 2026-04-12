@@ -12,10 +12,11 @@ import {
   Clock,
   AlertCircle,
   Loader2,
-  RefreshCw,
   Calendar,
-  TrendingUp,
-  Users,
+  Cpu,
+  MemoryStick,
+  HardDrive,
+  Globe,
   Server,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -32,6 +33,7 @@ import {
 import { Progress } from '@/components/ui/progress';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
+import { Slider } from '@/components/ui/slider';
 import { useToast } from '@/hooks/use-toast';
 import {
   fetchSubscription,
@@ -78,12 +80,53 @@ const statusStyles: Record<string, { bg: string; text: string; label: string }> 
   suspended: { bg: 'bg-red-500/20', text: 'text-red-400', label: '已暂停' },
 };
 
+// Pod资源配置选项
+interface PodResources {
+  cpu: number;
+  memory: number; // GB
+  storage: number; // GB
+  ipCount: number;
+}
+
+// 预配置套餐
+const PRESET_CONFIGS: Record<string, PodResources> = {
+  basic: { cpu: 2, memory: 4, storage: 50, ipCount: 1 },
+  pro: { cpu: 4, memory: 8, storage: 100, ipCount: 3 },
+  enterprise: { cpu: 8, memory: 16, storage: 200, ipCount: 10 },
+};
+
+// 单价配置
+const UNIT_PRICES = {
+  cpu: 5, // $/核/月
+  memory: 3, // $/GB/月
+  storage: 0.5, // $/GB/月
+  ip: 10, // $/IP/月
+};
+
 export default function MinerSubscriptionPage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [isUpgradeDialogOpen, setIsUpgradeDialogOpen] = useState(false);
   const [isCancelDialogOpen, setIsCancelDialogOpen] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlan | null>(null);
+
+  // 自定义资源配置
+  const [customResources, setCustomResources] = useState<PodResources>({
+    cpu: 2,
+    memory: 4,
+    storage: 50,
+    ipCount: 1,
+  });
+
+  // 计算自定义配置价格
+  const calculatePrice = (resources: PodResources) => {
+    return (
+      resources.cpu * UNIT_PRICES.cpu +
+      resources.memory * UNIT_PRICES.memory +
+      resources.storage * UNIT_PRICES.storage +
+      resources.ipCount * UNIT_PRICES.ip
+    );
+  };
 
   // 查询当前订阅
   const { data: subscription, isLoading: subLoading } = useQuery({
@@ -99,10 +142,10 @@ export default function MinerSubscriptionPage() {
 
   // 订阅
   const subscribeMutation = useMutation({
-    mutationFn: ({ planId, autoRenew }: { planId: string; autoRenew: boolean }) =>
-      subscribe(planId, autoRenew),
+    mutationFn: ({ planId, resources, autoRenew }: { planId: string; resources: PodResources; autoRenew: boolean }) =>
+      subscribe(planId, autoRenew, resources),
     onSuccess: () => {
-      toast({ title: '订阅成功', description: '感谢您的订阅！' });
+      toast({ title: '订阅成功', description: '您的矿工服务已开通！' });
       setIsUpgradeDialogOpen(false);
       setSelectedPlan(null);
       queryClient.invalidateQueries({ queryKey: ['miner-subscription'] });
@@ -130,12 +173,27 @@ export default function MinerSubscriptionPage() {
 
   const handleSubscribe = () => {
     if (selectedPlan) {
-      subscribeMutation.mutate({ planId: selectedPlan.id, autoRenew: true });
+      const resources = selectedPlan.id === 'custom'
+        ? customResources
+        : PRESET_CONFIGS[selectedPlan.id];
+      subscribeMutation.mutate({
+        planId: selectedPlan.id,
+        resources,
+        autoRenew: true
+      });
     }
   };
 
   const handleCancel = () => {
     cancelMutation.mutate();
+  };
+
+  const handleSelectPlan = (plan: SubscriptionPlan) => {
+    setSelectedPlan(plan);
+    if (plan.id !== 'custom' && PRESET_CONFIGS[plan.id]) {
+      setCustomResources(PRESET_CONFIGS[plan.id]);
+    }
+    setIsUpgradeDialogOpen(true);
   };
 
   // 计算进度
@@ -155,6 +213,25 @@ export default function MinerSubscriptionPage() {
 
   const currentPlan = subscription?.plan || 'basic';
   const statusStyle = statusStyles[subscription?.status || 'expired'];
+
+  // 构建显示用的套餐列表（添加自定义配置选项）
+  const displayPlans = [
+    ...plans,
+    {
+      id: 'custom',
+      name: '自定义配置',
+      description: '根据需求灵活配置资源',
+      price_monthly: calculatePrice(customResources),
+      price_yearly: calculatePrice(customResources) * 10, // 年付优惠
+      features: {
+        cpu: customResources.cpu,
+        memory: customResources.memory,
+        storage: customResources.storage,
+        ip_count: customResources.ipCount,
+      },
+      is_custom: true,
+    },
+  ];
 
   return (
     <MinerLayout>
@@ -176,7 +253,7 @@ export default function MinerSubscriptionPage() {
                   订阅管理
                 </h1>
                 <p className="text-gray-400">
-                  管理您的矿工服务订阅
+                  配置您的 Pod 资源和住宅 IP，按实际使用量付费
                 </p>
               </div>
             </div>
@@ -198,13 +275,13 @@ export default function MinerSubscriptionPage() {
         <GlassCard className="p-6">
           <div className="flex items-start justify-between mb-6">
             <div className="flex items-center gap-4">
-              <div className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${planColors[currentPlan].gradient} flex items-center justify-center`}>
-                {planIcons[currentPlan]}
+              <div className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${planColors[currentPlan]?.gradient || 'from-blue-500 to-purple-500'} flex items-center justify-center`}>
+                {planIcons[currentPlan] || <Server className="w-6 h-6" />}
               </div>
               <div>
                 <div className="flex items-center gap-2">
                   <h2 className="text-xl font-bold text-white">
-                    {planNames[currentPlan]}
+                    {planNames[currentPlan] || '自定义配置'}
                   </h2>
                   <span className={`px-2 py-0.5 rounded-full text-xs ${statusStyle.bg} ${statusStyle.text}`}>
                     {statusStyle.label}
@@ -228,45 +305,54 @@ export default function MinerSubscriptionPage() {
             </div>
           </div>
 
-          {/* 使用情况 */}
-          <div className="space-y-4">
-            <div>
+          {/* 资源使用情况 */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-slate-800/50 rounded-xl p-4">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-sm text-gray-400">AI 账号</span>
+                <span className="text-sm text-gray-400 flex items-center gap-1">
+                  <Cpu className="w-4 h-4" /> CPU
+                </span>
                 <span className="text-sm text-white">
-                  {subscription.usage.accounts_used} / {subscription.features.max_accounts}
+                  {subscription.features?.cpu || 0} 核
                 </span>
               </div>
-              <Progress
-                value={getUsagePercent(subscription.usage.accounts_used, subscription.features.max_accounts)}
-                className="h-2 bg-slate-800"
-              />
+              <Progress value={75} className="h-2 bg-slate-700" />
             </div>
 
-            <div>
+            <div className="bg-slate-800/50 rounded-xl p-4">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-sm text-gray-400">VM 实例</span>
+                <span className="text-sm text-gray-400 flex items-center gap-1">
+                  <MemoryStick className="w-4 h-4" /> 内存
+                </span>
                 <span className="text-sm text-white">
-                  {subscription.usage.vms_used} / {subscription.features.max_vms}
+                  {subscription.features?.memory || 0} GB
                 </span>
               </div>
-              <Progress
-                value={getUsagePercent(subscription.usage.vms_used, subscription.features.max_vms)}
-                className="h-2 bg-slate-800"
-              />
+              <Progress value={60} className="h-2 bg-slate-700" />
             </div>
 
-            <div>
+            <div className="bg-slate-800/50 rounded-xl p-4">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-sm text-gray-400">代理 IP</span>
+                <span className="text-sm text-gray-400 flex items-center gap-1">
+                  <HardDrive className="w-4 h-4" /> 存储
+                </span>
                 <span className="text-sm text-white">
-                  {subscription.usage.proxies_used} / {subscription.features.max_proxies}
+                  {subscription.features?.storage || 0} GB
                 </span>
               </div>
-              <Progress
-                value={getUsagePercent(subscription.usage.proxies_used, subscription.features.max_proxies)}
-                className="h-2 bg-slate-800"
-              />
+              <Progress value={45} className="h-2 bg-slate-700" />
+            </div>
+
+            <div className="bg-slate-800/50 rounded-xl p-4">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-sm text-gray-400 flex items-center gap-1">
+                  <Globe className="w-4 h-4" /> 住宅IP
+                </span>
+                <span className="text-sm text-white">
+                  {subscription.features?.ip_count || 0} 个
+                </span>
+              </div>
+              <Progress value={30} className="h-2 bg-slate-700" />
             </div>
           </div>
         </GlassCard>
@@ -275,32 +361,29 @@ export default function MinerSubscriptionPage() {
       {/* 套餐选择 */}
       <div>
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold text-white">选择套餐</h2>
-          <p className="text-sm text-gray-500">按月付费，随时可升级或取消</p>
+          <h2 className="text-lg font-semibold text-white">选择配置</h2>
+          <p className="text-sm text-gray-500">基于 Pod 资源和住宅 IP 数量计费</p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {plansLoading ? (
-            <div className="col-span-3 flex items-center justify-center h-64">
+            <div className="col-span-4 flex items-center justify-center h-64">
               <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
             </div>
-          ) : !plans || plans.length === 0 ? (
-            <div className="col-span-3 flex flex-col items-center justify-center h-64 text-center">
-              <AlertCircle className="w-12 h-12 text-gray-500 mb-4" />
-              <p className="text-gray-400">暂无套餐数据</p>
-              <p className="text-sm text-gray-500 mt-1">请稍后刷新页面重试</p>
-            </div>
-          ) : plans.map((plan) => {
-            const colors = planColors[plan.id];
+          ) : displayPlans.map((plan) => {
+            const colors = planColors[plan.id] || { gradient: 'from-blue-500 to-purple-500', accent: 'text-blue-400' };
             const isCurrent = currentPlan === plan.id && subscription?.status === 'active';
+            const isCustom = plan.id === 'custom';
+            const price = isCustom ? calculatePrice(customResources) : plan.price_monthly;
+
             return (
               <GlassCard
                 key={plan.id}
-                className={`p-6 ${isCurrent ? 'border-purple-500/50' : ''}`}
+                className={`p-6 ${isCurrent ? 'border-purple-500/50' : ''} ${isCustom ? 'border-dashed border-blue-500/30' : ''}`}
               >
                 <div className="flex items-center gap-3 mb-4">
                   <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${colors.gradient} flex items-center justify-center`}>
-                    {planIcons[plan.id]}
+                    {planIcons[plan.id] || <Server className="w-5 h-5" />}
                   </div>
                   <div>
                     <h3 className="text-lg font-semibold text-white">{plan.name}</h3>
@@ -311,41 +394,103 @@ export default function MinerSubscriptionPage() {
                 <div className="mb-6">
                   <div className="flex items-baseline gap-1">
                     <span className="text-3xl font-bold text-white">
-                      ${plan.price_monthly}
+                      ${price.toFixed(0)}
                     </span>
                     <span className="text-gray-400">/月</span>
                   </div>
-                  <p className="text-sm text-gray-500">
-                    年付 ${plan.price_yearly}/年 (省 {Math.round((1 - plan.price_yearly / (plan.price_monthly * 12)) * 100)}%)
-                  </p>
+                  {!isCustom && (
+                    <p className="text-sm text-gray-500">
+                      年付 ${plan.price_yearly}/年 (省 {Math.round((1 - plan.price_yearly / (plan.price_monthly * 12)) * 100)}%)
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-3 mb-6">
                   <div className="flex items-center gap-2 text-sm">
-                    <Users className="w-4 h-4 text-gray-400" />
-                    <span className="text-gray-300">{plan.features.max_accounts} 个 AI 账号</span>
+                    <Cpu className="w-4 h-4 text-gray-400" />
+                    <span className="text-gray-300">
+                      {isCustom ? (
+                        <span className="text-blue-400">{customResources.cpu} 核 CPU</span>
+                      ) : (
+                        `${plan.features?.cpu || PRESET_CONFIGS[plan.id]?.cpu || 0} 核 CPU`
+                      )}
+                    </span>
                   </div>
                   <div className="flex items-center gap-2 text-sm">
-                    <Server className="w-4 h-4 text-gray-400" />
-                    <span className="text-gray-300">{plan.features.max_vms} 个 VM 实例</span>
+                    <MemoryStick className="w-4 h-4 text-gray-400" />
+                    <span className="text-gray-300">
+                      {isCustom ? (
+                        <span className="text-blue-400">{customResources.memory} GB 内存</span>
+                      ) : (
+                        `${plan.features?.memory || PRESET_CONFIGS[plan.id]?.memory || 0} GB 内存`
+                      )}
+                    </span>
                   </div>
                   <div className="flex items-center gap-2 text-sm">
-                    <Shield className="w-4 h-4 text-gray-400" />
-                    <span className="text-gray-300">{plan.features.max_proxies} 个代理 IP</span>
+                    <HardDrive className="w-4 h-4 text-gray-400" />
+                    <span className="text-gray-300">
+                      {isCustom ? (
+                        <span className="text-blue-400">{customResources.storage} GB 存储</span>
+                      ) : (
+                        `${plan.features?.storage || PRESET_CONFIGS[plan.id]?.storage || 0} GB 存储`
+                      )}
+                    </span>
                   </div>
-                  {plan.features.priority_support && (
-                    <div className="flex items-center gap-2 text-sm">
-                      <Zap className="w-4 h-4 text-amber-400" />
-                      <span className="text-amber-400">优先技术支持</span>
-                    </div>
-                  )}
-                  {plan.features.analytics_advanced && (
-                    <div className="flex items-center gap-2 text-sm">
-                      <TrendingUp className="w-4 h-4 text-blue-400" />
-                      <span className="text-blue-400">高级数据分析</span>
-                    </div>
-                  )}
+                  <div className="flex items-center gap-2 text-sm">
+                    <Globe className="w-4 h-4 text-gray-400" />
+                    <span className="text-gray-300">
+                      {isCustom ? (
+                        <span className="text-blue-400">{customResources.ipCount} 个住宅IP</span>
+                      ) : (
+                        `${plan.features?.ip_count || PRESET_CONFIGS[plan.id]?.ipCount || 0} 个住宅IP`
+                      )}
+                    </span>
+                  </div>
                 </div>
+
+                {isCustom && (
+                  <div className="space-y-3 mb-4 p-3 bg-slate-800/50 rounded-lg">
+                    <div>
+                      <div className="flex justify-between text-xs mb-1">
+                        <span className="text-gray-400">CPU</span>
+                        <span className="text-white">{customResources.cpu} 核</span>
+                      </div>
+                      <Slider
+                        value={[customResources.cpu]}
+                        onValueChange={([v]) => setCustomResources(r => ({ ...r, cpu: v }))}
+                        min={1}
+                        max={16}
+                        step={1}
+                      />
+                    </div>
+                    <div>
+                      <div className="flex justify-between text-xs mb-1">
+                        <span className="text-gray-400">内存</span>
+                        <span className="text-white">{customResources.memory} GB</span>
+                      </div>
+                      <Slider
+                        value={[customResources.memory]}
+                        onValueChange={([v]) => setCustomResources(r => ({ ...r, memory: v }))}
+                        min={2}
+                        max={32}
+                        step={2}
+                      />
+                    </div>
+                    <div>
+                      <div className="flex justify-between text-xs mb-1">
+                        <span className="text-gray-400">住宅IP</span>
+                        <span className="text-white">{customResources.ipCount} 个</span>
+                      </div>
+                      <Slider
+                        value={[customResources.ipCount]}
+                        onValueChange={([v]) => setCustomResources(r => ({ ...r, ipCount: v }))}
+                        min={1}
+                        max={20}
+                        step={1}
+                      />
+                    </div>
+                  </div>
+                )}
 
                 <Button
                   className={`w-full ${
@@ -354,15 +499,12 @@ export default function MinerSubscriptionPage() {
                       : `bg-gradient-to-r ${colors.gradient}`
                   }`}
                   disabled={isCurrent}
-                  onClick={() => {
-                    setSelectedPlan(plan);
-                    setIsUpgradeDialogOpen(true);
-                  }}
+                  onClick={() => handleSelectPlan(plan as SubscriptionPlan)}
                 >
                   {isCurrent ? (
                     <>
                       <Check className="w-4 h-4 mr-2" />
-                      当前套餐
+                      当前配置
                     </>
                   ) : (
                     currentPlan === 'basic' || !subscription || subscription.status !== 'active' ? '订阅' : '升级'
@@ -374,108 +516,88 @@ export default function MinerSubscriptionPage() {
         </div>
       </div>
 
-      {/* 功能对比 */}
+      {/* 价格说明 */}
       <GlassCard className="p-6">
-        <h2 className="text-lg font-semibold text-white mb-4">功能对比</h2>
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-white/10">
-                <th className="text-left py-3 px-4 text-gray-400 font-normal">功能</th>
-                <th className="text-center py-3 px-4 text-gray-400 font-normal">基础版</th>
-                <th className="text-center py-3 px-4 text-purple-400 font-normal">专业版</th>
-                <th className="text-center py-3 px-4 text-amber-400 font-normal">企业版</th>
-              </tr>
-            </thead>
-            <tbody className="text-sm">
-              <tr className="border-b border-white/5">
-                <td className="py-3 px-4 text-gray-300">AI 账号数量</td>
-                <td className="text-center py-3 px-4 text-gray-400">3</td>
-                <td className="text-center py-3 px-4 text-white">10</td>
-                <td className="text-center py-3 px-4 text-white">无限制</td>
-              </tr>
-              <tr className="border-b border-white/5">
-                <td className="py-3 px-4 text-gray-300">VM 实例</td>
-                <td className="text-center py-3 px-4 text-gray-400">2</td>
-                <td className="text-center py-3 px-4 text-white">10</td>
-                <td className="text-center py-3 px-4 text-white">50</td>
-              </tr>
-              <tr className="border-b border-white/5">
-                <td className="py-3 px-4 text-gray-300">代理 IP</td>
-                <td className="text-center py-3 px-4 text-gray-400">1</td>
-                <td className="text-center py-3 px-4 text-white">5</td>
-                <td className="text-center py-3 px-4 text-white">20</td>
-              </tr>
-              <tr className="border-b border-white/5">
-                <td className="py-3 px-4 text-gray-300">GPU 支持</td>
-                <td className="text-center py-3 px-4"><X className="w-4 h-4 text-gray-600 mx-auto" /></td>
-                <td className="text-center py-3 px-4"><Check className="w-4 h-4 text-emerald-400 mx-auto" /></td>
-                <td className="text-center py-3 px-4"><Check className="w-4 h-4 text-emerald-400 mx-auto" /></td>
-              </tr>
-              <tr className="border-b border-white/5">
-                <td className="py-3 px-4 text-gray-300">高级数据分析</td>
-                <td className="text-center py-3 px-4"><X className="w-4 h-4 text-gray-600 mx-auto" /></td>
-                <td className="text-center py-3 px-4"><Check className="w-4 h-4 text-emerald-400 mx-auto" /></td>
-                <td className="text-center py-3 px-4"><Check className="w-4 h-4 text-emerald-400 mx-auto" /></td>
-              </tr>
-              <tr className="border-b border-white/5">
-                <td className="py-3 px-4 text-gray-300">优先技术支持</td>
-                <td className="text-center py-3 px-4"><X className="w-4 h-4 text-gray-600 mx-auto" /></td>
-                <td className="text-center py-3 px-4"><X className="w-4 h-4 text-gray-600 mx-auto" /></td>
-                <td className="text-center py-3 px-4"><Check className="w-4 h-4 text-emerald-400 mx-auto" /></td>
-              </tr>
-            </tbody>
-          </table>
+        <h2 className="text-lg font-semibold text-white mb-4">计费说明</h2>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="flex items-center gap-3 p-4 bg-slate-800/30 rounded-xl">
+            <Cpu className="w-8 h-8 text-blue-400" />
+            <div>
+              <p className="text-lg font-bold text-white">${UNIT_PRICES.cpu}/核</p>
+              <p className="text-xs text-gray-500">每月每核 CPU</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 p-4 bg-slate-800/30 rounded-xl">
+            <MemoryStick className="w-8 h-8 text-purple-400" />
+            <div>
+              <p className="text-lg font-bold text-white">${UNIT_PRICES.memory}/GB</p>
+              <p className="text-xs text-gray-500">每月每GB内存</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 p-4 bg-slate-800/30 rounded-xl">
+            <HardDrive className="w-8 h-8 text-green-400" />
+            <div>
+              <p className="text-lg font-bold text-white">${UNIT_PRICES.storage}/GB</p>
+              <p className="text-xs text-gray-500">每月每GB存储</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 p-4 bg-slate-800/30 rounded-xl">
+            <Globe className="w-8 h-8 text-amber-400" />
+            <div>
+              <p className="text-lg font-bold text-white">${UNIT_PRICES.ip}/个</p>
+              <p className="text-xs text-gray-500">每月每个住宅IP</p>
+            </div>
+          </div>
         </div>
+        <p className="text-xs text-gray-500 mt-4">
+          * 按实际配置计费，可随时升级或降级。费用从AIT余额中扣除。
+        </p>
       </GlassCard>
 
       {/* 升级/订阅对话框 */}
       <Dialog open={isUpgradeDialogOpen} onOpenChange={setIsUpgradeDialogOpen}>
-        <DialogContent className="bg-slate-900 border-white/10 text-white">
+        <DialogContent className="bg-slate-900 border-white/10 text-white max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Crown className="w-5 h-5 text-purple-400" />
               {currentPlan === 'basic' || !subscription || subscription.status !== 'active' ? '确认订阅' : '确认升级'}
             </DialogTitle>
             <DialogDescription className="text-gray-400">
-              您选择了 <strong>{selectedPlan?.name}</strong> 套餐
+              您选择了 <strong>{selectedPlan?.name}</strong> 配置
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-4">
-            <div className="flex items-center justify-between p-4 rounded-lg bg-slate-800/50">
-              <span className="text-gray-400">月付价格</span>
-              <span className="text-2xl font-bold text-white">
-                ${selectedPlan?.price_monthly}
-              </span>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="flex items-center gap-2 p-3 bg-slate-800/50 rounded-lg">
+                <Cpu className="w-4 h-4 text-blue-400" />
+                <span className="text-sm">{customResources.cpu} 核 CPU</span>
+              </div>
+              <div className="flex items-center gap-2 p-3 bg-slate-800/50 rounded-lg">
+                <MemoryStick className="w-4 h-4 text-purple-400" />
+                <span className="text-sm">{customResources.memory} GB 内存</span>
+              </div>
+              <div className="flex items-center gap-2 p-3 bg-slate-800/50 rounded-lg">
+                <HardDrive className="w-4 h-4 text-green-400" />
+                <span className="text-sm">{customResources.storage} GB 存储</span>
+              </div>
+              <div className="flex items-center gap-2 p-3 bg-slate-800/50 rounded-lg">
+                <Globe className="w-4 h-4 text-amber-400" />
+                <span className="text-sm">{customResources.ipCount} 个住宅IP</span>
+              </div>
             </div>
 
-            <div className="space-y-2">
-              <div className="flex items-center gap-2 text-sm">
-                <Check className="w-4 h-4 text-emerald-400" />
-                <span className="text-gray-300">
-                  {selectedPlan?.features.max_accounts} 个 AI 账号
-                </span>
-              </div>
-              <div className="flex items-center gap-2 text-sm">
-                <Check className="w-4 h-4 text-emerald-400" />
-                <span className="text-gray-300">
-                  {selectedPlan?.features.max_vms} 个 VM 实例
-                </span>
-              </div>
-              <div className="flex items-center gap-2 text-sm">
-                <Check className="w-4 h-4 text-emerald-400" />
-                <span className="text-gray-300">
-                  {selectedPlan?.features.max_proxies} 个代理 IP
-                </span>
-              </div>
+            <div className="flex items-center justify-between p-4 rounded-lg bg-gradient-to-r from-purple-500/20 to-pink-500/20 border border-purple-500/30">
+              <span className="text-gray-300">月付价格</span>
+              <span className="text-2xl font-bold text-white">
+                ${calculatePrice(customResources).toFixed(0)}
+              </span>
             </div>
 
             <div className="p-3 rounded-lg bg-yellow-500/10 border border-yellow-500/20">
               <p className="text-xs text-yellow-400 flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
-                订阅将立即生效，费用将从您的 AIT 余额中扣除。
-                开启自动续费可在到期前自动扣款。
+                订阅将立即生效，费用将从您的 AIT 余额中扣除。Pod将在1-2分钟内创建完成。
               </p>
             </div>
           </div>
@@ -521,11 +643,10 @@ export default function MinerSubscriptionPage() {
             <div className="p-3 rounded-lg bg-yellow-500/10 border border-yellow-500/20">
               <p className="text-xs text-yellow-400 flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
-                取消后如需恢复服务，需要重新订阅。
+                取消后如需恢复服务，需要重新订阅。Pod实例将被删除。
               </p>
             </div>
           </div>
-
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsCancelDialogOpen(false)}>

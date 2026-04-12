@@ -150,29 +150,42 @@ export interface CreateProxyRequest {
 }
 
 // ============================================
-// 类型定义 - 订阅管理
+// 类型定义 - 订阅管理 (Pod资源模型)
 // ============================================
+
+// Pod资源配置
+export interface PodResources {
+  cpu: number;           // CPU核数
+  memory: number;        // 内存GB
+  storage: number;       // 存储GB
+  ip_count: number;      // 住宅IP数量
+}
+
+// 单价配置
+export interface UnitPrices {
+  cpu: number;           // $/核/月
+  memory: number;        // $/GB/月
+  storage: number;       // $/GB/月
+  ip: number;            // $/IP/月
+}
 
 export interface MinerSubscription {
   id: string;
   miner_id: string;
-  plan: 'basic' | 'pro' | 'enterprise';
+  plan: 'basic' | 'pro' | 'enterprise' | 'custom';
   status: 'active' | 'cancelled' | 'expired' | 'suspended';
   auto_renew: boolean;
   start_date: string;
   end_date: string;
   price_monthly: number;
-  features: {
-    max_accounts: number;
-    max_vms: number;
-    max_proxies: number;
-    priority_support: boolean;
-    analytics_advanced: boolean;
-  };
+  // Pod资源配置
+  resources: PodResources;
+  // 资源使用情况
   usage: {
-    accounts_used: number;
-    vms_used: number;
-    proxies_used: number;
+    cpu_used: number;        // 已用CPU
+    memory_used: number;     // 已用内存GB
+    storage_used: number;    // 已用存储GB
+    ip_used: number;         // 已用IP数
   };
 }
 
@@ -182,13 +195,10 @@ export interface SubscriptionPlan {
   description: string;
   price_monthly: number;
   price_yearly: number;
-  features: {
-    max_accounts: number;
-    max_vms: number;
-    max_proxies: number;
-    priority_support: boolean;
-    analytics_advanced: boolean;
-  };
+  // Pod资源配置
+  resources: PodResources;
+  // 是否为自定义配置
+  is_custom?: boolean;
 }
 
 // ============================================
@@ -649,14 +659,23 @@ export async function fetchSubscriptionPlans(): Promise<SubscriptionPlan[]> {
 }
 
 /**
- * 开通/升级订阅
+ * 开通/升级订阅 (支持Pod资源配置)
  */
-export async function subscribe(planId: string, autoRenew: boolean = true): Promise<MinerSubscription> {
+export async function subscribe(
+  planId: string,
+  autoRenew: boolean = true,
+  resources?: PodResources
+): Promise<MinerSubscription> {
+  const body: Record<string, unknown> = { plan_id: planId, auto_renew: autoRenew };
+  if (resources) {
+    body.resources = resources;
+  }
+
   const response = await fetch(`${API_V2_BASE}/subscription`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ plan_id: planId, auto_renew: autoRenew }),
+    body: JSON.stringify(body),
   });
 
   if (!response.ok) {

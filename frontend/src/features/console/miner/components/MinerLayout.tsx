@@ -22,6 +22,7 @@ import {
   Pickaxe,
   Globe,
   CreditCard,
+  Brain,
 } from 'lucide-react';
 import { useAuthStore } from '../../../../stores/authStore';
 import { useLanguage } from '../../../../context/LanguageContext';
@@ -67,6 +68,13 @@ export function MinerLayout({ children }: MinerLayoutProps) {
       labelEn: 'Accounts',
       icon: <Key className="w-5 h-5" />,
       color: 'from-emerald-500 to-teal-500'
+    },
+    {
+      path: '/console/miner-models',
+      label: '模型支持',
+      labelEn: 'Models',
+      icon: <Brain className="w-5 h-5" />,
+      color: 'from-violet-500 to-purple-500'
     },
     {
       path: '/console/miner-vms',

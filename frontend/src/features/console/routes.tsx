@@ -46,6 +46,7 @@ const MinerVMsPage = lazy(() => import('./miner/pages/MinerVMsPage'));
 const MinerProxiesPage = lazy(() => import('./miner/pages/MinerProxiesPage'));
 const MinerSubscriptionPage = lazy(() => import('./miner/pages/MinerSubscriptionPage'));
 const MinerGatewayPage = lazy(() => import('./miner/pages/MinerGatewayPage'));
+const MinerModelMappingPage = lazy(() => import('./miner/pages/MinerModelMappingPage'));
 const DEXPage = lazy(() => import('./dex/DEXPage'));
 const LaunchpadPage = lazy(() => import('./launchpad/LaunchpadPage'));
 
@@ -114,6 +115,7 @@ export const consoleRoutes: RouteObject[] = [
       { path: 'miner-proxies', element: withSuspense(MinerProxiesPage) },
       { path: 'miner-subscription', element: withSuspense(MinerSubscriptionPage) },
       { path: 'miner-gateway', element: withSuspense(MinerGatewayPage) },
+      { path: 'miner-models', element: withSuspense(MinerModelMappingPage) },
       { path: 'miner/*', element: withSuspense(MinerPage) },
       { path: 'dex/*', element: withSuspense(DEXPage) },
       { path: 'launchpad/*', element: withSuspense(LaunchpadPage) },
