@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"gaas-platform/backend/internal/gateway/anthropic"
 	"gaas-platform/backend/internal/gateway/bifrost"
 	"gaas-platform/backend/internal/gateway/cache"
 	"gaas-platform/backend/internal/gateway/key"
@@ -22,7 +23,7 @@ import (
 type Module struct {
 	// Configuration
 	config *ModuleConfig
-	
+
 	// Core components
 	BifrostClient    *bifrost.Client
 	Router           *router.Router
@@ -30,13 +31,14 @@ type Module struct {
 	SemanticCache    *cache.SemanticCache
 	MCPGateway       *mcp.Gateway
 	KeyManager       *key.Manager
-	
+	AnthropicHandler *anthropic.Handler
+
 	// Middleware components
 	RateLimiter      *middleware.RateLimiter
 	CircuitBreakers  *middleware.CircuitBreakerManager
 	DegradationMgr   *middleware.DegradationManager
 	FallbackMgr      *middleware.FallbackManager
-	
+
 	// Storage
 	db    *gorm.DB
 	redis interface{} // Redis client
