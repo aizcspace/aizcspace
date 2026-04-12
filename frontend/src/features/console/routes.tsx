@@ -26,7 +26,7 @@ const DevWorkbenchPage = lazy(() => import('./dev-workbench/DevWorkbenchPage'));
 const MarketingWorkbenchPage = lazy(() => import('./marketing/MarketingWorkbenchPage'));
 
 // 市场模块
-const AIModelMarketPage = lazy(() => import('./ai-model-market/AIModelMarketPage'));
+const AIModelMarketPage = lazy(() => import('./ai-models/pages/AIModelMarketPage'));
 const APIMarketPage = lazy(() => import('./api-market/APIMarketPage'));
 const SkillMarketPage = lazy(() => import('./skill-market/SkillMarketPage'));
 const TalentMarketPage = lazy(() => import('./talent-market/TalentMarketPage'));
@@ -93,6 +93,7 @@ export const consoleRoutes: RouteObject[] = [
       { path: 'marketing/*', element: withSuspense(MarketingWorkbenchPage) },
 
       // 市场
+      { path: 'ai-model-market/*', element: withSuspense(AIModelMarketPage) },
       { path: 'ai-models/*', element: withSuspense(AIModelMarketPage) },
       { path: 'api-market/*', element: withSuspense(APIMarketPage) },
       { path: 'skill-market/*', element: withSuspense(SkillMarketPage) },
@@ -171,7 +172,7 @@ export const consoleNavigation: NavItem[] = [
     path: '/console/markets',
     icon: 'Store',
     children: [
-      { id: 'ai-models', label: 'AI 模型市场', path: '/console/ai-models', icon: 'Brain' },
+      { id: 'ai-model-market', label: 'AI 模型市场', path: '/console/ai-model-market', icon: 'Brain' },
       { id: 'api-market', label: 'API 市场', path: '/console/api-market', icon: 'Plug' },
       { id: 'skill-market', label: '技能市场', path: '/console/skill-market', icon: 'Zap' },
       { id: 'talent-market', label: '人才市场', path: '/console/talent-market', icon: 'Users' },

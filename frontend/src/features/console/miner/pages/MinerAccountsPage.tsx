@@ -56,6 +56,7 @@ import {
   type CreateAccountRequest,
 } from '../api/minerV2Api';
 import { MinerLayout } from '../components/MinerLayout';
+import { OAuthLoginButton } from '../components/OAuthLoginButton';
 
 // 玻璃态卡片组件
 const GlassCard = ({ children, className = '', hover = true }: { children: React.ReactNode; className?: string; hover?: boolean }) => (
@@ -433,92 +434,125 @@ export default function MinerAccountsPage() {
               添加 AI 账号
             </DialogTitle>
             <DialogDescription className="text-gray-400">
-              添加您的 AI 服务提供商账号，平台将自动验证并用于路由服务
+              选择添加方式：OAuth 授权登录（推荐）或手动输入 API Key
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4 py-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>提供商</Label>
-                <Select
-                  value={formData.provider}
-                  onValueChange={(v) => setFormData({ ...formData, provider: v as any })}
-                >
-                  <SelectTrigger className="bg-slate-800 border-white/10">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="bg-slate-800 border-white/10">
-                    <SelectItem value="openai">OpenAI</SelectItem>
-                    <SelectItem value="claude">Claude</SelectItem>
-                    <SelectItem value="gemini">Gemini</SelectItem>
-                    <SelectItem value="doubao">豆包</SelectItem>
-                    <SelectItem value="other">其他</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+          <div className="space-y-6 py-4">
+            {/* OAuth 登录方式 */}
+            <div className="space-y-3">
+              <Label className="text-sm font-medium text-gray-300">方式一：OAuth 授权登录</Label>
+              <p className="text-xs text-gray-500">通过官方 OAuth 授权，更安全，支持自动刷新 Token</p>
+              <OAuthLoginButton
+                onSuccess={(account) => {
+                  toast({
+                    title: 'OAuth 账号添加成功',
+                    description: `已通过 OAuth 添加 ${account.provider} 账号`,
+                  });
+                  setIsAddDialogOpen(false);
+                  queryClient.invalidateQueries({ queryKey: ['miner-accounts'] });
+                }}
+                variant="outline"
+                size="default"
+              />
+            </div>
 
-              <div className="space-y-2">
-                <Label>账号类型</Label>
-                <Select
-                  value={formData.account_type}
-                  onValueChange={(v) => setFormData({ ...formData, account_type: v as any })}
-                >
-                  <SelectTrigger className="bg-slate-800 border-white/10">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="bg-slate-800 border-white/10">
-                    <SelectItem value="pro">Pro</SelectItem>
-                    <SelectItem value="plus">Plus</SelectItem>
-                    <SelectItem value="team">Team</SelectItem>
-                    <SelectItem value="enterprise">Enterprise</SelectItem>
-                  </SelectContent>
-                </Select>
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-white/10" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-slate-900 px-2 text-gray-500">或者</span>
               </div>
             </div>
 
-            <div className="space-y-2">
-              <Label>账号名称</Label>
-              <Input
-                placeholder="例如：我的 OpenAI 账号"
-                value={formData.account_name}
-                onChange={(e) => setFormData({ ...formData, account_name: e.target.value })}
-                className="bg-slate-800 border-white/10"
-              />
-            </div>
+            {/* 传统 API Key 方式 */}
+            <div className="space-y-3">
+              <Label className="text-sm font-medium text-gray-300">方式二：手动输入 API Key</Label>
+              <p className="text-xs text-gray-500">直接输入您的 API Key，适合不支持 OAuth 的提供商</p>
 
-            <div className="space-y-2">
-              <Label>API Key</Label>
-              <Input
-                type="password"
-                placeholder="sk-... 或您的 API 密钥"
-                value={formData.api_key}
-                onChange={(e) => setFormData({ ...formData, api_key: e.target.value })}
-                className="bg-slate-800 border-white/10"
-              />
-              <p className="text-xs text-gray-500">您的 API Key 将被加密存储</p>
-            </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-xs">提供商</Label>
+                  <Select
+                    value={formData.provider}
+                    onValueChange={(v) => setFormData({ ...formData, provider: v as any })}
+                  >
+                    <SelectTrigger className="bg-slate-800 border-white/10">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="bg-slate-800 border-white/10">
+                      <SelectItem value="openai">OpenAI</SelectItem>
+                      <SelectItem value="claude">Claude</SelectItem>
+                      <SelectItem value="gemini">Gemini</SelectItem>
+                      <SelectItem value="doubao">豆包</SelectItem>
+                      <SelectItem value="other">其他</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
 
-            <div className="space-y-2">
-              <Label>API 端点 (可选)</Label>
-              <Input
-                placeholder="https://api.openai.com/v1"
-                value={formData.api_endpoint}
-                onChange={(e) => setFormData({ ...formData, api_endpoint: e.target.value })}
-                className="bg-slate-800 border-white/10"
-              />
-            </div>
+                <div className="space-y-2">
+                  <Label className="text-xs">账号类型</Label>
+                  <Select
+                    value={formData.account_type}
+                    onValueChange={(v) => setFormData({ ...formData, account_type: v as any })}
+                  >
+                    <SelectTrigger className="bg-slate-800 border-white/10">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="bg-slate-800 border-white/10">
+                      <SelectItem value="pro">Pro</SelectItem>
+                      <SelectItem value="plus">Plus</SelectItem>
+                      <SelectItem value="team">Team</SelectItem>
+                      <SelectItem value="enterprise">Enterprise</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
 
-            <div className="space-y-2">
-              <Label>最大并发数</Label>
-              <Input
-                type="number"
-                min={1}
-                max={100}
-                value={formData.max_concurrency}
-                onChange={(e) => setFormData({ ...formData, max_concurrency: parseInt(e.target.value) })}
-                className="bg-slate-800 border-white/10"
-              />
+              <div className="space-y-2">
+                <Label className="text-xs">账号名称</Label>
+                <Input
+                  placeholder="例如：我的 OpenAI 账号"
+                  value={formData.account_name}
+                  onChange={(e) => setFormData({ ...formData, account_name: e.target.value })}
+                  className="bg-slate-800 border-white/10"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-xs">API Key</Label>
+                <Input
+                  type="password"
+                  placeholder="sk-... 或您的 API 密钥"
+                  value={formData.api_key}
+                  onChange={(e) => setFormData({ ...formData, api_key: e.target.value })}
+                  className="bg-slate-800 border-white/10"
+                />
+                <p className="text-xs text-gray-500">您的 API Key 将被加密存储</p>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-xs">API 端点 (可选)</Label>
+                <Input
+                  placeholder="https://api.openai.com/v1"
+                  value={formData.api_endpoint}
+                  onChange={(e) => setFormData({ ...formData, api_endpoint: e.target.value })}
+                  className="bg-slate-800 border-white/10"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-xs">最大并发数</Label>
+                <Input
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={formData.max_concurrency}
+                  onChange={(e) => setFormData({ ...formData, max_concurrency: parseInt(e.target.value) })}
+                  className="bg-slate-800 border-white/10"
+                />
+              </div>
             </div>
           </div>
 

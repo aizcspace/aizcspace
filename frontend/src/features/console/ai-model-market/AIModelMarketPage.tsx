@@ -41,6 +41,7 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
+import { MinerSelector } from '@/features/console/ai-models/components/MinerSelector';
 
 // Demo AI Model Types
 interface AIModel {
@@ -588,6 +589,7 @@ const GlassCard = ({ children, className = '', delay = 0 }: { children: React.Re
 export function AIModelMarketPage() {
   const { toast } = useToast();
   const [selectedModel, setSelectedModel] = useState<string | null>(null);
+  const [selectedModelData, setSelectedModelData] = useState<AIModel | null>(null);
   const [activeTab, setActiveTab] = useState<'models' | 'comparison' | 'trending'>('models');
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
@@ -657,10 +659,12 @@ export function AIModelMarketPage() {
   const handleUseModel = (model: AIModel) => {
     if (selectedModel === model.id) {
       setSelectedModel(null);
+      setSelectedModelData(null);
       toast({ title: '已取消选择', description: `已取消选择 ${model.name}` });
     } else {
       setSelectedModel(model.id);
-      toast({ title: '模型已选择', description: `已选择 ${model.name}，享受 ${model.discount} 优惠！` });
+      setSelectedModelData(model);
+      toast({ title: '模型已选择', description: `已选择 ${model.name}，请选择一个矿工来提供服务` });
     }
   };
 
@@ -689,6 +693,64 @@ export function AIModelMarketPage() {
             </p>
           </div>
         </FadeIn>
+
+        {/* Selected Model & Miner Selection */}
+        <AnimatePresence>
+          {selectedModelData && (
+            <motion.div
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="mb-6"
+            >
+              <GlassCard className="border-2 border-blue-500/50 bg-blue-50/30">
+                <div className="p-6">
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="flex items-center gap-4">
+                      <div className={`w-16 h-16 bg-gradient-to-r ${selectedModelData.color} rounded-2xl flex items-center justify-center text-3xl shadow-lg`}>
+                        {selectedModelData.icon}
+                      </div>
+                      <div>
+                        <h2 className="text-xl font-bold text-slate-900">{selectedModelData.name}</h2>
+                        <p className="text-slate-500">{selectedModelData.provider} • {selectedModelData.description.slice(0, 60)}...</p>
+                        <div className="flex items-center gap-2 mt-1">
+                          <Badge className="bg-green-100 text-green-700">{selectedModelData.discount} 优惠</Badge>
+                          <Badge variant="outline">{selectedModelData.latency}</Badge>
+                        </div>
+                      </div>
+                    </div>
+                    <Button variant="ghost" size="sm" onClick={() => handleUseModel(selectedModelData)}>
+                      清除选择
+                    </Button>
+                  </div>
+
+                  {/* Miner Selection */}
+                  <div className="border-t border-slate-200 pt-4">
+                    <h3 className="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
+                      <Server className="w-4 h-4" />
+                      选择矿工
+                    </h3>
+                    <MinerSelector
+                      provider={selectedModelData.provider.toLowerCase()}
+                      modelId={selectedModelData.id}
+                      onMinerChange={(miner) => {
+                        if (miner) {
+                          toast({
+                            title: '矿工已选择',
+                            description: `请求将通过矿工 ${miner.miner_id} 转发，延迟 ${miner.latency_ms}ms`,
+                          });
+                        }
+                      }}
+                    />
+                    <p className="text-xs text-slate-500 mt-2">
+                      选择一个矿工来提供模型服务。矿工的延迟和价格可能不同。
+                    </p>
+                  </div>
+                </div>
+              </GlassCard>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Stats Overview */}
         <FadeIn delay={0.1}>
