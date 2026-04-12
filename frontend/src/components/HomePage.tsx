@@ -503,7 +503,7 @@ const AccessMethodsHero: React.FC<{ t: typeof texts.zh; isZh: boolean }> = ({ t,
 
           {/* 安装命令 */}
           <div className="relative">
-            <code className="block bg-slate-950 rounded-xl p-2 sm:p-3 pr-16 sm:pr-20 text-xs sm:text-sm font-mono text-blue-400 overflow-x-auto whitespace-nowrap">
+            <code className="block bg-slate-950 rounded-xl p-2 sm:p-3 pr-16 sm:pr-20 text-xs sm:text-sm font-mono text-blue-400 overflow-x-auto whitespace-nowrap scrollbar-hide">
               {aizcCommand}
             </code>
             <button
@@ -545,7 +545,7 @@ const AccessMethodsHero: React.FC<{ t: typeof texts.zh; isZh: boolean }> = ({ t,
 
           {/* 安装命令 */}
           <div className="relative">
-            <code className="block bg-slate-950 rounded-xl p-2 sm:p-3 pr-16 sm:pr-20 text-xs sm:text-sm font-mono text-green-400 overflow-x-auto whitespace-nowrap">
+            <code className="block bg-slate-950 rounded-xl p-2 sm:p-3 pr-16 sm:pr-20 text-xs sm:text-sm font-mono text-green-400 overflow-x-auto whitespace-nowrap scrollbar-hide">
               {openclawCommand}
             </code>
             <button
