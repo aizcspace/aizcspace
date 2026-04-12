@@ -17,12 +17,12 @@
 import { Aptos, AptosConfig, Network } from '@aptos-labs/ts-sdk';
 
 // 合约地址配置
-const CONTRACT_ADDRESS = process.env.VITE_CONTRACT_ADDRESS || '0x1';
+const CONTRACT_ADDRESS = import.meta.env.VITE_CONTRACT_ADDRESS || '0x1';
 const MODULE_AD_MATCHING = 'AdMatching';
 
 // Aptos客户端配置
 const config = new AptosConfig({
-  network: (process.env.VITE_APTOS_NETWORK as Network) || Network.TESTNET,
+  network: (import.meta.env.VITE_APTOS_NETWORK as Network) || Network.TESTNET,
 });
 export const aptos = new Aptos(config);
 
