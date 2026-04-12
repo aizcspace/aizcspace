@@ -16,6 +16,7 @@ import (
 
 	"gaas-platform/backend/internal/admin"
 	"gaas-platform/backend/internal/auth"
+	"gaas-platform/backend/internal/gateway"
 	"gaas-platform/backend/internal/auth/jwt"
 	"gaas-platform/backend/internal/auth/keycloak"
 	userrepo "gaas-platform/backend/internal/user/repository"
@@ -344,6 +345,50 @@ func main() {
 		{
 			ecommerce.GET("/products", authHandler.ListProducts)
 			ecommerce.POST("/orders", jwt.Middleware(jwtValidator), authHandler.CreateEcommerceOrder)
+		}
+
+		// AI Gateway routes (BIFROST integration)
+		ai := v1.Group("/ai")
+		{
+			// Initialize gateway module
+			bifrostURL := getEnv("BIFROST_URL", "http://gaas-bifrost-gateway.gaas-platform.svc.cluster.local:8080")
+			gwModule := gateway.NewModule(db, nil, &gateway.ModuleConfig{BifrostURL: bifrostURL})
+
+			// Health check (public)
+			ai.GET("/health", gwModule.HealthHandler())
+
+			// Models list (public)
+			ai.GET("/models", gwModule.ListModelsHandler())
+
+			// Chat completions (requires API Key + rate limiting)
+			ai.POST("/chat/completions", gwModule.APIKeyMiddleware(), gwModule.RateLimitMiddleware(), gwModule.ChatCompletionsHandler())
+
+			// Embeddings (requires API Key + rate limiting)
+			ai.POST("/embeddings", gwModule.APIKeyMiddleware(), gwModule.RateLimitMiddleware(), gwModule.EmbeddingsHandler())
+
+			// MCP endpoints
+			if gwModule.MCPGateway != nil {
+				mcp := ai.Group("/mcp")
+				{
+					mcp.GET("/tools", gwModule.ListToolsHandler())
+					mcp.POST("/invoke", gwModule.InvokeToolHandler())
+					mcp.POST("/sessions", gwModule.CreateSessionHandler())
+				}
+			}
+
+			// API Key management (requires user authentication)
+			if gwModule.KeyManager != nil {
+				keys := ai.Group("/keys")
+				keys.Use(jwt.Middleware(jwtValidator))
+				{
+					keys.POST("", gwModule.CreateKeyHandler())
+					keys.GET("", gwModule.ListKeysHandler())
+					keys.GET("/:id", gwModule.GetKeyHandler())
+					keys.PUT("/:id", gwModule.UpdateKeyHandler())
+					keys.DELETE("/:id", gwModule.RevokeKeyHandler())
+					keys.POST("/:id/rotate", gwModule.RotateKeyHandler())
+				}
+			}
 		}
 
 		// Admin routes

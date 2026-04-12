@@ -420,19 +420,56 @@ func (r *Router) registerAuthRoutes(group *gin.RouterGroup) error {
 	return nil
 }
 
-// registerGatewayRoutes registers gateway routes
+// registerGatewayRoutes registers AI Gateway routes
+// Provides AI model access with virtual API Key authentication
 func (r *Router) registerGatewayRoutes(group *gin.RouterGroup) error {
-	// Load BIFROST_URL from environment variable, fallback to localhost for development
+	// Load BIFROST_URL from environment variable, fallback to internal service
 	bifrostURL := os.Getenv("BIFROST_URL")
 	if bifrostURL == "" {
-		bifrostURL = "http://localhost:7080"
+		bifrostURL = "http://gaas-bifrost-gateway.gaas-platform.svc.cluster.local:8080"
 	}
 
 	module := gateway.NewModule(r.db, nil, &gateway.ModuleConfig{BifrostURL: bifrostURL})
 
-	// Gateway middleware is applied to specific routes
-	// For now, just register any gateway-specific admin routes
-	module.RegisterRoutes(group)
+	// AI Gateway routes under /ai prefix
+	ai := group.Group("/ai")
+	{
+		// Health check (public)
+		ai.GET("/health", module.HealthHandler())
+
+		// Models list (public)
+		ai.GET("/models", module.ListModelsHandler())
+
+		// Chat completions (requires API Key + rate limiting)
+		ai.POST("/chat/completions", module.APIKeyMiddleware(), module.RateLimitMiddleware(), module.ChatCompletionsHandler())
+
+		// Embeddings (requires API Key + rate limiting)
+		ai.POST("/embeddings", module.APIKeyMiddleware(), module.RateLimitMiddleware(), module.EmbeddingsHandler())
+
+		// MCP endpoints
+		if module.MCPGateway != nil {
+			mcp := ai.Group("/mcp")
+			{
+				mcp.GET("/tools", module.ListToolsHandler())
+				mcp.POST("/invoke", module.InvokeToolHandler())
+				mcp.POST("/sessions", module.CreateSessionHandler())
+			}
+		}
+
+		// API Key management (requires user authentication)
+		if module.KeyManager != nil {
+			keys := ai.Group("/keys")
+			keys.Use(module.AuthMiddleware())
+			{
+				keys.POST("", module.CreateKeyHandler())
+				keys.GET("", module.ListKeysHandler())
+				keys.GET("/:id", module.GetKeyHandler())
+				keys.PUT("/:id", module.UpdateKeyHandler())
+				keys.DELETE("/:id", module.RevokeKeyHandler())
+				keys.POST("/:id/rotate", module.RotateKeyHandler())
+			}
+		}
+	}
 
 	return nil
 }
