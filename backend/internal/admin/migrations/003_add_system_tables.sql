@@ -146,3 +146,230 @@ INSERT INTO monitoring_logs (service, level, message, metadata) VALUES
 ('admin-api', 'info', 'System startup completed', '{"version": "1.0.0"}'::jsonb),
 ('database', 'info', 'Database connection established', '{"host": "localhost"}'::jsonb)
 ON CONFLICT DO NOTHING;
+
+-- WAF Rules table
+CREATE TABLE IF NOT EXISTS waf_rules (
+    id BIGSERIAL PRIMARY KEY,
+    name VARCHAR(256) NOT NULL,
+    type VARCHAR(32) NOT NULL,
+    pattern VARCHAR(512),
+    action VARCHAR(16) DEFAULT 'block',
+    status VARCHAR(16) DEFAULT 'active',
+    priority INT DEFAULT 0,
+    description TEXT,
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_waf_rules_type ON waf_rules(type);
+CREATE INDEX IF NOT EXISTS idx_waf_rules_status ON waf_rules(status);
+
+-- Pricing table
+CREATE TABLE IF NOT EXISTS pricing (
+    id BIGSERIAL PRIMARY KEY,
+    name VARCHAR(256) NOT NULL,
+    service_type VARCHAR(32) NOT NULL,
+    tier VARCHAR(32) DEFAULT 'basic',
+    price FLOAT DEFAULT 0,
+    currency VARCHAR(8) DEFAULT 'AIZC',
+    unit VARCHAR(32) DEFAULT 'per_call',
+    limits JSONB,
+    features JSONB,
+    status VARCHAR(16) DEFAULT 'active',
+    version INT DEFAULT 1,
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_pricing_type ON pricing(service_type);
+CREATE INDEX IF NOT EXISTS idx_pricing_tier ON pricing(tier);
+
+-- Pricing versions table
+CREATE TABLE IF NOT EXISTS pricing_versions (
+    id BIGSERIAL PRIMARY KEY,
+    pricing_id BIGINT REFERENCES pricing(id),
+    version INT NOT NULL,
+    price FLOAT,
+    limits JSONB,
+    created_at TIMESTAMP DEFAULT NOW()
+);
+
+-- Transactions table
+CREATE TABLE IF NOT EXISTS transactions (
+    id BIGSERIAL PRIMARY KEY,
+    user_id VARCHAR(64),
+    type VARCHAR(32) NOT NULL,
+    amount FLOAT DEFAULT 0,
+    currency VARCHAR(8) DEFAULT 'AIZC',
+    status VARCHAR(16) DEFAULT 'pending',
+    reference_id VARCHAR(128),
+    description TEXT,
+    completed_at TIMESTAMP,
+    created_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_transactions_user ON transactions(user_id);
+CREATE INDEX IF NOT EXISTS idx_transactions_type ON transactions(type);
+CREATE INDEX IF NOT EXISTS idx_transactions_status ON transactions(status);
+
+-- Wallets table
+CREATE TABLE IF NOT EXISTS wallets (
+    id VARCHAR(64) PRIMARY KEY,
+    user_id VARCHAR(64),
+    type VARCHAR(16) DEFAULT 'aizc',
+    balance FLOAT DEFAULT 0,
+    frozen FLOAT DEFAULT 0,
+    address VARCHAR(128),
+    status VARCHAR(16) DEFAULT 'active',
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_wallets_user ON wallets(user_id);
+CREATE INDEX IF NOT EXISTS idx_wallets_type ON wallets(type);
+
+-- Talent candidates table
+CREATE TABLE IF NOT EXISTS talent_candidates (
+    id VARCHAR(64) PRIMARY KEY,
+    user_id VARCHAR(64),
+    name VARCHAR(256),
+    title VARCHAR(256),
+    bio TEXT,
+    skills JSONB,
+    experience INT DEFAULT 0,
+    hourly_rate FLOAT DEFAULT 0,
+    currency VARCHAR(8) DEFAULT 'AIZC',
+    status VARCHAR(16) DEFAULT 'active',
+    rating FLOAT DEFAULT 0,
+    projects INT DEFAULT 0,
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_talent_candidates_user ON talent_candidates(user_id);
+CREATE INDEX IF NOT EXISTS idx_talent_candidates_status ON talent_candidates(status);
+
+-- Talent jobs table
+CREATE TABLE IF NOT EXISTS talent_jobs (
+    id BIGSERIAL PRIMARY KEY,
+    employer_id VARCHAR(64),
+    title VARCHAR(512) NOT NULL,
+    description TEXT,
+    requirements TEXT,
+    skills JSONB,
+    budget FLOAT DEFAULT 0,
+    currency VARCHAR(8) DEFAULT 'AIZC',
+    status VARCHAR(16) DEFAULT 'open',
+    views INT DEFAULT 0,
+    applications INT DEFAULT 0,
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_talent_jobs_employer ON talent_jobs(employer_id);
+CREATE INDEX IF NOT EXISTS idx_talent_jobs_status ON talent_jobs(status);
+
+-- Talent applications table
+CREATE TABLE IF NOT EXISTS talent_applications (
+    id BIGSERIAL PRIMARY KEY,
+    job_id BIGINT REFERENCES talent_jobs(id),
+    candidate_id VARCHAR(64),
+    cover_letter TEXT,
+    proposed_rate FLOAT DEFAULT 0,
+    currency VARCHAR(8) DEFAULT 'AIZC',
+    status VARCHAR(16) DEFAULT 'pending',
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_talent_applications_job ON talent_applications(job_id);
+CREATE INDEX IF NOT EXISTS idx_talent_applications_candidate ON talent_applications(candidate_id);
+
+-- AIZC datasets table
+CREATE TABLE IF NOT EXISTS aizc_datasets (
+    id VARCHAR(64) PRIMARY KEY,
+    name VARCHAR(256) NOT NULL,
+    description TEXT,
+    type VARCHAR(32) DEFAULT 'training',
+    format VARCHAR(32) DEFAULT 'json',
+    size BIGINT DEFAULT 0,
+    records BIGINT DEFAULT 0,
+    source VARCHAR(256),
+    status VARCHAR(16) DEFAULT 'active',
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_aizc_datasets_type ON aizc_datasets(type);
+CREATE INDEX IF NOT EXISTS idx_aizc_datasets_status ON aizc_datasets(status);
+
+-- AIZC indexes table
+CREATE TABLE IF NOT EXISTS aizc_indexes (
+    id VARCHAR(64) PRIMARY KEY,
+    name VARCHAR(256) NOT NULL,
+    type VARCHAR(32) DEFAULT 'faiss',
+    dimensions INT DEFAULT 768,
+    vectors BIGINT DEFAULT 0,
+    status VARCHAR(16) DEFAULT 'active',
+    last_built_at TIMESTAMP,
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_aizc_indexes_type ON aizc_indexes(type);
+
+-- AIZC jobs table
+CREATE TABLE IF NOT EXISTS aizc_jobs (
+    id VARCHAR(64) PRIMARY KEY,
+    name VARCHAR(256) NOT NULL,
+    type VARCHAR(32) NOT NULL,
+    status VARCHAR(16) DEFAULT 'pending',
+    progress FLOAT DEFAULT 0,
+    dataset_id VARCHAR(64),
+    config JSONB,
+    result JSONB,
+    error TEXT,
+    started_at TIMESTAMP,
+    completed_at TIMESTAMP,
+    created_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_aizc_jobs_type ON aizc_jobs(type);
+CREATE INDEX IF NOT EXISTS idx_aizc_jobs_status ON aizc_jobs(status);
+
+-- External connectors table
+CREATE TABLE IF NOT EXISTS external_connectors (
+    id VARCHAR(64) PRIMARY KEY,
+    name VARCHAR(256) NOT NULL,
+    type VARCHAR(32) DEFAULT 'rest',
+    base_url VARCHAR(512),
+    auth_type VARCHAR(32) DEFAULT 'none',
+    status VARCHAR(16) DEFAULT 'active',
+    last_used_at TIMESTAMP,
+    created_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_external_connectors_type ON external_connectors(type);
+CREATE INDEX IF NOT EXISTS idx_external_connectors_status ON external_connectors(status);
+
+-- Gateway configs table
+CREATE TABLE IF NOT EXISTS gateway_configs (
+    id BIGSERIAL PRIMARY KEY,
+    key VARCHAR(128) NOT NULL UNIQUE,
+    value TEXT,
+    category VARCHAR(32),
+    description TEXT,
+    updated_by VARCHAR(64),
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_gateway_configs_category ON gateway_configs(category);
+
+-- Insert default gateway configs
+INSERT INTO gateway_configs (key, value, category, description) VALUES
+('rate_limit', '1000', 'limits', 'Requests per minute per user'),
+('timeout', '30', 'limits', 'Request timeout in seconds'),
+('max_body_size', '10MB', 'limits', 'Maximum request body size'),
+('cache_ttl', '300', 'cache', 'Cache TTL in seconds')
+ON CONFLICT (key) DO NOTHING;

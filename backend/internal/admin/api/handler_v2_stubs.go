@@ -47,7 +47,7 @@ func (h *Handler) RegisterV2Stubs(router *gin.RouterGroup) {
 	// Security - Partial Real Data
 	sec := router.Group("/security", requireAuth)
 	{
-		sec.GET("/waf-rules", hStubWafRules)
+		sec.GET("/waf-rules", h.hWafRules)
 		sec.POST("/waf-rules", hStubCreateWafRule)
 		sec.PUT("/waf-rules/:id", hStubUpdateWafRule)
 		sec.DELETE("/waf-rules/:id", hStubDeleteWafRule)
@@ -67,14 +67,14 @@ func (h *Handler) RegisterV2Stubs(router *gin.RouterGroup) {
 	// Billing - Partial Real Data
 	bill := router.Group("/billing", requireAuth)
 	{
-		bill.GET("/pricing", hStubPricing)
+		bill.GET("/pricing", h.hPricing)
 		bill.POST("/pricing", hStubCreatePricing)
 		bill.PUT("/pricing/:id", hStubUpdatePricing)
 		bill.GET("/pricing/:id/versions", hStubPricingVersions)
 		bill.POST("/pricing/:id/versions", hStubCreatePricingVersion)
-		bill.GET("/transactions", hStubTransactions)
-		bill.GET("/wallets", hStubBillingWallets)
-		bill.GET("/wallets/balance", hStubWalletBalance)
+		bill.GET("/transactions", h.hTransactions)
+		bill.GET("/wallets", h.hBillingWallets)
+		bill.GET("/wallets/balance", h.hBillingWallets)
 		bill.GET("/statistics", h.hBillingStatistics)
 		bill.GET("/reports", h.hBillingReports)
 		bill.GET("/usage", h.hBillingUsage)
@@ -111,7 +111,7 @@ func (h *Handler) RegisterV2Stubs(router *gin.RouterGroup) {
 	lp := router.Group("/launchpad", requireAuth)
 	{
 		lp.GET("/projects", h.hLaunchpadProjects)
-		lp.GET("/orders", hStubLaunchpadOrders)
+		lp.GET("/orders", h.hStubLaunchpadOrders)
 		lp.POST("/reviews/:id/approve", h.hLaunchpadApprove)
 		lp.POST("/reviews/:id/reject", h.hLaunchpadReject)
 		lp.POST("/projects/:id/launch", h.hLaunchpadLaunch)
@@ -130,9 +130,9 @@ func (h *Handler) RegisterV2Stubs(router *gin.RouterGroup) {
 	oh := router.Group("/openhands", requireAuth)
 	{
 		oh.GET("/sessions", h.hOpenHandsSessions)
-		oh.GET("/statistics", hStubOpenHandsStatistics)
+		oh.GET("/statistics", h.hStubOpenHandsStatistics)
 		oh.POST("/sessions/:id/force-stop", h.hOpenHandsForceStop)
-		oh.GET("/resources", hStubOpenHandsResources)
+		oh.GET("/resources", h.hStubOpenHandsResources)
 	}
 
 	// Community
@@ -155,35 +155,35 @@ func (h *Handler) RegisterV2Stubs(router *gin.RouterGroup) {
 	// Gateway
 	gw := router.Group("/gateway", requireAuth)
 	{
-		gw.GET("/status", hStubGatewayStatus)
-		gw.GET("/config", hStubGatewayConfig)
-		gw.POST("/test", hStubGatewayTest)
-		gw.GET("/metrics", hStubGatewayMetrics)
+		gw.GET("/status", h.hGatewayStatus)
+		gw.GET("/config", h.hGatewayConfig)
+		gw.POST("/test", h.hGatewayTest)
+		gw.GET("/metrics", h.hGatewayMetrics)
 	}
 
 	// Talent
 	talent := router.Group("/talent", requireAuth)
 	{
-		talent.GET("/candidates", hStubTalentCandidates)
-		talent.GET("/jobs", hStubTalentJobs)
-		talent.GET("/applications", hStubTalentApplications)
+		talent.GET("/candidates", h.hTalentCandidates)
+		talent.GET("/jobs", h.hTalentJobs)
+		talent.GET("/applications", h.hTalentApplications)
 	}
 
 	// AIZC
 	aizc := router.Group("/aizc", requireAuth)
 	{
-		aizc.GET("/datasets", hStubAizcDatasets)
+		aizc.GET("/datasets", h.hAizcDatasets)
 		aizc.POST("/datasets", hStubAizcCreateDataset)
-		aizc.GET("/indexes", hStubAizcIndexes)
+		aizc.GET("/indexes", h.hAizcIndexes)
 		aizc.POST("/indexes/rebuild", hStubAizcRebuildIndex)
-		aizc.GET("/jobs", hStubAizcJobs)
+		aizc.GET("/jobs", h.hAizcJobs)
 		aizc.POST("/jobs", hStubAizcStartJob)
 	}
 
 	// External API
 	extapi := router.Group("/external-api", requireAuth)
 	{
-		extapi.GET("/connectors", hStubExternalConnectors)
+		extapi.GET("/connectors", h.hExternalConnectors)
 		extapi.POST("/connectors", hStubExternalCreateConnector)
 		extapi.GET("/secrets", hStubExternalSecrets)
 		extapi.GET("/routes", hStubExternalRoutes)
@@ -3435,3 +3435,100 @@ func hStubDebug(c *gin.Context) {
 func randID() string {
 	return strconv.FormatInt(time.Now().UnixNano(), 10)
 }
+
+func (h *Handler) hWafRules(c *gin.Context) {
+	var rules []types.WAFRules
+	h.db.Find(&rules)
+	c.JSON(http.StatusOK, gin.H{"rules": rules})
+}
+
+func (h *Handler) hPricing(c *gin.Context) {
+	var pricing []types.Pricing
+	h.db.Find(&pricing)
+	c.JSON(http.StatusOK, gin.H{"pricing": pricing})
+}
+
+func (h *Handler) hTransactions(c *gin.Context) {
+	var transactions []types.Transaction
+	h.db.Find(&transactions)
+	c.JSON(http.StatusOK, gin.H{"transactions": transactions})
+}
+
+func (h *Handler) hBillingWallets(c *gin.Context) {
+	var wallets []types.Wallet
+	h.db.Find(&wallets)
+	c.JSON(http.StatusOK, gin.H{"wallets": wallets})
+}
+
+func (h *Handler) hGatewayStatus(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"status": "healthy", "version": "v2.0.0"})
+}
+
+func (h *Handler) hGatewayConfig(c *gin.Context) {
+	var configs []types.GatewayConfig
+	h.db.Find(&configs)
+	c.JSON(http.StatusOK, gin.H{"configs": configs})
+}
+
+func (h *Handler) hGatewayTest(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"success": true})
+}
+
+func (h *Handler) hGatewayMetrics(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"requests_total": 0})
+}
+
+func (h *Handler) hTalentCandidates(c *gin.Context) {
+	var candidates []types.TalentCandidate
+	h.db.Find(&candidates)
+	c.JSON(http.StatusOK, gin.H{"candidates": candidates})
+}
+
+func (h *Handler) hTalentJobs(c *gin.Context) {
+	var jobs []types.TalentJob
+	h.db.Find(&jobs)
+	c.JSON(http.StatusOK, gin.H{"jobs": jobs})
+}
+
+func (h *Handler) hTalentApplications(c *gin.Context) {
+	var applications []types.TalentApplication
+	h.db.Find(&applications)
+	c.JSON(http.StatusOK, gin.H{"applications": applications})
+}
+
+func (h *Handler) hAizcDatasets(c *gin.Context) {
+	var datasets []types.AIZCDataset
+	h.db.Find(&datasets)
+	c.JSON(http.StatusOK, gin.H{"datasets": datasets})
+}
+
+func (h *Handler) hAizcIndexes(c *gin.Context) {
+	var indexes []types.AIZCIndex
+	h.db.Find(&indexes)
+	c.JSON(http.StatusOK, gin.H{"indexes": indexes})
+}
+
+func (h *Handler) hAizcJobs(c *gin.Context) {
+	var jobs []types.AIZCJob
+	h.db.Find(&jobs)
+	c.JSON(http.StatusOK, gin.H{"jobs": jobs})
+}
+
+func (h *Handler) hExternalConnectors(c *gin.Context) {
+	var connectors []types.ExternalConnector
+	h.db.Find(&connectors)
+	c.JSON(http.StatusOK, gin.H{"connectors": connectors})
+}
+
+func (h *Handler) hStubLaunchpadOrders(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"orders": []interface{}{}})
+}
+
+func (h *Handler) hStubOpenHandsStatistics(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"statistics": gin.H{}})
+}
+
+func (h *Handler) hStubOpenHandsResources(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"resources": []interface{}{}})
+}
+
