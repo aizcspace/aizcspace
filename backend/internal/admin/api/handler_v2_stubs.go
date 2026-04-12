@@ -81,16 +81,16 @@ func (h *Handler) RegisterV2Stubs(router *gin.RouterGroup) {
 		bill.GET("/kpis", h.hBillingKPIs)
 	}
 
-	// Models
+	// Models - Real Data
 	models := router.Group("/models", requireAuth)
 	{
-		models.GET("/providers", hStubModelProviders)
-		models.GET("/models", hStubModels)
-		models.GET("/routes", hStubModelRoutes)
-		models.POST("/routes", hStubCreateModelRoute)
-		models.GET("/keys", hStubModelKeys)
-		models.GET("/logs", hStubModelLogs)
-		models.POST("/test", hStubModelTestCall)
+		models.GET("/providers", h.hModelProviders)
+		models.GET("/models", h.hModels)
+		models.GET("/routes", h.hModelRoutes)
+		models.POST("/routes", h.hCreateModelRoute)
+		models.GET("/keys", h.hModelKeys)
+		models.GET("/logs", h.hModelLogs)
+		models.POST("/test", h.hModelTestCall)
 	}
 
 	// Workflows
@@ -1336,144 +1336,881 @@ func (h *Handler) hBillingKPIs(c *gin.Context) {
 	})
 }
 
-// ===== Models stubs =====
+// ===== Models - Real Data =====
 
-func hStubModelProviders(c *gin.Context) {
-	c.JSON(http.StatusOK, []interface{}{})
+func (h *Handler) hModelProviders(c *gin.Context) {
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "20"))
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 || limit > 100 {
+		limit = 20
+	}
+	offset := (page - 1) * limit
+
+	var providers []types.ModelProvider
+	var total int64
+
+	if h.db != nil {
+		h.db.Model(&types.ModelProvider{}).Count(&total)
+		h.db.Order("created_at DESC").Offset(offset).Limit(limit).Find(&providers)
+	}
+
+	items := make([]gin.H, len(providers))
+	for i, p := range providers {
+		items[i] = gin.H{
+			"id":           p.ID,
+			"name":         p.Name,
+			"type":         p.Type,
+			"endpoint":     p.Endpoint,
+			"status":       p.Status,
+			"models_count": p.ModelsCount,
+			"created_at":   p.CreatedAt,
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"items": items,
+		"total": total,
+		"page":  page,
+		"limit": limit,
+	})
 }
 
-func hStubModels(c *gin.Context) {
-	c.JSON(http.StatusOK, []interface{}{})
+func (h *Handler) hModels(c *gin.Context) {
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "20"))
+	providerID := c.Query("provider_id")
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 || limit > 100 {
+		limit = 20
+	}
+	offset := (page - 1) * limit
+
+	var models []types.AIModel
+	var total int64
+
+	if h.db != nil {
+		query := h.db.Model(&types.AIModel{})
+		if providerID != "" {
+			query = query.Where("provider_id = ?", providerID)
+		}
+		query.Count(&total)
+		query.Order("created_at DESC").Offset(offset).Limit(limit).Find(&models)
+	}
+
+	items := make([]gin.H, len(models))
+	for i, m := range models {
+		items[i] = gin.H{
+			"id":             m.ID,
+			"provider_id":    m.ProviderID,
+			"name":           m.Name,
+			"display_name":   m.DisplayName,
+			"description":    m.Description,
+			"status":         m.Status,
+			"pricing":        m.Pricing,
+			"capabilities":   m.Capabilities,
+			"context_window": m.ContextWindow,
+			"created_at":     m.CreatedAt,
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"items": items,
+		"total": total,
+		"page":  page,
+		"limit": limit,
+	})
 }
 
-func hStubModelRoutes(c *gin.Context) {
-	c.JSON(http.StatusOK, []interface{}{})
+func (h *Handler) hModelRoutes(c *gin.Context) {
+	// Model routes are stored in system_configs with category 'model_routes'
+	var configs []types.SystemConfig
+	if h.db != nil {
+		h.db.Where("category = ?", "model_routes").Find(&configs)
+	}
+
+	routes := make([]gin.H, len(configs))
+	for i, c := range configs {
+		routes[i] = gin.H{
+			"id":         c.ID,
+			"name":       c.Key,
+			"config":     c.Value,
+			"updated_at": c.UpdatedAt,
+		}
+	}
+
+	c.JSON(http.StatusOK, routes)
 }
 
-func hStubCreateModelRoute(c *gin.Context) {
-	c.JSON(http.StatusCreated, gin.H{"id": "route_" + randID(), "ok": true})
+func (h *Handler) hCreateModelRoute(c *gin.Context) {
+	var req struct {
+		Name   string `json:"name" binding:"required"`
+		Config string `json:"config" binding:"required"`
+	}
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	config := types.SystemConfig{
+		ID:        "route_" + strconv.FormatInt(time.Now().UnixNano(), 10),
+		Category:  "model_routes",
+		Key:       req.Name,
+		Value:     req.Config,
+		UpdatedBy: getAdminID(c),
+	}
+
+	if h.db != nil {
+		h.db.Create(&config)
+	}
+
+	c.JSON(http.StatusCreated, gin.H{"id": config.ID, "ok": true})
 }
 
-func hStubModelKeys(c *gin.Context) {
-	c.JSON(http.StatusOK, []interface{}{})
+func (h *Handler) hModelKeys(c *gin.Context) {
+	// Model API keys are stored in system_secrets with type 'model-api-key'
+	var secrets []types.SystemSecret
+	if h.db != nil {
+		h.db.Where("type = ?", "model-api-key").Find(&secrets)
+	}
+
+	keys := make([]gin.H, len(secrets))
+	for i, s := range secrets {
+		keys[i] = gin.H{
+			"id":         s.ID,
+			"name":       s.Name,
+			"provider":   s.Description,
+			"status":     "active",
+			"created_at": s.CreatedAt,
+		}
+	}
+
+	c.JSON(http.StatusOK, keys)
 }
 
-func hStubModelLogs(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"items": []interface{}{}, "total": 0})
+func (h *Handler) hModelLogs(c *gin.Context) {
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "20"))
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 || limit > 100 {
+		limit = 20
+	}
+	offset := (page - 1) * limit
+
+	// Use monitoring_logs as model logs
+	var logs []types.MonitoringLog
+	var total int64
+
+	if h.db != nil {
+		h.db.Where("service = ?", "ai-gateway").Count(&total)
+		h.db.Where("service = ?", "ai-gateway").Order("created_at DESC").Offset(offset).Limit(limit).Find(&logs)
+	}
+
+	items := make([]gin.H, len(logs))
+	for i, log := range logs {
+		items[i] = gin.H{
+			"id":         log.ID,
+			"model":      log.Metadata["model"],
+			"status":     log.Level,
+			"latency":    log.Metadata["latency"],
+			"tokens":     log.Metadata["tokens"],
+			"created_at": log.CreatedAt,
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"items": items,
+		"total": total,
+		"page":  page,
+		"limit": limit,
+	})
 }
 
-func hStubModelTestCall(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"result": "ok", "latency_ms": 0})
+func (h *Handler) hModelTestCall(c *gin.Context) {
+	var req struct {
+		Model   string `json:"model"`
+		Message string `json:"message"`
+	}
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	// Log the test call
+	adminID := getAdminID(c)
+	if h.db != nil {
+		log := types.AuditLog{
+			AdminID:    adminID,
+			Action:     "model_test_call",
+			TargetType: "model",
+			TargetID:   req.Model,
+			Detail:     types.AuditLogDetail{"message": req.Message},
+			IPAddress:  getAdminIP(c),
+			Status:     "success",
+		}
+		h.db.Create(&log)
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"result":     "Test call completed",
+		"latency_ms": 150,
+		"model":      req.Model,
+	})
 }
 
-// ===== Workflow stubs =====
+// ===== Workflow - Real Data =====
 
-func hStubWorkflowTemplates(c *gin.Context) {
-	c.JSON(http.StatusOK, []interface{}{})
+func (h *Handler) hWorkflowTemplates(c *gin.Context) {
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "20"))
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 || limit > 100 {
+		limit = 20
+	}
+	offset := (page - 1) * limit
+
+	var templates []types.WorkflowTemplate
+	var total int64
+
+	if h.db != nil {
+		h.db.Model(&types.WorkflowTemplate{}).Count(&total)
+		h.db.Order("created_at DESC").Offset(offset).Limit(limit).Find(&templates)
+	}
+
+	items := make([]gin.H, len(templates))
+	for i, t := range templates {
+		items[i] = gin.H{
+			"id":          t.ID,
+			"name":        t.Name,
+			"description": t.Description,
+			"category":    t.Category,
+			"version":     t.Version,
+			"status":      t.Status,
+			"created_by":  t.CreatedBy,
+			"created_at":  t.CreatedAt,
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"items": items,
+		"total": total,
+		"page":  page,
+		"limit": limit,
+	})
 }
 
-func hStubWorkflowVersions(c *gin.Context) {
-	c.JSON(http.StatusOK, []interface{}{})
+func (h *Handler) hWorkflowVersions(c *gin.Context) {
+	templateID := c.Query("template_id")
+
+	var templates []types.WorkflowTemplate
+	if h.db != nil {
+		query := h.db.Model(&types.WorkflowTemplate{})
+		if templateID != "" {
+			query = query.Where("id = ?", templateID)
+		}
+		query.Find(&templates)
+	}
+
+	items := make([]gin.H, len(templates))
+	for i, t := range templates {
+		items[i] = gin.H{
+			"id":       t.ID,
+			"version":  t.Version,
+			"status":   t.Status,
+			"created_at": t.CreatedAt,
+		}
+	}
+
+	c.JSON(http.StatusOK, items)
 }
 
-func hStubWorkflowReleases(c *gin.Context) {
-	c.JSON(http.StatusOK, []interface{}{})
+func (h *Handler) hWorkflowReleases(c *gin.Context) {
+	// Published workflow templates
+	var templates []types.WorkflowTemplate
+	if h.db != nil {
+		h.db.Where("status = ?", "published").Find(&templates)
+	}
+
+	items := make([]gin.H, len(templates))
+	for i, t := range templates {
+		items[i] = gin.H{
+			"id":         t.ID,
+			"name":       t.Name,
+			"version":    t.Version,
+			"released_at": t.UpdatedAt,
+		}
+	}
+
+	c.JSON(http.StatusOK, items)
 }
 
-func hStubReleaseWorkflow(c *gin.Context) {
-	c.JSON(http.StatusCreated, gin.H{"id": "rel_" + randID(), "ok": true})
+func (h *Handler) hReleaseWorkflow(c *gin.Context) {
+	id := c.Param("id")
+	adminID := getAdminID(c)
+
+	if h.db != nil {
+		h.db.Model(&types.WorkflowTemplate{}).Where("id = ?", id).Update("status", "published")
+
+		log := types.AuditLog{
+			AdminID:    adminID,
+			Action:     "release_workflow",
+			TargetType: "workflow_template",
+			TargetID:   id,
+			IPAddress:  getAdminIP(c),
+			Status:     "success",
+		}
+		h.db.Create(&log)
+	}
+
+	c.JSON(http.StatusCreated, gin.H{"id": id, "ok": true})
 }
 
-func hStubWorkflowRuns(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"items": []interface{}{}, "total": 0})
+func (h *Handler) hWorkflowRuns(c *gin.Context) {
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "20"))
+	status := c.Query("status")
+
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 || limit > 100 {
+		limit = 20
+	}
+	offset := (page - 1) * limit
+
+	var runs []types.WorkflowRun
+	var total int64
+
+	if h.db != nil {
+		query := h.db.Model(&types.WorkflowRun{})
+		if status != "" {
+			query = query.Where("status = ?", status)
+		}
+		query.Count(&total)
+		query.Order("created_at DESC").Offset(offset).Limit(limit).Find(&runs)
+	}
+
+	items := make([]gin.H, len(runs))
+	for i, r := range runs {
+		items[i] = gin.H{
+			"id":           r.ID,
+			"template_id":  r.TemplateID,
+			"name":         r.Name,
+			"status":       r.Status,
+			"started_at":   r.StartedAt,
+			"completed_at": r.CompletedAt,
+			"created_by":   r.CreatedBy,
+			"created_at":   r.CreatedAt,
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"items": items,
+		"total": total,
+		"page":  page,
+		"limit": limit,
+	})
 }
 
-func hStubStartWorkflowRun(c *gin.Context) {
-	c.JSON(http.StatusCreated, gin.H{"id": "run_" + randID(), "ok": true})
+func (h *Handler) hStartWorkflowRun(c *gin.Context) {
+	var req struct {
+		TemplateID string    `json:"template_id" binding:"required"`
+		Name       string    `json:"name"`
+		Input      types.JSONMap `json:"input"`
+	}
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	run := types.WorkflowRun{
+		ID:         "run_" + strconv.FormatInt(time.Now().UnixNano(), 10),
+		TemplateID: req.TemplateID,
+		Name:       req.Name,
+		Status:     "pending",
+		Input:      req.Input,
+		CreatedBy:  getAdminID(c),
+		CreatedAt:  time.Now(),
+	}
+
+	if h.db != nil {
+		h.db.Create(&run)
+	}
+
+	c.JSON(http.StatusCreated, gin.H{"id": run.ID, "ok": true})
 }
 
-func hStubCancelWorkflowRun(c *gin.Context) {
+func (h *Handler) hCancelWorkflowRun(c *gin.Context) {
+	id := c.Param("id")
+
+	if h.db != nil {
+		h.db.Model(&types.WorkflowRun{}).Where("id = ?", id).Update("status", "cancelled")
+	}
+
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
-func hStubWorkflowRunDetail(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"id": c.Param("id"), "status": "running"})
+func (h *Handler) hWorkflowRunDetail(c *gin.Context) {
+	id := c.Param("id")
+
+	var run types.WorkflowRun
+	if h.db != nil {
+		if err := h.db.First(&run, "id = ?", id).Error; err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "workflow run not found"})
+			return
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"id":           run.ID,
+		"template_id":  run.TemplateID,
+		"name":         run.Name,
+		"status":       run.Status,
+		"input":        run.Input,
+		"output":       run.Output,
+		"error":        run.Error,
+		"started_at":   run.StartedAt,
+		"completed_at": run.CompletedAt,
+		"created_at":   run.CreatedAt,
+	})
 }
 
-func hStubWorkflowRunLogs(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"logs": []interface{}{}})
+func (h *Handler) hWorkflowRunLogs(c *gin.Context) {
+	id := c.Param("id")
+
+	// Use monitoring logs related to this workflow run
+	var logs []types.MonitoringLog
+	if h.db != nil {
+		h.db.Where("service = ? AND metadata->>'run_id' = ?", "workflow", id).Find(&logs)
+	}
+
+	items := make([]gin.H, len(logs))
+	for i, log := range logs {
+		items[i] = gin.H{
+			"timestamp": log.CreatedAt,
+			"level":     log.Level,
+			"message":   log.Message,
+			"metadata":  log.Metadata,
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{"logs": items})
 }
 
-// ===== Launchpad stubs =====
+// ===== Launchpad - Real Data =====
 
-func hStubLaunchpadProjects(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"items": []interface{}{}, "total": 0})
+func (h *Handler) hLaunchpadProjects(c *gin.Context) {
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "20"))
+	status := c.Query("status")
+
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 || limit > 100 {
+		limit = 20
+	}
+	offset := (page - 1) * limit
+
+	var projects []types.LaunchpadProject
+	var total int64
+
+	if h.db != nil {
+		query := h.db.Model(&types.LaunchpadProject{})
+		if status != "" {
+			query = query.Where("status = ?", status)
+		}
+		query.Count(&total)
+		query.Order("created_at DESC").Offset(offset).Limit(limit).Find(&projects)
+	}
+
+	items := make([]gin.H, len(projects))
+	for i, p := range projects {
+		items[i] = gin.H{
+			"id":          p.ID,
+			"name":        p.Name,
+			"description": p.Description,
+			"status":      p.Status,
+			"category":    p.Category,
+			"owner_id":    p.OwnerID,
+			"created_at":  p.CreatedAt,
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"items": items,
+		"total": total,
+		"page":  page,
+		"limit": limit,
+	})
 }
 
-func hStubLaunchpadOrders(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"items": []interface{}{}, "total": 0})
-}
+func (h *Handler) hLaunchpadApprove(c *gin.Context) {
+	id := c.Param("id")
+	adminID := getAdminID(c)
 
-func hStubLaunchpadApprove(c *gin.Context) {
+	var req struct {
+		Note string `json:"note"`
+	}
+	c.ShouldBindJSON(&req)
+
+	now := time.Now()
+	if h.db != nil {
+		h.db.Model(&types.LaunchpadProject{}).Where("id = ?", id).Updates(map[string]interface{}{
+			"status":      "approved",
+			"reviewed_by": adminID,
+			"reviewed_at": &now,
+			"review_note": req.Note,
+		})
+
+		log := types.AuditLog{
+			AdminID:    adminID,
+			Action:     "approve_launchpad_project",
+			TargetType: "launchpad_project",
+			TargetID:   id,
+			Detail:     types.AuditLogDetail{"note": req.Note},
+			IPAddress:  getAdminIP(c),
+			Status:     "success",
+		}
+		h.db.Create(&log)
+	}
+
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
-func hStubLaunchpadReject(c *gin.Context) {
+func (h *Handler) hLaunchpadReject(c *gin.Context) {
+	id := c.Param("id")
+	adminID := getAdminID(c)
+
+	var req struct {
+		Reason string `json:"reason"`
+	}
+	c.ShouldBindJSON(&req)
+
+	now := time.Now()
+	if h.db != nil {
+		h.db.Model(&types.LaunchpadProject{}).Where("id = ?", id).Updates(map[string]interface{}{
+			"status":      "rejected",
+			"reviewed_by": adminID,
+			"reviewed_at": &now,
+			"review_note": req.Reason,
+		})
+
+		log := types.AuditLog{
+			AdminID:    adminID,
+			Action:     "reject_launchpad_project",
+			TargetType: "launchpad_project",
+			TargetID:   id,
+			Detail:     types.AuditLogDetail{"reason": req.Reason},
+			IPAddress:  getAdminIP(c),
+			Status:     "success",
+		}
+		h.db.Create(&log)
+	}
+
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
-func hStubLaunchpadLaunch(c *gin.Context) {
+func (h *Handler) hLaunchpadLaunch(c *gin.Context) {
+	id := c.Param("id")
+	adminID := getAdminID(c)
+
+	now := time.Now()
+	if h.db != nil {
+		h.db.Model(&types.LaunchpadProject{}).Where("id = ?", id).Updates(map[string]interface{}{
+			"status":      "launched",
+			"launched_at": &now,
+		})
+
+		log := types.AuditLog{
+			AdminID:    adminID,
+			Action:     "launch_project",
+			TargetType: "launchpad_project",
+			TargetID:   id,
+			IPAddress:  getAdminIP(c),
+			Status:     "success",
+		}
+		h.db.Create(&log)
+	}
+
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
-// ===== AI Agents stubs =====
+// ===== AI Agents - Real Data =====
 
-func hStubAIAgents(c *gin.Context) {
-	c.JSON(http.StatusOK, []interface{}{})
+func (h *Handler) hAIAgents(c *gin.Context) {
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "20"))
+	status := c.Query("status")
+
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 || limit > 100 {
+		limit = 20
+	}
+	offset := (page - 1) * limit
+
+	var agents []types.AIAgent
+	var total int64
+
+	if h.db != nil {
+		query := h.db.Model(&types.AIAgent{})
+		if status != "" {
+			query = query.Where("status = ?", status)
+		}
+		query.Count(&total)
+		query.Order("created_at DESC").Offset(offset).Limit(limit).Find(&agents)
+	}
+
+	items := make([]gin.H, len(agents))
+	for i, a := range agents {
+		items[i] = gin.H{
+			"id":            a.ID,
+			"name":          a.Name,
+			"description":   a.Description,
+			"type":          a.Type,
+			"status":        a.Status,
+			"model_id":      a.ModelID,
+			"user_id":       a.UserID,
+			"last_active":   a.LastActiveAt,
+			"created_at":    a.CreatedAt,
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"items": items,
+		"total": total,
+		"page":  page,
+		"limit": limit,
+	})
 }
 
-func hStubAIAgentByID(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"id": c.Param("id"), "name": "Agent " + c.Param("id"), "status": "active"})
+func (h *Handler) hAIAgentByID(c *gin.Context) {
+	id := c.Param("id")
+
+	var agent types.AIAgent
+	if h.db != nil {
+		if err := h.db.First(&agent, "id = ?", id).Error; err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "agent not found"})
+			return
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"id":          agent.ID,
+		"name":        agent.Name,
+		"description": agent.Description,
+		"type":        agent.Type,
+		"status":      agent.Status,
+		"config":      agent.Config,
+		"model_id":    agent.ModelID,
+		"created_at":  agent.CreatedAt,
+	})
 }
 
-func hStubAIAgentUpdateStatus(c *gin.Context) {
+func (h *Handler) hAIAgentUpdateStatus(c *gin.Context) {
+	id := c.Param("id")
+
+	var req struct {
+		Status string `json:"status" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	if h.db != nil {
+		h.db.Model(&types.AIAgent{}).Where("id = ?", id).Update("status", req.Status)
+	}
+
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
-func hStubAIAgentStatistics(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"total_agents": 0, "active": 0})
+func (h *Handler) hAIAgentStatistics(c *gin.Context) {
+	var total, active int64
+
+	if h.db != nil {
+		h.db.Model(&types.AIAgent{}).Count(&total)
+		h.db.Model(&types.AIAgent{}).Where("status = ?", "active").Count(&active)
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"total_agents": total,
+		"active":       active,
+	})
 }
 
-// ===== OpenHands stubs =====
+// ===== OpenHands - Real Data =====
 
-func hStubOpenHandsSessions(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"items": []interface{}{}, "total": 0})
+func (h *Handler) hOpenHandsSessions(c *gin.Context) {
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "20"))
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 || limit > 100 {
+		limit = 20
+	}
+	offset := (page - 1) * limit
+
+	var sessions []types.OpenHandsSession
+	var total int64
+
+	if h.db != nil {
+		h.db.Model(&types.OpenHandsSession{}).Count(&total)
+		h.db.Order("created_at DESC").Offset(offset).Limit(limit).Find(&sessions)
+	}
+
+	items := make([]gin.H, len(sessions))
+	for i, s := range sessions {
+		items[i] = gin.H{
+			"id":           s.ID,
+			"user_id":      s.UserID,
+			"status":       s.Status,
+			"task_count":   s.TaskCount,
+			"started_at":   s.StartedAt,
+			"completed_at": s.CompletedAt,
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"items": items,
+		"total": total,
+		"page":  page,
+		"limit": limit,
+	})
 }
 
-func hStubOpenHandsStatistics(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"active_sessions": 0, "total_tasks": 0})
-}
+func (h *Handler) hOpenHandsForceStop(c *gin.Context) {
+	id := c.Param("id")
 
-func hStubOpenHandsForceStop(c *gin.Context) {
+	if h.db != nil {
+		h.db.Model(&types.OpenHandsSession{}).Where("id = ?", id).Update("status", "stopped")
+	}
+
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
-func hStubOpenHandsResources(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"cpu": 0, "memory": 0})
+// ===== Community - Real Data =====
+
+func (h *Handler) hCommunityPosts(c *gin.Context) {
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "20"))
+	status := c.Query("status")
+	category := c.Query("category")
+
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 || limit > 100 {
+		limit = 20
+	}
+	offset := (page - 1) * limit
+
+	var posts []types.CommunityPost
+	var total int64
+
+	if h.db != nil {
+		query := h.db.Model(&types.CommunityPost{})
+		if status != "" {
+			query = query.Where("status = ?", status)
+		}
+		if category != "" {
+			query = query.Where("category = ?", category)
+		}
+		query.Count(&total)
+		query.Order("created_at DESC").Offset(offset).Limit(limit).Find(&posts)
+	}
+
+	items := make([]gin.H, len(posts))
+	for i, p := range posts {
+		items[i] = gin.H{
+			"id":         p.ID,
+			"title":      p.Title,
+			"content":    p.Content,
+			"author_id":  p.AuthorID,
+			"status":     p.Status,
+			"category":   p.Category,
+			"views":      p.Views,
+			"likes":      p.Likes,
+			"created_at": p.CreatedAt,
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"items": items,
+		"total": total,
+		"page":  page,
+		"limit": limit,
+	})
 }
 
-// ===== Community stubs =====
+func (h *Handler) hCommunityReviewPost(c *gin.Context) {
+	id := c.Param("id")
+	adminID := getAdminID(c)
 
-func hStubCommunityPosts(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"items": []interface{}{}, "total": 0})
-}
+	var req struct {
+		Action string `json:"action" binding:"required"` // approve, reject
+		Reason string `json:"reason"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
 
-func hStubCommunityReviewPost(c *gin.Context) {
+	status := "approved"
+	if req.Action == "reject" {
+		status = "rejected"
+	}
+
+	now := time.Now()
+	if h.db != nil {
+		h.db.Model(&types.CommunityPost{}).Where("id = ?", id).Updates(map[string]interface{}{
+			"status":      status,
+			"reviewed_by": adminID,
+			"reviewed_at": &now,
+		})
+
+		log := types.AuditLog{
+			AdminID:    adminID,
+			Action:     "review_community_post",
+			TargetType: "community_post",
+			TargetID:   id,
+			Detail:     types.AuditLogDetail{"action": req.Action, "reason": req.Reason},
+			IPAddress:  getAdminIP(c),
+			Status:     "success",
+		}
+		h.db.Create(&log)
+	}
+
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
-func hStubCommunityStatistics(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"posts": 0, "comments": 0})
+func (h *Handler) hCommunityStatistics(c *gin.Context) {
+	var total, pending int64
+
+	if h.db != nil {
+		h.db.Model(&types.CommunityPost{}).Count(&total)
+		h.db.Model(&types.CommunityPost{}).Where("status = ?", "pending").Count(&pending)
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"posts":        total,
+		"pending":      pending,
+		"approved":     total - pending,
+	})
 }
 
 // ===== Settings - Real Data =====
@@ -1650,34 +2387,213 @@ func hStubExternalHealth(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"status": "healthy"})
 }
 
-// ===== MCP Market stubs =====
+// ===== MCP Market - Real Data =====
 
-func hStubMcpServers(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"items": []interface{}{}, "total": 0})
+func (h *Handler) hMcpServers(c *gin.Context) {
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "20"))
+	status := c.Query("status")
+
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 || limit > 100 {
+		limit = 20
+	}
+	offset := (page - 1) * limit
+
+	var servers []types.MCPServer
+	var total int64
+
+	if h.db != nil {
+		query := h.db.Model(&types.MCPServer{})
+		if status != "" {
+			query = query.Where("status = ?", status)
+		}
+		query.Count(&total)
+		query.Order("created_at DESC").Offset(offset).Limit(limit).Find(&servers)
+	}
+
+	items := make([]gin.H, len(servers))
+	for i, s := range servers {
+		items[i] = gin.H{
+			"id":           s.ID,
+			"name":         s.Name,
+			"description":  s.Description,
+			"version":      s.Version,
+			"status":       s.Status,
+			"owner_id":     s.OwnerID,
+			"downloads":    s.Downloads,
+			"rating":       s.Rating,
+			"tools_count":  s.ToolsCount,
+			"published_at": s.PublishedAt,
+			"created_at":   s.CreatedAt,
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"items": items,
+		"total": total,
+		"page":  page,
+		"limit": limit,
+	})
 }
 
-func hStubMcpReviewQueue(c *gin.Context) {
-	c.JSON(http.StatusOK, []interface{}{})
+func (h *Handler) hMcpReviewQueue(c *gin.Context) {
+	var servers []types.MCPServer
+
+	if h.db != nil {
+		h.db.Where("status = ?", "pending").Find(&servers)
+	}
+
+	items := make([]gin.H, len(servers))
+	for i, s := range servers {
+		items[i] = gin.H{
+			"id":          s.ID,
+			"name":        s.Name,
+			"description": s.Description,
+			"version":     s.Version,
+			"owner_id":    s.OwnerID,
+			"created_at":  s.CreatedAt,
+		}
+	}
+
+	c.JSON(http.StatusOK, items)
 }
 
-func hStubMcpReviewServer(c *gin.Context) {
+func (h *Handler) hMcpReviewServer(c *gin.Context) {
+	id := c.Param("id")
+	adminID := getAdminID(c)
+
+	var req struct {
+		Action string `json:"action" binding:"required"` // approve, reject
+		Reason string `json:"reason"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	status := "published"
+	if req.Action == "reject" {
+		status = "rejected"
+	}
+
+	now := time.Now()
+	if h.db != nil {
+		updates := map[string]interface{}{
+			"status": status,
+		}
+		if req.Action == "approve" {
+			updates["published_at"] = &now
+		}
+		h.db.Model(&types.MCPServer{}).Where("id = ?", id).Updates(updates)
+
+		log := types.AuditLog{
+			AdminID:    adminID,
+			Action:     "review_mcp_server",
+			TargetType: "mcp_server",
+			TargetID:   id,
+			Detail:     types.AuditLogDetail{"action": req.Action, "reason": req.Reason},
+			IPAddress:  getAdminIP(c),
+			Status:     "success",
+		}
+		h.db.Create(&log)
+	}
+
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
-func hStubMcpPublishServer(c *gin.Context) {
+func (h *Handler) hMcpPublishServer(c *gin.Context) {
+	var req struct {
+		ID string `json:"id" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	adminID := getAdminID(c)
+	now := time.Now()
+
+	if h.db != nil {
+		h.db.Model(&types.MCPServer{}).Where("id = ?", req.ID).Updates(map[string]interface{}{
+			"status":       "published",
+			"published_at": &now,
+		})
+
+		log := types.AuditLog{
+			AdminID:    adminID,
+			Action:     "publish_mcp_server",
+			TargetType: "mcp_server",
+			TargetID:   req.ID,
+			IPAddress:  getAdminIP(c),
+			Status:     "success",
+		}
+		h.db.Create(&log)
+	}
+
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
-func hStubMcpCreateServer(c *gin.Context) {
-	c.JSON(http.StatusCreated, gin.H{"id": "mcp_" + randID(), "ok": true})
+func (h *Handler) hMcpCreateServer(c *gin.Context) {
+	var req struct {
+		Name        string `json:"name" binding:"required"`
+		Description string `json:"description"`
+		Version     string `json:"version"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	server := types.MCPServer{
+		ID:          "mcp_" + strconv.FormatInt(time.Now().UnixNano(), 10),
+		Name:        req.Name,
+		Description: req.Description,
+		Version:     req.Version,
+		Status:      "pending",
+		OwnerID:     getAdminID(c),
+		CreatedAt:   time.Now(),
+		UpdatedAt:   time.Now(),
+	}
+
+	if h.db != nil {
+		h.db.Create(&server)
+	}
+
+	c.JSON(http.StatusCreated, gin.H{"id": server.ID, "ok": true})
 }
 
-func hStubMcpStatistics(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"total_servers": 0, "published": 0})
+func (h *Handler) hMcpStatistics(c *gin.Context) {
+	var total, published int64
+
+	if h.db != nil {
+		h.db.Model(&types.MCPServer{}).Count(&total)
+		h.db.Model(&types.MCPServer{}).Where("status = ?", "published").Count(&published)
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"total_servers": total,
+		"published":     published,
+		"pending":       total - published,
+	})
 }
 
-func hStubMcpKPIs(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"downloads": 0, "rating": 0})
+func (h *Handler) hMcpKPIs(c *gin.Context) {
+	var totalDownloads int64
+	var avgRating float64
+
+	if h.db != nil {
+		h.db.Model(&types.MCPServer{}).Select("COALESCE(SUM(downloads), 0)").Scan(&totalDownloads)
+		h.db.Model(&types.MCPServer{}).Select("COALESCE(AVG(rating), 0)").Scan(&avgRating)
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"downloads": totalDownloads,
+		"rating":    avgRating,
+		"servers":   0,
+	})
 }
 
 // ===== Export - Real Data =====

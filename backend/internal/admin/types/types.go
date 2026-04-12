@@ -333,3 +333,179 @@ type UsageStats struct {
 func (UsageStats) TableName() string {
 	return "usage_stats"
 }
+
+// ModelProvider represents an AI model provider
+type ModelProvider struct {
+	ID          string    `json:"id" gorm:"primaryKey;size:64"`
+	Name        string    `json:"name" gorm:"size:128;not null"`
+	Type        string    `json:"type" gorm:"size:32;not null"` // openai, anthropic, google, etc.
+	Endpoint    string    `json:"endpoint" gorm:"size:512"`
+	Status      string    `json:"status" gorm:"size:16;default:'active'"` // active, inactive, error
+	Config      JSONMap   `json:"config" gorm:"type:jsonb"`
+	ModelsCount int       `json:"models_count" gorm:"default:0"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// TableName returns the table name for ModelProvider
+func (ModelProvider) TableName() string {
+	return "model_providers"
+}
+
+// AIModel represents an AI model
+type AIModel struct {
+	ID          string    `json:"id" gorm:"primaryKey;size:64"`
+	ProviderID  string    `json:"provider_id" gorm:"index;size:64"`
+	Name        string    `json:"name" gorm:"size:128;not null"`
+	DisplayName string    `json:"display_name" gorm:"size:256"`
+	Description string    `json:"description"`
+	Status      string    `json:"status" gorm:"size:16;default:'active'"`
+	Pricing     JSONMap   `json:"pricing" gorm:"type:jsonb"` // {input_price, output_price, unit}
+	Capabilities JSONSlice `json:"capabilities" gorm:"type:jsonb"`
+	ContextWindow int     `json:"context_window"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// TableName returns the table name for AIModel
+func (AIModel) TableName() string {
+	return "ai_models"
+}
+
+// WorkflowTemplate represents a workflow template
+type WorkflowTemplate struct {
+	ID          string    `json:"id" gorm:"primaryKey;size:64"`
+	Name        string    `json:"name" gorm:"size:256;not null"`
+	Description string    `json:"description"`
+	Category    string    `json:"category" gorm:"size:64"`
+	Version     string    `json:"version" gorm:"size:32;default:'1.0.0'"`
+	Status      string    `json:"status" gorm:"size:16;default:'draft'"` // draft, published, deprecated
+	Definition  JSONMap   `json:"definition" gorm:"type:jsonb"`
+	CreatedBy   string    `json:"created_by" gorm:"size:64"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// TableName returns the table name for WorkflowTemplate
+func (WorkflowTemplate) TableName() string {
+	return "workflow_templates"
+}
+
+// WorkflowRun represents a workflow execution
+type WorkflowRun struct {
+	ID           string     `json:"id" gorm:"primaryKey;size:64"`
+	TemplateID   string     `json:"template_id" gorm:"index;size:64"`
+	Name         string     `json:"name" gorm:"size:256"`
+	Status       string     `json:"status" gorm:"size:16;default:'pending'"` // pending, running, completed, failed, cancelled
+	Input        JSONMap    `json:"input" gorm:"type:jsonb"`
+	Output       JSONMap    `json:"output" gorm:"type:jsonb"`
+	Error        string     `json:"error" gorm:"size:1024"`
+	StartedAt    *time.Time `json:"started_at,omitempty"`
+	CompletedAt  *time.Time `json:"completed_at,omitempty"`
+	CreatedBy    string     `json:"created_by" gorm:"size:64"`
+	CreatedAt    time.Time  `json:"created_at"`
+}
+
+// TableName returns the table name for WorkflowRun
+func (WorkflowRun) TableName() string {
+	return "workflow_runs"
+}
+
+// LaunchpadProject represents a launchpad project
+type LaunchpadProject struct {
+	ID          string    `json:"id" gorm:"primaryKey;size:64"`
+	Name        string    `json:"name" gorm:"size:256;not null"`
+	Description string    `json:"description"`
+	Status      string    `json:"status" gorm:"size:16;default:'pending'"` // pending, approved, rejected, launched
+	Category    string    `json:"category" gorm:"size:64"`
+	OwnerID     string    `json:"owner_id" gorm:"size:64"`
+	ReviewedBy  string    `json:"reviewed_by" gorm:"size:64"`
+	ReviewedAt  *time.Time `json:"reviewed_at,omitempty"`
+	ReviewNote  string     `json:"review_note"`
+	LaunchedAt  *time.Time `json:"launched_at,omitempty"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+// TableName returns the table name for LaunchpadProject
+func (LaunchpadProject) TableName() string {
+	return "launchpad_projects"
+}
+
+// AIAgent represents an AI agent
+type AIAgent struct {
+	ID          string    `json:"id" gorm:"primaryKey;size:64"`
+	Name        string    `json:"name" gorm:"size:256;not null"`
+	Description string    `json:"description"`
+	Type        string    `json:"type" gorm:"size:32"` // chat, task, workflow
+	Status      string    `json:"status" gorm:"size:16;default:'active'"` // active, inactive, error
+	Config      JSONMap   `json:"config" gorm:"type:jsonb"`
+	ModelID     string    `json:"model_id" gorm:"size:64"`
+	UserID      string    `json:"user_id" gorm:"size:64"`
+	LastActiveAt *time.Time `json:"last_active_at,omitempty"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+// TableName returns the table name for AIAgent
+func (AIAgent) TableName() string {
+	return "ai_agents"
+}
+
+// CommunityPost represents a community post
+type CommunityPost struct {
+	ID          uint64    `json:"id" gorm:"primaryKey"`
+	Title       string    `json:"title" gorm:"size:512;not null"`
+	Content     string    `json:"content"`
+	AuthorID    string    `json:"author_id" gorm:"size:64"`
+	Status      string    `json:"status" gorm:"size:16;default:'pending'"` // pending, approved, rejected
+	Category    string    `json:"category" gorm:"size:64"`
+	Views       int       `json:"views" gorm:"default:0"`
+	Likes       int       `json:"likes" gorm:"default:0"`
+	ReviewedBy  string    `json:"reviewed_by" gorm:"size:64"`
+	ReviewedAt  *time.Time `json:"reviewed_at,omitempty"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+// TableName returns the table name for CommunityPost
+func (CommunityPost) TableName() string {
+	return "community_posts"
+}
+
+// MCPServer represents an MCP server
+type MCPServer struct {
+	ID          string    `json:"id" gorm:"primaryKey;size:64"`
+	Name        string    `json:"name" gorm:"size:256;not null"`
+	Description string    `json:"description"`
+	Version     string    `json:"version" gorm:"size:32"`
+	Status      string    `json:"status" gorm:"size:16;default:'pending'"` // pending, published, rejected
+	OwnerID     string    `json:"owner_id" gorm:"size:64"`
+	Downloads   int       `json:"downloads" gorm:"default:0"`
+	Rating      float64   `json:"rating" gorm:"default:0"`
+	ToolsCount  int       `json:"tools_count" gorm:"default:0"`
+	PublishedAt *time.Time `json:"published_at,omitempty"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+// TableName returns the table name for MCPServer
+func (MCPServer) TableName() string {
+	return "mcp_servers"
+}
+
+// OpenHandsSession represents an OpenHands session
+type OpenHandsSession struct {
+	ID          string     `json:"id" gorm:"primaryKey;size:64"`
+	UserID      string     `json:"user_id" gorm:"size:64"`
+	Status      string     `json:"status" gorm:"size:16;default:'active'"` // active, completed, error
+	TaskCount   int        `json:"task_count" gorm:"default:0"`
+	StartedAt   *time.Time `json:"started_at,omitempty"`
+	CompletedAt *time.Time `json:"completed_at,omitempty"`
+	CreatedAt   time.Time  `json:"created_at"`
+}
+
+// TableName returns the table name for OpenHandsSession
+func (OpenHandsSession) TableName() string {
+	return "openhands_sessions"
+}
