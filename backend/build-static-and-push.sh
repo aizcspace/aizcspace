@@ -153,11 +153,11 @@ rm -f user-svc
 
 # Build workflow-svc (copy binary)
 echo "Building workflow-svc Docker image..."
-cp "$BUILD_DIR/workflow-svc" ./
+cp "$BUILD_DIR/workflow-svc" ./workflow-server
 docker build -f Dockerfile.workflow -t $REGISTRY/workflow-svc:$VERSION -t $REGISTRY/workflow-svc:latest .
 docker push $REGISTRY/workflow-svc:$VERSION
 docker push $REGISTRY/workflow-svc:latest
-rm -f workflow-svc
+rm -f workflow-server
 
 # Build workspace-svc (multi-stage Dockerfile)
 echo "Building workspace-svc Docker image..."
