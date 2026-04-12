@@ -41,6 +41,7 @@ import {
   type MinerSubscription,
   type SubscriptionPlan,
 } from '../api/minerV2Api';
+import { MinerLayout } from '../components/MinerLayout';
 
 // 玻璃态卡片组件
 const GlassCard = ({ children, className = '', hover = true }: { children: React.ReactNode; className?: string; hover?: boolean }) => (
@@ -156,6 +157,7 @@ export default function MinerSubscriptionPage() {
   const statusStyle = statusStyles[subscription?.status || 'expired'];
 
   return (
+    <MinerLayout>
     <div className="w-full space-y-6 p-6">
       {/* 页面标题 */}
       <motion.div
@@ -535,5 +537,6 @@ export default function MinerSubscriptionPage() {
         </DialogContent>
       </Dialog>
     </div>
+    </MinerLayout>
   );
 }

@@ -66,6 +66,7 @@ import {
   type MinerEarnings,
   type EarningRecord,
 } from '../api/minerV2Api';
+import { MinerLayout } from '../components/MinerLayout';
 
 // 玻璃态卡片组件
 const GlassCard = ({ children, className = '', hover = true }: { children: React.ReactNode; className?: string; hover?: boolean }) => (
@@ -176,6 +177,7 @@ export default function MinerEarningsV2Page() {
   ];
 
   return (
+    <MinerLayout>
     <div className="w-full space-y-6 p-6">
       {/* 页面标题 */}
       <motion.div
@@ -602,5 +604,6 @@ export default function MinerEarningsV2Page() {
         </DialogContent>
       </Dialog>
     </div>
+    </MinerLayout>
   );
 }

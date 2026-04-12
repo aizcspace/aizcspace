@@ -55,6 +55,7 @@ import {
   type MinerAccount,
   type CreateAccountRequest,
 } from '../api/minerV2Api';
+import { MinerLayout } from '../components/MinerLayout';
 
 // 玻璃态卡片组件
 const GlassCard = ({ children, className = '', hover = true }: { children: React.ReactNode; className?: string; hover?: boolean }) => (
@@ -224,7 +225,8 @@ export default function MinerAccountsPage() {
   };
 
   return (
-    <div className="w-full space-y-6 p-6">
+    <MinerLayout>
+      <div className="w-full space-y-6 p-6">
       {/* 页面标题 */}
       <motion.div
         initial={{ opacity: 0, y: -20 }}
@@ -573,5 +575,6 @@ export default function MinerAccountsPage() {
         </DialogContent>
       </Dialog>
     </div>
+    </MinerLayout>
   );
 }
