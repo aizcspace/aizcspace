@@ -39,7 +39,13 @@ const BridgePage = lazy(() => import('./bridge/BridgePage'));
 const TokenEconomyPage = lazy(() => import('./token-economy/TokenEconomyPage'));
 const InvestmentPage = lazy(() => import('./investment/InvestmentPage'));
 const MinerPage = lazy(() => import('./miner/MinerConsolePage'));
-import { consoleMinerRoutes } from './miner/routes';
+// 矿工中心子页面
+const MinerAccountsPage = lazy(() => import('./miner/pages/MinerAccountsPage'));
+const MinerEarningsV2Page = lazy(() => import('./miner/pages/MinerEarningsV2Page'));
+const MinerVMsPage = lazy(() => import('./miner/pages/MinerVMsPage'));
+const MinerProxiesPage = lazy(() => import('./miner/pages/MinerProxiesPage'));
+const MinerSubscriptionPage = lazy(() => import('./miner/pages/MinerSubscriptionPage'));
+const MinerGatewayPage = lazy(() => import('./miner/pages/MinerGatewayPage'));
 const DEXPage = lazy(() => import('./dex/DEXPage'));
 const LaunchpadPage = lazy(() => import('./launchpad/LaunchpadPage'));
 
@@ -101,7 +107,12 @@ export const consoleRoutes: RouteObject[] = [
       { path: 'token-economy/*', element: withSuspense(TokenEconomyPage) },
       { path: 'investment/*', element: withSuspense(InvestmentPage) },
       // 矿工中心子路由必须在 miner/* 之前，否则会被通配符捕获
-      ...consoleMinerRoutes,
+      { path: 'miner-accounts', element: withSuspense(MinerAccountsPage) },
+      { path: 'miner-earnings', element: withSuspense(MinerEarningsV2Page) },
+      { path: 'miner-vms', element: withSuspense(MinerVMsPage) },
+      { path: 'miner-proxies', element: withSuspense(MinerProxiesPage) },
+      { path: 'miner-subscription', element: withSuspense(MinerSubscriptionPage) },
+      { path: 'miner-gateway', element: withSuspense(MinerGatewayPage) },
       { path: 'miner/*', element: withSuspense(MinerPage) },
       { path: 'dex/*', element: withSuspense(DEXPage) },
       { path: 'launchpad/*', element: withSuspense(LaunchpadPage) },
