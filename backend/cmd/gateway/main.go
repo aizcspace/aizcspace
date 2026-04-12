@@ -264,7 +264,7 @@ func registerV1Routes(g *gin.RouterGroup, userSvcURL, tokenSvcURL, minerSvcURL, 
 
 // registerV2Routes 注册 v2 路由到指定的 RouterGroup
 // 用于同时挂载到 /api/v2（内部直接调用）和 /v2（外部通过 gateway domain 调用）
-func registerV2Routes(g *gin.RouterGroup, userSvcURL, workflowSvcURL, marketplaceSvcURL string) {
+func registerV2Routes(g *gin.RouterGroup, userSvcURL, workflowSvcURL, marketplaceSvcURL, minerSvcURL string) {
 	// ── 用户/个人设置相关 → user-svc ──────────────────────────────────────
 	g.Any("/user",            serviceProxy(userSvcURL))
 	g.Any("/user/*path",      serviceProxy(userSvcURL))
@@ -302,6 +302,10 @@ func registerV2Routes(g *gin.RouterGroup, userSvcURL, workflowSvcURL, marketplac
 	// ── 工作流 → workflow-svc ─────────────────────────────────────────────
 	g.Any("/workflows",       serviceProxy(workflowSvcURL))
 	g.Any("/workflows/*path", serviceProxy(workflowSvcURL))
+
+	// ── 矿工中心 v2 → miner-svc ───────────────────────────────────────────
+	g.Any("/miner",           serviceProxy(minerSvcURL))
+	g.Any("/miner/*path",     serviceProxy(minerSvcURL))
 
 	// ── Oracle 价格 → marketplace-svc（路径映射到 v1 实现）─────────────────
 	g.GET("/oracle/prices",              serviceProxyRewrite(marketplaceSvcURL, "/v2/oracle/prices",              "/api/v1/marketplace/oracle/prices"))
@@ -411,7 +415,7 @@ func main() {
 		c.Request.URL.Path = "/api" + c.Request.URL.Path
 		c.Next()
 	})
-	registerV2Routes(v2ext, userSvcURL, workflowSvcURL, marketplaceSvcURL)
+	registerV2Routes(v2ext, userSvcURL, workflowSvcURL, marketplaceSvcURL, minerSvcURL)
 
 	// ══════════════════════════════════════════════════════════════════════
 	// 内部路由：/api/v1/* 和 /api/v2/*
