@@ -436,6 +436,14 @@ func main() {
 		}
 	}
 
+	// Anthropic-compatible API routes (for api.aizcspace.com)
+	// These routes provide Anthropic API compatibility
+	// Note: Using shared module with OpenAI routes above
+	{
+		// Anthropic-specific routes are already added above using the same module
+		// Anthropic uses different paths: /v1/messages and /v1/complete
+	}
+
 	// Start server
 	port := getEnv("PORT", "8080")
 	log.Printf("Starting server on port %s", port)

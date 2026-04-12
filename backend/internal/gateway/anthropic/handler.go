@@ -2,11 +2,7 @@
 package anthropic
 
 import (
-	"bytes"
-	"encoding/json"
-	"io"
 	"net/http"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 	"gaas-platform/backend/internal/gateway/bifrost"

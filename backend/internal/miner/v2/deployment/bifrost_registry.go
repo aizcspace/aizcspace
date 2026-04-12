@@ -261,29 +261,43 @@ func (r *BifrostRegistry) buildRegistration(config *MinerPodConfig) *ProviderReg
 	}
 }
 
-// RegisterMinerPod creates a miner pod and registers it with Bifrost
-func (m *MinerPodManager) RegisterMinerPod(ctx context.Context, config *MinerPodConfig) error {
+// RegisterMinerPod creates a miner pod and registers USER (not pod) as a provider with Bifrost
+// Flow: User (as Provider) -> POD -> AI accounts -> Bifrost routes to user's models
+func (m *MinerPodManager) RegisterMinerPod(ctx context.Context, userID, userName string, config *MinerPodConfig) (*UserProviderRegistration, error) {
 	// 1. Create the pod infrastructure
 	if err := m.CreateMinerPod(ctx, config); err != nil {
-		return fmt.Errorf("create miner pod: %w", err)
+		return nil, fmt.Errorf("create miner pod: %w", err)
 	}
 
 	// 2. Wait for pod to be ready
 	if err := m.waitForPodReady(ctx, config.MinerID, 60*time.Second); err != nil {
-		return fmt.Errorf("wait for pod ready: %w", err)
+		return nil, fmt.Errorf("wait for pod ready: %w", err)
 	}
 
-	// 3. Register with Bifrost
-	registry := NewBifrostRegistry(m.bifrostURL, "", nil)
-	if err := registry.RegisterMiner(ctx, config); err != nil {
+	// 3. Build endpoint for this POD
+	podEndpoint := fmt.Sprintf("http://miner-pod-%s-service.gaas-miners.svc.cluster.local", config.MinerID)
+
+	// 4. Register USER as a provider (not the POD)
+	// One user = One provider, can have multiple PODs and accounts
+	userProviderMgr := NewUserProviderManager(nil, m.bifrostURL, "", slog.Default())
+	reg, err := userProviderMgr.RegisterUserAsProvider(ctx, userID, userName, podEndpoint)
+	if err != nil {
 		// Log warning but don't fail - pod is still usable
-		slog.Warn("failed to register with Bifrost, pod is still active",
+		slog.Warn("failed to register user as provider, pod is still active",
+			"user_id", userID,
 			"miner_id", config.MinerID,
 			"error", err,
 		)
+		return nil, fmt.Errorf("register user as provider: %w", err)
 	}
 
-	return nil
+	slog.Info("user registered as provider with POD",
+		"user_id", userID,
+		"provider_id", reg.ProviderID,
+		"pod_id", config.MinerID,
+	)
+
+	return reg, nil
 }
 
 // waitForPodReady waits for a pod to be ready

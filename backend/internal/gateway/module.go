@@ -138,6 +138,9 @@ func (m *Module) initBifrost() {
 		APIKey:  m.config.BifrostAPIKey,
 		Timeout: 30 * time.Second,
 	})
+
+	// Initialize Anthropic handler
+	m.AnthropicHandler = anthropic.NewHandler(m.BifrostClient)
 }
 
 // initRouter initializes routing components
@@ -653,4 +656,34 @@ func (m *Module) GetMCPGateway() *mcp.Gateway {
 // GetKeyManager returns the key manager
 func (m *Module) GetKeyManager() *key.Manager {
 	return m.KeyManager
+}
+
+// AnthropicMessagesHandler returns Anthropic Messages API handler
+func (m *Module) AnthropicMessagesHandler() gin.HandlerFunc {
+	if m.AnthropicHandler == nil {
+		return func(c *gin.Context) {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "anthropic handler not available"})
+		}
+	}
+	return m.AnthropicHandler.MessagesHandler()
+}
+
+// AnthropicCompleteHandler returns Anthropic Complete API handler (legacy)
+func (m *Module) AnthropicCompleteHandler() gin.HandlerFunc {
+	if m.AnthropicHandler == nil {
+		return func(c *gin.Context) {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "anthropic handler not available"})
+		}
+	}
+	return m.AnthropicHandler.CompleteHandler()
+}
+
+// AnthropicModelsHandler returns Anthropic models list handler
+func (m *Module) AnthropicModelsHandler() gin.HandlerFunc {
+	if m.AnthropicHandler == nil {
+		return func(c *gin.Context) {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "anthropic handler not available"})
+		}
+	}
+	return m.AnthropicHandler.ModelsHandler()
 }
