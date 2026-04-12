@@ -63,21 +63,75 @@ func (p *Pool) Remove(id string) {
 func (p *Pool) GetAvailable(ctx context.Context, provider string) (*Account, error) {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
-	
+
 	// Priority: active > degraded
 	for _, acc := range p.active {
 		if acc.Provider == provider && acc.canServe() {
 			return acc, nil
 		}
 	}
-	
+
 	for _, acc := range p.degraded {
 		if acc.Provider == provider && acc.canServe() {
 			return acc, nil
 		}
 	}
-	
+
 	return nil, ErrNoAccountAvailable
+}
+
+// GetAvailableByMiner returns an available account for a specific miner and provider
+func (p *Pool) GetAvailableByMiner(ctx context.Context, minerID, provider string) (*Account, error) {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+
+	// Priority: active > degraded, filtered by miner_id
+	for _, acc := range p.active {
+		if acc.MinerID == minerID && acc.Provider == provider && acc.canServe() {
+			return acc, nil
+		}
+	}
+
+	for _, acc := range p.degraded {
+		if acc.MinerID == minerID && acc.Provider == provider && acc.canServe() {
+			return acc, nil
+		}
+	}
+
+	return nil, ErrNoAccountAvailable
+}
+
+// GetAccountsByMiner returns all accounts for a specific miner
+func (p *Pool) GetAccountsByMiner(minerID string) []*Account {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+
+	var result []*Account
+	for _, acc := range p.accounts {
+		if acc.MinerID == minerID {
+			result = append(result, acc)
+		}
+	}
+	return result
+}
+
+// GetMinersByProvider returns all miners that have accounts for a specific provider
+func (p *Pool) GetMinersByProvider(provider string) []string {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+
+	minerSet := make(map[string]bool)
+	for _, acc := range p.accounts {
+		if acc.Provider == provider && acc.Status == string(StatusActive) {
+			minerSet[acc.MinerID] = true
+		}
+	}
+
+	result := make([]string, 0, len(minerSet))
+	for minerID := range minerSet {
+		result = append(result, minerID)
+	}
+	return result
 }
 
 // canServe checks if account can serve requests
