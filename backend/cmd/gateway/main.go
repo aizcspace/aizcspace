@@ -428,7 +428,7 @@ func main() {
 
 	// /api/v2/*
 	apiv2 := router.Group("/api/v2")
-	registerV2Routes(apiv2, userSvcURL, workflowSvcURL, marketplaceSvcURL)
+	registerV2Routes(apiv2, userSvcURL, workflowSvcURL, marketplaceSvcURL, minerSvcURL)
 
 	// ── CLI Proxy stub（供边缘节点调用）──────────────────────────────────
 	cliproxy := router.Group("/api/cliproxy")

@@ -106,6 +106,11 @@ const getPageDescription = (currentPath: string, isZh: boolean): string => {
     }
   }
 
+  // 矿工中心子页面
+  if (currentPath.startsWith('/console/miner')) {
+    return isZh ? '矿工控制台 - 管理您的算力资源' : 'Miner Console - Manage your compute resources';
+  }
+
   return isZh ? '管理工作空间' : 'Manage your workspace';
 };
 
