@@ -22,6 +22,23 @@ RUN npm install --legacy-peer-deps && \
 # 复制源代码
 COPY frontend/ .
 
+# 设置构建环境变量（Vite 需要这些变量在构建时注入）
+ARG VITE_API_URL=https://gateway.aizcspace.com
+ARG VITE_GATEWAY_URL=https://gateway.aizcspace.com
+ARG VITE_KEYCLOAK_URL=https://auth.aizcspace.com
+ARG VITE_KEYCLOAK_REALM=gaas-platform
+ARG VITE_KEYCLOAK_CLIENT_ID=gaas-frontend
+ARG VITE_APP_NAME=GAAS Platform
+ARG VITE_APP_VERSION=1.0.0
+
+ENV VITE_API_URL=${VITE_API_URL}
+ENV VITE_GATEWAY_URL=${VITE_GATEWAY_URL}
+ENV VITE_KEYCLOAK_URL=${VITE_KEYCLOAK_URL}
+ENV VITE_KEYCLOAK_REALM=${VITE_KEYCLOAK_REALM}
+ENV VITE_KEYCLOAK_CLIENT_ID=${VITE_KEYCLOAK_CLIENT_ID}
+ENV VITE_APP_NAME=${VITE_APP_NAME}
+ENV VITE_APP_VERSION=${VITE_APP_VERSION}
+
 # 构建应用
 RUN npm run build
 
