@@ -213,30 +213,6 @@ func (h *Handler) RequestNewProxy(c *gin.Context) {
 	})
 }
 
-// ==================== 兼容旧接口 (标记为废弃) ====================
-
-// ListProxies returns list of proxies (deprecated, use GetTrafficQuota)
-func (h *Handler) ListProxies(c *gin.Context) {
-	// Redirect to new traffic quota API
-	h.GetTrafficQuota(c)
-}
-
-// AddProxy adds a new proxy (deprecated, use SubscribeTrafficPlan)
-func (h *Handler) AddProxy(c *gin.Context) {
-	// Redirect to subscribe plan
-	h.SubscribeTrafficPlan(c)
-}
-
-// ReleaseProxy releases a proxy (deprecated, now automatic)
-func (h *Handler) ReleaseProxy(c *gin.Context) {
-	proxyID := c.Param("id")
-	c.JSON(http.StatusOK, gin.H{
-		"message": "Proxy released",
-		"proxy_id": proxyID,
-		"note": "This endpoint is deprecated. Proxy assignment is now automatic.",
-	})
-}
-
 // ==================== 流量使用上报接口 ====================
 
 // ReportTrafficUsage reports traffic usage from proxy gateway

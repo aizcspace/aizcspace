@@ -15,6 +15,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/client-go/kubernetes"
 	"gorm.io/gorm"
 )
@@ -364,7 +365,7 @@ func (m *MinerPodManager) createK8SPod(ctx context.Context, pod *MinerPod) error
 						ProbeHandler: corev1.ProbeHandler{
 							HTTPGet: &corev1.HTTPGetAction{
 								Path: "/health",
-								Port: int32(8080),
+								Port: intstr.FromInt(8080),
 							},
 						},
 						InitialDelaySeconds: 30,
@@ -374,7 +375,7 @@ func (m *MinerPodManager) createK8SPod(ctx context.Context, pod *MinerPod) error
 						ProbeHandler: corev1.ProbeHandler{
 							HTTPGet: &corev1.HTTPGetAction{
 								Path: "/ready",
-								Port: int32(8080),
+								Port: intstr.FromInt(8080),
 							},
 						},
 						InitialDelaySeconds: 10,
@@ -404,8 +405,8 @@ func (m *MinerPodManager) createK8SPod(ctx context.Context, pod *MinerPod) error
 				"miner-id": pod.MinerID,
 			},
 			Ports: []corev1.ServicePort{
-				{Name: "http", Port: 80, TargetPort: int32(8080)},
-				{Name: "grpc", Port: 9090, TargetPort: int32(9090)},
+				{Name: "http", Port: 80, TargetPort: intstr.FromInt(8080)},
+				{Name: "grpc", Port: 9090, TargetPort: intstr.FromInt(9090)},
 			},
 			Type: corev1.ServiceTypeClusterIP,
 		},

@@ -91,11 +91,14 @@ func NewModule(cfg *Config) (*Module, error) {
 	// Initialize TrafficManager
 	trafficMgr := proxy.NewTrafficManager(cfg.DB, cfg.Logger, nil)
 
-	// Initialize MinerPodManager
+	// Initialize new MinerPodManager (for POD routes)
 	minerPodMgr := deployment.NewMinerPodManager(cfg.DB, cfg.Logger, k8sClient, trafficMgr)
 	if err := minerPodMgr.Initialize(); err != nil {
 		cfg.Logger.Warn("failed to initialize miner pod manager", "error", err)
 	}
+
+	// Initialize old CLIPROXYPodManager (for Bifrost registration handlers)
+	cliproxyPodMgr := deployment.NewCLIPROXYPodManager(k8sClient, "gaas-miners", "")
 
 	// Initialize ModelPricingManager
 	modelPricingManager := pricing.NewModelPricingManager(cfg.DB, cfg.Logger)
@@ -116,7 +119,7 @@ func NewModule(cfg *Config) (*Module, error) {
 	userProviderManager := deployment.NewUserProviderManager(cfg.DB, "", "", cfg.Logger)
 
 	// Initialize API handler with all dependencies
-	handler := api.NewHandler(accountManager, pricingEngine, modelPricingManager, proxyPool, rewardService, minerPodMgr, registryManager, billingScheduler, userProviderManager, cfg.DB, &api.Config{})
+	handler := api.NewHandler(accountManager, pricingEngine, modelPricingManager, proxyPool, rewardService, cliproxyPodMgr, registryManager, billingScheduler, userProviderManager, cfg.DB, &api.Config{})
 
 	return &Module{
 		AccountManager:   accountManager,
