@@ -13,7 +13,8 @@ import { Selection } from '@antv/x6-plugin-selection';
 import { Snapline } from '@antv/x6-plugin-snapline';
 import { History } from '@antv/x6-plugin-history';
 import { Clipboard } from '@antv/x6-plugin-clipboard';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { DagreLayout } from '@antv/layout';
 import { useLanguage } from '../../../context/LanguageContext';
 

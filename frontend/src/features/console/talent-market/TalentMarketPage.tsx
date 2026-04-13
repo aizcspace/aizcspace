@@ -3,7 +3,7 @@ import { apiClient } from '@/services/api';
 import { useToast } from '@/components/ui/use-toast';
 import { Skeleton } from "@/components/ui/skeleton";
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { motion } from 'framer-motion';
 import {
   Search,

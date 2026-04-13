@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Play, Package } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { ExecuteDialog } from '../components/ExecuteDialog';
 import { listSkills, type Skill } from '../adapters/skillApi';
 import { useProjectStore } from '@/stores/projectStore';
