@@ -73,7 +73,7 @@ export function GitPanel() {
   const [selectedFiles, setSelectedFiles] = useState<Set<string>>(new Set());
   const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(['staged', 'modified']));
   const [branches] = useState<GitBranchType[]>(mockBranches);
-  const [commits] = useState<GitCommit[]>(mockCommits);
+  const [commits] = useState<GitCommitType[]>(mockCommits);
   const [gitStatus] = useState<GitStatus>(mockGitStatus);
 
   const {

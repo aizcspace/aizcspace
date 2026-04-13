@@ -271,7 +271,7 @@ export function KnowledgePage() {
     queryKey: ['knowledge', sortBy, searchQuery, selectedCategory, selectedType, selectedDifficulty],
     queryFn: async () => {
       try {
-        const res = await apiClient.get('/v2/community/knowledge', {
+        const res = await apiClient.get<any>('/v2/community/knowledge', {
           params: {
             category: selectedCategory !== 'all' ? selectedCategory : undefined,
             type: selectedType !== 'all' ? selectedType : undefined,

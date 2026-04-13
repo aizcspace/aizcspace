@@ -76,7 +76,6 @@ export function CodeEditor({ file }: CodeEditorProps) {
       minimap: { enabled: editorState.minimap },
       tabSize: editorState.tabSize,
       insertSpaces: editorState.insertSpaces,
-      formatOnSave: editorState.formatOnSave,
       automaticLayout: true,
       scrollBeyondLastLine: false,
       renderWhitespace: 'selection',
@@ -101,12 +100,12 @@ export function CodeEditor({ file }: CodeEditorProps) {
       smoothScrolling: true,
       cursorBlinking: 'smooth',
       cursorSmoothCaretAnimation: 'on',
-      multiCursorModifier: 'altCmd',
+      multiCursorModifier: 'ctrlCmd',
       selectionHighlight: true,
       occurrencesHighlight: 'singleFile',
       codeLens: true,
       colorDecorators: true,
-      lightbulb: { enabled: true },
+      lightbulb: { enabled: 'on' as any },
       padding: { top: 16, bottom: 16 },
       lineHeight: 1.6,
       letterSpacing: 0.5,
@@ -127,7 +126,7 @@ export function CodeEditor({ file }: CodeEditorProps) {
 
     // Keyboard shortcut for save
     editorRef.current.addCommand(
-      monacoEditor.KeyMod.CtrlCmd | monacoEditor.KeyCode.KeyS,
+      (monacoEditor as any).KeyMod?.CtrlCmd | (monacoEditor as any).KeyCode?.KeyS || 2097,
       () => {
         saveFile(file.id);
         markFileAsModified(file.id, false);
@@ -172,7 +171,6 @@ export function CodeEditor({ file }: CodeEditorProps) {
         minimap: { enabled: editorState.minimap },
         tabSize: editorState.tabSize,
         insertSpaces: editorState.insertSpaces,
-        formatOnSave: editorState.formatOnSave,
       });
     }
   }, [editorState]);

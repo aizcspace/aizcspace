@@ -5,7 +5,7 @@
 import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Bot, Webhook, Terminal, Cpu, ChevronRight } from 'lucide-react';
+import { Bot as BotIcon, Webhook, Terminal, Cpu, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -43,7 +43,7 @@ const botTypes = [
     value: 'internal' as BotType,
     label: '内部 Bot',
     description: '用于内部自动化任务和消息推送',
-    icon: Bot,
+    icon: BotIcon,
   },
   {
     value: 'webhook' as BotType,
@@ -305,7 +305,6 @@ export function BotCreateForm({ onSuccess, onCancel }: BotCreateFormProps) {
               <Button
                 onClick={handleSubmit}
                 disabled={!isStep2Valid || createMutation.isPending}
-                loading={createMutation.isPending}
               >
                 创建 Bot
               </Button>

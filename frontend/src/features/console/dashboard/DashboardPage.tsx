@@ -489,7 +489,7 @@ export function DashboardPage() {
   const { data: headerData, isLoading: headerLoading } = useQuery({
     queryKey: ['user-header'],
     queryFn: async () => {
-      const res = await apiClient.get('/v2/user/header');
+      const res = await apiClient.get<any>('/v2/user/header');
       return res;
     },
   });

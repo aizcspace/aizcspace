@@ -7,7 +7,7 @@ import type { WebSocketEvent, WebSocketEventType } from '../types';
 
 type EventHandler = (data: Record<string, unknown>) => void;
 
-class WebSocketClient {
+export class WebSocketClient {
   private ws: WebSocket | null = null;
   private url: string;
   private reconnectInterval: number = 3000;

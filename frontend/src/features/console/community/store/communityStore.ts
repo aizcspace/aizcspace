@@ -14,6 +14,7 @@ interface CommunityState {
   // 当前选择
   currentTeam: Team | null;
   currentChannel: Channel | null;
+  channels: Channel[];
 
   // UI 状态
   ui: {
@@ -39,6 +40,7 @@ interface CommunityActions {
   // 当前选择
   setCurrentTeam: (team: Team | null) => void;
   setCurrentChannel: (channel: Channel | null) => void;
+  setChannels: (channels: Channel[]) => void;
 
   // UI 操作
   setTeamSidebarCollapsed: (collapsed: boolean) => void;
@@ -65,6 +67,7 @@ interface CommunityActions {
 const initialState: CommunityState = {
   currentTeam: null,
   currentChannel: null,
+  channels: [],
 
   ui: {
     teamSidebarCollapsed: false,
@@ -97,6 +100,9 @@ export const useCommunityStore = create<CommunityState & CommunityActions>()(
 
         setCurrentChannel: (channel) =>
           set({ currentChannel: channel }, false, 'setCurrentChannel'),
+
+        setChannels: (channels) =>
+          set({ channels }, false, 'setChannels'),
 
         // UI 操作
         setTeamSidebarCollapsed: (collapsed) =>

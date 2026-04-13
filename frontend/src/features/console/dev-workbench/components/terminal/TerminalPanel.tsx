@@ -17,7 +17,7 @@ export function TerminalPanel() {
     <div className="h-full flex flex-col bg-slate-900 border-t border-slate-800">
       {/* Terminal Tabs */}
       <div className="flex items-center border-b border-slate-800 bg-slate-900/50">
-        <ScrollArea className="flex-1" orientation="horizontal">
+        <ScrollArea className="flex-1">
           <div className="flex">
             {terminals.map((terminal) => (
               <div

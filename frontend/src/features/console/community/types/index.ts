@@ -18,8 +18,10 @@ export interface Team {
   id: ID;
   name: string;           // URL 友好的名称 (slug)
   display_name: string;   // 显示名称
+  displayName?: string;   // camelCase alias
   description?: string;
   type: 'open' | 'invite';
+  icon?: string;
 
   // GAAS Platform 特有
   project_id?: string;
@@ -75,6 +77,7 @@ export interface Channel {
   team_id: ID;
   name: string;           // URL 友好的名称
   display_name: string;   // 显示名称
+  displayName?: string;   // camelCase alias
   description?: string;
   type: 'public' | 'private' | 'direct' | 'group';
   purpose?: string;       // general/dev/announcements/ai-workflow
@@ -91,6 +94,7 @@ export interface Channel {
   unread_count: number;
   mention_count: number;
   is_favorite: boolean;
+  isFavorite?: boolean;   // camelCase alias
 
   // 时间戳
   created_at: Timestamp;
@@ -124,9 +128,11 @@ export interface ChannelCategory {
   user_id: ID;            // 用户特定的分类
   name: string;
   display_name: string;
+  displayName?: string;   // camelCase alias
   type: 'favorites' | 'channels' | 'direct_messages' | 'custom';
   sort_order: number;
   channel_ids: string[];  // 排序后的频道 ID 列表
+  channelIds?: string[];  // camelCase alias
   collapsed: boolean;
   muted: boolean;
   created_at: Timestamp;
@@ -162,10 +168,13 @@ export interface Post {
 
   // 线程关系
   root_id?: ID;           // 线程根消息
+  rootId?: ID;            // camelCase alias
   parent_id?: ID;         // 直接父消息
+  parentId?: ID;          // camelCase alias
 
   // 作者
   user_id: ID;
+  userId?: ID;            // camelCase alias
   author?: User;          // 前端填充，不存储
 
   // Bot 特有
@@ -176,6 +185,8 @@ export interface Post {
 
   // 统计
   reply_count: number;
+  is_pinned?: boolean;
+  last_reply_at?: Timestamp;
 
   // 关联
   reactions?: Reaction[];
@@ -183,8 +194,11 @@ export interface Post {
 
   // 时间戳 (后端: int64 -> 前端: number)
   create_at: Timestamp;
+  createAt?: Timestamp;   // camelCase alias
   update_at: Timestamp;
+  updateAt?: Timestamp;   // camelCase alias
   edit_at: Timestamp;
+  editAt?: Timestamp;     // camelCase alias
 }
 
 /**
@@ -263,8 +277,11 @@ export interface User {
   // 资料
   nickname?: string;
   first_name?: string;
+  firstName?: string;     // camelCase alias
   last_name?: string;
+  lastName?: string;      // camelCase alias
   display_name?: string;
+  displayName?: string;   // camelCase alias
   avatar?: string;
   bio?: string;
   location?: string;
@@ -296,7 +313,9 @@ export interface User {
 
   // 时间戳
   create_at: Timestamp;
+  createAt?: Timestamp;   // camelCase alias
   update_at: Timestamp;
+  updateAt?: Timestamp;   // camelCase alias
   last_activity_at?: Timestamp;
 }
 
@@ -512,6 +531,7 @@ export type WebSocketEventType =
   | 'thread_follow_changed' // 关注状态变化
   | 'preferences_changed' // 偏好设置变化
   | 'hello'               // 连接成功
+  | 'disconnect'          // 断开连接
   | 'pong';               // 心跳响应
 
 export interface WebSocketEvent {

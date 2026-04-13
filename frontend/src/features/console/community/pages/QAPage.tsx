@@ -42,7 +42,7 @@ export function QAPage() {
     { id: 'general', name: '一般问题', nameEn: 'General', icon: '💬', color: 'from-gray-500 to-gray-600', count: 23 }
   ]);
 
-  const { data, isLoading: loading } = useQuery({
+  const { data, isLoading: loading, error } = useQuery({
     queryKey: ['questions', activeTab, sortBy, searchQuery, selectedCategory, priority],
     queryFn: () => qaApi.getQuestions({
       status: activeTab !== 'all' ? activeTab : undefined,

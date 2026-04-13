@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useToast } from '@/components/ui/use-toast';
 import { Skeleton } from "@/components/ui/skeleton";
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Calendar,
   Plus,
@@ -42,7 +42,7 @@ export function EventsPage() {
     { id: 'demo', name: '演示', nameEn: 'Demo', icon: '🎯', color: 'from-yellow-500 to-orange-500' }
   ];
 
-  const { data, isLoading: loading } = useQuery({
+  const { data, isLoading: loading, error } = useQuery({
     queryKey: ['events', activeTab, sortBy, searchQuery, selectedType, selectedLocation],
     queryFn: () => eventsApi.getEvents({
       status: activeTab !== 'all' ? activeTab : undefined,
@@ -54,6 +54,9 @@ export function EventsPage() {
   });
 
   const events = data?.events || [];
+  const [localEvents, setEvents] = useState(events);
+  useEffect(() => { setEvents(events); }, [events]);
+  const displayEvents = localEvents.length > 0 || events.length === 0 ? localEvents : events;
 
   const formatDateTime = (dateString: string) => {
     const date = new Date(dateString);
@@ -240,8 +243,8 @@ export function EventsPage() {
                       key={option.value}
                       onClick={() => setSortBy(option.value)}
                       className={`w-full text-left px-2 py-1.5 rounded text-sm transition-colors ${
-                        sortBy === option.value 
-                          ? 'bg-blue-100 text-blue-700' 
+                        sortBy === option.value
+                          ? 'bg-blue-100 text-blue-700'
                           : 'hover:bg-gray-100'
                       }`}
                     >
@@ -259,16 +262,16 @@ export function EventsPage() {
             <Tabs value={activeTab} onValueChange={setActiveTab} className="mb-6">
               <TabsList className="grid w-full grid-cols-4">
                 <TabsTrigger value="upcoming">
-                  {isZh ? '即将开始' : 'Upcoming'} ({events.filter(e => e.status === 'upcoming').length})
+                  {isZh ? '即将开始' : 'Upcoming'} ({displayEvents.filter((e: any) => e.status === 'upcoming').length})
                 </TabsTrigger>
                 <TabsTrigger value="live">
-                  {isZh ? '进行中' : 'Live'} ({events.filter(e => e.status === 'live').length})
+                  {isZh ? '进行中' : 'Live'} ({displayEvents.filter((e: any) => e.status === 'live').length})
                 </TabsTrigger>
                 <TabsTrigger value="ended">
-                  {isZh ? '已结束' : 'Ended'} ({events.filter(e => e.status === 'ended').length})
+                  {isZh ? '已结束' : 'Ended'} ({displayEvents.filter((e: any) => e.status === 'ended').length})
                 </TabsTrigger>
                 <TabsTrigger value="all">
-                  {isZh ? '全部' : 'All'} ({events.length})
+                  {isZh ? '全部' : 'All'} ({displayEvents.length})
                 </TabsTrigger>
               </TabsList>
             </Tabs>
@@ -278,7 +281,7 @@ export function EventsPage() {
                 <div className="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-4"></div>
                 <p className="text-gray-600">{isZh ? '加载中...' : 'Loading...'}</p>
               </div>
-            ) : events.length === 0 ? (
+            ) : displayEvents.length === 0 ? (
               <div className="text-center py-8">
                 <Calendar className="w-16 h-16 text-gray-400 mx-auto mb-4" />
                 <h3 className="text-lg font-semibold text-gray-900 mb-2">
@@ -294,7 +297,7 @@ export function EventsPage() {
               </div>
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {events.map((event) => {
+                {displayEvents.map((event: any) => {
                   const typeInfo = getTypeInfo(event.type);
                   return (
                     <Card key={event.id} className="hover:shadow-lg transition-shadow">
