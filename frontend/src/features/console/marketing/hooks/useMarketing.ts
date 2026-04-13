@@ -12,26 +12,37 @@ import {
 } from '../api/marketingApi';
 import useMarketingStore from '../store/marketingStore';
 
+// Query Keys 工厂模式
+export const marketingKeys = {
+  contents: (params?: { type?: string; limit?: number; offset?: number }) =>
+    ['contents', params] as const,
+  scheduledPosts: (params?: { status?: string }) =>
+    ['scheduledPosts', params] as const,
+  campaigns: (params?: { status?: string }) => ['campaigns', params] as const,
+  dashboardStats: () => ['dashboardStats'] as const,
+  contacts: (params?: { status?: string }) => ['contacts', params] as const,
+};
+
 // Content Hooks
 export const useListContents = (params?: { type?: string; limit?: number; offset?: number }) => {
   return useQuery({
-    queryKey: ['contents', params],
+    queryKey: marketingKeys.contents(params),
     queryFn: () => contentApi.listContents(params),
   });
 };
 
 export const useGenerateCopy = () => {
   const { toast } = useToast();
-  const addContent = useMarketingStore((state) => state.addContent);
   const setIsGenerating = useMarketingStore((state) => state.setIsGenerating);
+  const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (data: GenerateCopyRequest) => {
       setIsGenerating(true);
       return contentApi.generateCopy(data);
     },
-    onSuccess: (response) => {
-      addContent(response.data);
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: marketingKeys.contents() });
       toast({
         title: '文案生成成功',
         description: '新的营销文案已保存到草稿箱',
@@ -52,16 +63,16 @@ export const useGenerateCopy = () => {
 
 export const useGeneratePoster = () => {
   const { toast } = useToast();
-  const addContent = useMarketingStore((state) => state.addContent);
   const setIsGenerating = useMarketingStore((state) => state.setIsGenerating);
+  const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (data: GeneratePosterRequest) => {
       setIsGenerating(true);
       return contentApi.generatePoster(data);
     },
-    onSuccess: (response) => {
-      addContent(response.data);
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: marketingKeys.contents() });
       toast({
         title: '海报生成成功',
         description: '新的营销海报已保存到素材库',
@@ -82,12 +93,12 @@ export const useGeneratePoster = () => {
 
 export const useEnhanceContent = () => {
   const { toast } = useToast();
-  const updateContent = useMarketingStore((state) => state.updateContent);
+  const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: contentApi.enhanceContent,
-    onSuccess: (response) => {
-      updateContent(response.data);
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: marketingKeys.contents() });
       toast({
         title: '优化成功',
         description: '内容已优化并更新',
@@ -110,7 +121,7 @@ export const useDeleteContent = () => {
   return useMutation({
     mutationFn: contentApi.deleteContent,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['contents'] });
+      queryClient.invalidateQueries({ queryKey: marketingKeys.contents() });
       toast({
         title: '删除成功',
         description: '内容已删除',
@@ -137,13 +148,11 @@ export const useListSocialAccounts = (params?: { platform?: string }) => {
 export const useSchedulePost = () => {
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const addScheduledPost = useMarketingStore((state) => state.addScheduledPost);
 
   return useMutation({
     mutationFn: socialApi.schedulePost,
-    onSuccess: (response) => {
-      addScheduledPost(response.data);
-      queryClient.invalidateQueries({ queryKey: ['scheduledPosts'] });
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: marketingKeys.scheduledPosts() });
       toast({
         title: '排期成功',
         description: '内容已安排发布',
@@ -161,7 +170,7 @@ export const useSchedulePost = () => {
 
 export const useListScheduledPosts = (params?: { status?: string }) => {
   return useQuery({
-    queryKey: ['scheduledPosts', params],
+    queryKey: marketingKeys.scheduledPosts(params),
     queryFn: () => socialApi.listScheduledPosts(params),
   });
 };
@@ -169,7 +178,7 @@ export const useListScheduledPosts = (params?: { status?: string }) => {
 // Ads Hooks
 export const useListCampaigns = (params?: { status?: string }) => {
   return useQuery({
-    queryKey: ['campaigns', params],
+    queryKey: marketingKeys.campaigns(params),
     queryFn: () => adsApi.listCampaigns(params),
   });
 };
@@ -177,13 +186,11 @@ export const useListCampaigns = (params?: { status?: string }) => {
 export const useCreateCampaign = () => {
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const addCampaign = useMarketingStore((state) => state.addCampaign);
 
   return useMutation({
     mutationFn: adsApi.createCampaign,
-    onSuccess: (response) => {
-      addCampaign(response.data);
-      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: marketingKeys.campaigns() });
       toast({
         title: '创建成功',
         description: '广告活动已创建',
@@ -202,13 +209,11 @@ export const useCreateCampaign = () => {
 export const useLaunchCampaign = () => {
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const updateCampaign = useMarketingStore((state) => state.updateCampaign);
 
   return useMutation({
     mutationFn: adsApi.launchCampaign,
-    onSuccess: (_, id) => {
-      updateCampaign({ id, status: 'active' } as any);
-      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: marketingKeys.campaigns() });
       toast({
         title: '启动成功',
         description: '广告活动已启动',
@@ -227,13 +232,11 @@ export const useLaunchCampaign = () => {
 export const usePauseCampaign = () => {
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const updateCampaign = useMarketingStore((state) => state.updateCampaign);
 
   return useMutation({
     mutationFn: adsApi.pauseCampaign,
-    onSuccess: (_, id) => {
-      updateCampaign({ id, status: 'paused' } as any);
-      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: marketingKeys.campaigns() });
       toast({
         title: '已暂停',
         description: '广告活动已暂停',
@@ -251,18 +254,9 @@ export const usePauseCampaign = () => {
 
 // Analytics Hooks
 export const useDashboardStats = () => {
-  const setDashboardStats = useMarketingStore((state) => state.setDashboardStats);
-  const setStatsLoading = useMarketingStore((state) => state.setStatsLoading);
-
   return useQuery({
-    queryKey: ['dashboardStats'],
-    queryFn: async () => {
-      setStatsLoading(true);
-      const response = await analyticsApi.getDashboardStats();
-      setDashboardStats(response.data);
-      setStatsLoading(false);
-      return response;
-    },
+    queryKey: marketingKeys.dashboardStats(),
+    queryFn: () => analyticsApi.getDashboardStats(),
     staleTime: 5 * 60 * 1000, // 5 minutes
   });
 };
@@ -285,7 +279,7 @@ export const useAttributionAnalysis = (params?: { model?: string }) => {
 // CRM Hooks
 export const useListContacts = (params?: { status?: string }) => {
   return useQuery({
-    queryKey: ['contacts', params],
+    queryKey: marketingKeys.contacts(params),
     queryFn: () => crmApi.listContacts(params),
   });
 };
@@ -293,13 +287,11 @@ export const useListContacts = (params?: { status?: string }) => {
 export const useCreateContact = () => {
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const addContact = useMarketingStore((state) => state.addContact);
 
   return useMutation({
     mutationFn: crmApi.createContact,
-    onSuccess: (response) => {
-      addContact(response.data);
-      queryClient.invalidateQueries({ queryKey: ['contacts'] });
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: marketingKeys.contacts() });
       toast({
         title: '添加成功',
         description: '联系人已添加',
@@ -318,14 +310,12 @@ export const useCreateContact = () => {
 export const useUpdateContactStatus = () => {
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const updateContact = useMarketingStore((state) => state.updateContact);
 
   return useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) =>
       crmApi.updateContactStatus(id, status as any),
-    onSuccess: (_, variables) => {
-      updateContact({ id: variables.id, status: variables.status } as any);
-      queryClient.invalidateQueries({ queryKey: ['contacts'] });
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: marketingKeys.contacts() });
       toast({
         title: '状态更新成功',
       });

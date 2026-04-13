@@ -28,8 +28,6 @@ export function CommunityPage() {
   const currentChannel = useCommunityStore((state) => state.currentChannel);
   const setCurrentTeam = useCommunityStore((state) => state.setCurrentTeam);
   const setCurrentChannel = useCommunityStore((state) => state.setCurrentChannel);
-  const addPost = useCommunityStore((state) => state.addPost);
-  const updateChannelUnread = useCommunityStore((state) => state.updateChannelUnread);
   const threadPanelOpen = useCommunityStore((state) => state.ui.threadPanelOpen);
   const setThreadPanelOpen = useCommunityStore((state) => state.setThreadPanelOpen);
   const setStoreActiveThreadId = useCommunityStore((state) => state.setActiveThreadId);
@@ -97,9 +95,11 @@ export function CommunityPage() {
   const sendMessageMutation = useMutation({
     mutationFn: ({ channelId, message }: { channelId: string; message: string }) =>
       communityApi.post.createPost(channelId, { message }),
-    onSuccess: (newPost) => {
-      // 乐观更新已处理，WebSocket 会广播给所有客户端
-      addPost(newPost);
+    onSuccess: () => {
+      // WebSocket 会广播给所有客户端，或手动刷新 query
+      queryClient.invalidateQueries({
+        queryKey: ['community', 'channels', currentChannel?.id, 'posts'],
+      });
     },
     onError: (error) => {
       toast.error('发送消息失败: ' + (error as Error).message);
@@ -203,8 +203,10 @@ export function CommunityPage() {
   // 删除消息
   const deletePostMutation = useMutation({
     mutationFn: (postId: string) => communityApi.post.deletePost(postId),
-    onSuccess: (_, postId) => {
-      removePost(postId);
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ['community', 'channels', currentChannel?.id, 'posts'],
+      });
       toast.success('消息已删除');
     },
     onError: () => {
@@ -216,8 +218,10 @@ export function CommunityPage() {
   const updatePostMutation = useMutation({
     mutationFn: ({ postId, message }: { postId: string; message: string }) =>
       communityApi.post.updatePost(postId, { message }),
-    onSuccess: (updatedPost) => {
-      updatePost(updatedPost);
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ['community', 'channels', currentChannel?.id, 'posts'],
+      });
     },
     onError: () => {
       toast.error('编辑消息失败');

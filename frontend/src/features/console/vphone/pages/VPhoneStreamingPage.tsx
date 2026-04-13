@@ -49,6 +49,7 @@ import { VPhoneCreateDialog } from '../components/VPhoneCreateDialog';
 import { VPhoneTaskPanel } from '../components/VPhoneTaskPanel';
 import { VPhoneWorkbenchPanel } from '../components/VPhoneWorkbenchPanel';
 import { useVPhoneStore } from '../store/vphoneStore';
+import { useVPhoneDevices } from '../hooks/useVPhoneDevices';
 import { vphoneApi } from '../services/vphoneApi';
 import type { VirtualPhone, WorkbenchType } from '../types';
 
@@ -74,12 +75,8 @@ export default function VPhoneStreamingPage() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
 
-  const { devices, fetchDevices, currentWorkbench } = useVPhoneStore();
-
-  // 获取设备列表
-  useEffect(() => {
-    fetchDevices();
-  }, [fetchDevices]);
+  const { currentWorkbench } = useVPhoneStore();
+  const { data: devices = [], refetch: refetchDevices } = useVPhoneDevices();
 
   // WebSocket 连接
   useEffect(() => {
@@ -182,7 +179,7 @@ export default function VPhoneStreamingPage() {
             <Plus className="w-4 h-4 mr-2" />
             添加设备
           </Button>
-          <Button variant="outline" onClick={() => fetchDevices()}>
+          <Button variant="outline" onClick={() => refetchDevices()}>
             <RotateCcw className="w-4 h-4" />
           </Button>
         </div>

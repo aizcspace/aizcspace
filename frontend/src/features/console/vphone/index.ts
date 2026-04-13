@@ -7,6 +7,13 @@ export { VPhoneOperationPanel } from './components/VPhoneOperationPanel';
 
 // Hooks
 export { useVPhone } from './hooks/useVPhone';
+export {
+  useVPhoneDevices,
+  useCreateVPhoneDevice,
+  useDeleteVPhoneDevice,
+  useConnectVPhoneDevice,
+  useDisconnectVPhoneDevice,
+} from './hooks/useVPhoneDevices';
 
 // Services
 export { AutoGLMService } from './services/autoglm';

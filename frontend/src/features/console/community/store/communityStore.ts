@@ -1,30 +1,19 @@
 /**
  * Community Store - Zustand 状态管理
- * 参考: Mattermost 状态管理架构
+ * 仅保留客户端状态（当前选择、UI状态、WebSocket连接状态）
+ * 服务端数据（teams, channels, posts, users, categories, bots）请使用 TanStack Query
  */
 
 import { create } from 'zustand';
 import { devtools, persist } from 'zustand/middleware';
-import type {
-  Team,
-  Channel,
-  Post,
-  User,
-  ID,
-  ChannelCategory,
-} from '../types';
+import type { Team, Channel, ID } from '../types';
 
 // ==================== 状态接口 ====================
 
 interface CommunityState {
-  // 数据
-  teams: Team[];
+  // 当前选择
   currentTeam: Team | null;
-  channels: Channel[];
   currentChannel: Channel | null;
-  posts: Post[];
-  users: Map<ID, User>;
-  categories: ChannelCategory[];
 
   // UI 状态
   ui: {
@@ -47,32 +36,9 @@ interface CommunityState {
 }
 
 interface CommunityActions {
-  // 团队操作
-  setTeams: (teams: Team[]) => void;
+  // 当前选择
   setCurrentTeam: (team: Team | null) => void;
-  addTeam: (team: Team) => void;
-  updateTeam: (team: Team) => void;
-
-  // 频道操作
-  setChannels: (channels: Channel[]) => void;
   setCurrentChannel: (channel: Channel | null) => void;
-  addChannel: (channel: Channel) => void;
-  updateChannel: (channel: Channel) => void;
-  updateChannelUnread: (channelId: ID, unreadCount: number, mentionCount: number) => void;
-
-  // 消息操作
-  setPosts: (posts: Post[]) => void;
-  addPost: (post: Post) => void;
-  updatePost: (post: Post) => void;
-  removePost: (postId: ID) => void;
-
-  // 分类操作
-  setCategories: (categories: ChannelCategory[]) => void;
-  updateCategory: (category: ChannelCategory) => void;
-
-  // 用户操作
-  setUser: (user: User) => void;
-  getUser: (userId: ID) => User | undefined;
 
   // UI 操作
   setTeamSidebarCollapsed: (collapsed: boolean) => void;
@@ -97,13 +63,8 @@ interface CommunityActions {
 // ==================== 初始状态 ====================
 
 const initialState: CommunityState = {
-  teams: [],
   currentTeam: null,
-  channels: [],
   currentChannel: null,
-  posts: [],
-  users: new Map(),
-  categories: [],
 
   ui: {
     teamSidebarCollapsed: false,
@@ -128,126 +89,14 @@ const initialState: CommunityState = {
 export const useCommunityStore = create<CommunityState & CommunityActions>()(
   devtools(
     persist(
-      (set, get) => ({
+      (set) => ({
         ...initialState,
-
-        // 团队操作
-        setTeams: (teams) => set({ teams }, false, 'setTeams'),
 
         setCurrentTeam: (team) =>
           set({ currentTeam: team }, false, 'setCurrentTeam'),
 
-        addTeam: (team) =>
-          set(
-            (state) => ({
-              teams: [...state.teams, team],
-            }),
-            false,
-            'addTeam'
-          ),
-
-        updateTeam: (team) =>
-          set(
-            (state) => ({
-              teams: state.teams.map((t) => (t.id === team.id ? team : t)),
-              currentTeam: state.currentTeam?.id === team.id ? team : state.currentTeam,
-            }),
-            false,
-            'updateTeam'
-          ),
-
-        // 频道操作
-        setChannels: (channels) => set({ channels }, false, 'setChannels'),
-
         setCurrentChannel: (channel) =>
           set({ currentChannel: channel }, false, 'setCurrentChannel'),
-
-        addChannel: (channel) =>
-          set(
-            (state) => ({
-              channels: [...state.channels, channel],
-            }),
-            false,
-            'addChannel'
-          ),
-
-        updateChannel: (channel) =>
-          set(
-            (state) => ({
-              channels: state.channels.map((c) => (c.id === channel.id ? channel : c)),
-              currentChannel: state.currentChannel?.id === channel.id ? channel : state.currentChannel,
-            }),
-            false,
-            'updateChannel'
-          ),
-
-        updateChannelUnread: (channelId, unreadCount, mentionCount) =>
-          set(
-            (state) => ({
-              channels: state.channels.map((c) =>
-                c.id === channelId ? { ...c, unread_count: unreadCount, mention_count: mentionCount } : c
-              ),
-            }),
-            false,
-            'updateChannelUnread'
-          ),
-
-        // 消息操作
-        setPosts: (posts) => set({ posts }, false, 'setPosts'),
-
-        addPost: (post) =>
-          set(
-            (state) => ({
-              posts: [...state.posts, post],
-            }),
-            false,
-            'addPost'
-          ),
-
-        updatePost: (post) =>
-          set(
-            (state) => ({
-              posts: state.posts.map((p) => (p.id === post.id ? post : p)),
-            }),
-            false,
-            'updatePost'
-          ),
-
-        removePost: (postId) =>
-          set(
-            (state) => ({
-              posts: state.posts.filter((p) => p.id !== postId),
-            }),
-            false,
-            'removePost'
-          ),
-
-        // 分类操作
-        setCategories: (categories) =>
-          set({ categories }, false, 'setCategories'),
-
-        updateCategory: (category) =>
-          set(
-            (state) => ({
-              categories: state.categories.map((c) =>
-                c.id === category.id ? category : c
-              ),
-            }),
-            false,
-            'updateCategory'
-          ),
-
-        // 用户操作
-        setUser: (user) =>
-          set(
-            (state) => ({
-              users: new Map(state.users).set(user.id, user),
-            }),
-            false,
-            'setUser'
-          ),
-
-        getUser: (userId) => get().users.get(userId),
 
         // UI 操作
         setTeamSidebarCollapsed: (collapsed) =>

@@ -26,16 +26,15 @@ import {
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useDashboardStats, useListCampaigns } from '../hooks/useMarketing';
-import useMarketingStore from '../store/marketingStore';
 
 export function MarketingDashboard() {
   const { isZh } = useLanguage();
-  const stats = useMarketingStore((state) => state.dashboardStats);
-  const statsLoading = useMarketingStore((state) => state.statsLoading);
-  const campaigns = useMarketingStore((state) => state.campaigns) || [];
 
-  const { data: statsData } = useDashboardStats();
-  const { data: campaignsData } = useListCampaigns({ status: 'active', limit: 5 });
+  const { data: statsData, isLoading: statsLoading } = useDashboardStats();
+  const { data: campaignsData, isLoading: campaignsLoading } = useListCampaigns({ status: 'active', limit: 5 });
+
+  const stats = statsData?.data;
+  const campaigns = campaignsData?.data || [];
 
   const formatNumber = (num: number) => {
     if (num >= 1000000) return `${(num / 1000000).toFixed(1)}M`;

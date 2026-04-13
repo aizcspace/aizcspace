@@ -1,5 +1,7 @@
 /**
  * 视频工作台 - Zustand Store
+ * 仅保留客户端状态（UI状态、播放器状态、选中状态、本地历史）
+ * 服务端数据（projects, agents, workflows, knowledgeFiles）请使用 TanStack Query
  */
 
 import { create } from 'zustand';
@@ -8,47 +10,18 @@ import type {
   VideoProject,
   VideoFile,
   VideoEditProject,
-  VideoMessage,
-  VideoAIAgent,
-  VideoWorkflow,
-  VideoKnowledgeFile,
 } from '../types';
 
 interface VideoState {
-  // 当前项目
+  // 当前项目/视频/编辑项目（客户端选择状态）
   currentProject: VideoProject | null;
   setCurrentProject: (project: VideoProject | null) => void;
 
-  // 当前视频
   currentVideo: VideoFile | null;
   setCurrentVideo: (video: VideoFile | null) => void;
 
-  // 编辑项目
   editProject: VideoEditProject | null;
   setEditProject: (project: VideoEditProject | null) => void;
-
-  // 消息列表
-  messages: VideoMessage[];
-  addMessage: (message: VideoMessage) => void;
-  clearMessages: () => void;
-
-  // AI Agents
-  agents: VideoAIAgent[];
-  setAgents: (agents: VideoAIAgent[]) => void;
-  updateAgentStatus: (agentId: string, status: VideoAIAgent['status']) => void;
-
-  // 工作流
-  workflows: VideoWorkflow[];
-  setWorkflows: (workflows: VideoWorkflow[]) => void;
-  addWorkflow: (workflow: VideoWorkflow) => void;
-  updateWorkflow: (id: string, updates: Partial<VideoWorkflow>) => void;
-  deleteWorkflow: (id: string) => void;
-
-  // 知识库文件
-  knowledgeFiles: VideoKnowledgeFile[];
-  setKnowledgeFiles: (files: VideoKnowledgeFile[]) => void;
-  addKnowledgeFile: (file: VideoKnowledgeFile) => void;
-  deleteKnowledgeFile: (id: string) => void;
 
   // UI状态
   sidebarMode: 'agents' | 'workflows' | 'knowledge';
@@ -83,7 +56,7 @@ interface VideoState {
   timelineZoom: number;
   setTimelineZoom: (zoom: number) => void;
 
-  // 历史记录
+  // 历史记录（本地undo/redo）
   history: VideoEditProject[];
   historyIndex: number;
   addToHistory: (project: VideoEditProject) => void;
@@ -97,63 +70,15 @@ export const useVideoStore = create<VideoState>()(
   devtools(
     persist(
       (set, get) => ({
-        // 当前项目
         currentProject: null,
         setCurrentProject: (project) => set({ currentProject: project }),
 
-        // 当前视频
         currentVideo: null,
         setCurrentVideo: (video) => set({ currentVideo: video }),
 
-        // 编辑项目
         editProject: null,
         setEditProject: (project) => set({ editProject: project }),
 
-        // 消息列表
-        messages: [],
-        addMessage: (message) =>
-          set((state) => ({ messages: [...state.messages, message] })),
-        clearMessages: () => set({ messages: [] }),
-
-        // AI Agents
-        agents: [],
-        setAgents: (agents) => set({ agents }),
-        updateAgentStatus: (agentId, status) =>
-          set((state) => ({
-            agents: state.agents.map((agent) =>
-              agent.id === agentId ? { ...agent, status } : agent
-            ),
-          })),
-
-        // 工作流
-        workflows: [],
-        setWorkflows: (workflows) => set({ workflows }),
-        addWorkflow: (workflow) =>
-          set((state) => ({ workflows: [...state.workflows, workflow] })),
-        updateWorkflow: (id, updates) =>
-          set((state) => ({
-            workflows: state.workflows.map((w) =>
-              w.id === id ? { ...w, ...updates } : w
-            ),
-          })),
-        deleteWorkflow: (id) =>
-          set((state) => ({
-            workflows: state.workflows.filter((w) => w.id !== id),
-          })),
-
-        // 知识库文件
-        knowledgeFiles: [],
-        setKnowledgeFiles: (files) => set({ knowledgeFiles: files }),
-        addKnowledgeFile: (file) =>
-          set((state) => ({
-            knowledgeFiles: [file, ...state.knowledgeFiles],
-          })),
-        deleteKnowledgeFile: (id) =>
-          set((state) => ({
-            knowledgeFiles: state.knowledgeFiles.filter((f) => f.id !== id),
-          })),
-
-        // UI状态
         sidebarMode: 'agents',
         setSidebarMode: (mode) => set({ sidebarMode: mode }),
 
@@ -163,7 +88,6 @@ export const useVideoStore = create<VideoState>()(
         workspaceMode: 'chat',
         setWorkspaceMode: (mode) => set({ workspaceMode: mode }),
 
-        // 播放器状态
         isPlaying: false,
         setIsPlaying: (playing) => set({ isPlaying: playing }),
         currentTime: 0,
@@ -175,17 +99,14 @@ export const useVideoStore = create<VideoState>()(
         isMuted: false,
         setIsMuted: (muted) => set({ isMuted: muted }),
 
-        // 选中状态
         selectedClipId: null,
         setSelectedClipId: (id) => set({ selectedClipId: id }),
         selectedTrackId: null,
         setSelectedTrackId: (id) => set({ selectedTrackId: id }),
 
-        // 缩放级别
         timelineZoom: 1,
         setTimelineZoom: (zoom) => set({ timelineZoom: zoom }),
 
-        // 历史记录
         history: [],
         historyIndex: -1,
         addToHistory: (project) => {

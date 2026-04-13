@@ -42,7 +42,6 @@ import {
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useListContacts, useCreateContact, useUpdateContactStatus } from '../hooks/useMarketing';
-import useMarketingStore from '../store/marketingStore';
 import type { CRMContact } from '../api/marketingApi';
 
 const statusLabels: Record<string, { label: string; color: string }> = {
@@ -54,7 +53,6 @@ const statusLabels: Record<string, { label: string; color: string }> = {
 
 export function CRMManager() {
   const { isZh } = useLanguage();
-  const contacts = useMarketingStore((state) => state.contacts);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
@@ -62,6 +60,8 @@ export function CRMManager() {
   const { data: contactsData } = useListContacts({ status: statusFilter });
   const createContact = useCreateContact();
   const updateStatus = useUpdateContactStatus();
+
+  const contacts = contactsData?.data || [];
 
   const [newContact, setNewContact] = useState<Partial<CRMContact>>({
     status: 'lead',
