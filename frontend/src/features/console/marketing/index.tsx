@@ -7,4 +7,4 @@ export { AdMatchingPanel } from './components/AdMatchingPanel';
 export { default as marketingApi } from './api/marketingApi';
 export { default as useMarketingStore } from './store/marketingStore';
 export * from './hooks/useMarketing';
-export * from './services';
+export { supplyDemand, adMatching } from './services';

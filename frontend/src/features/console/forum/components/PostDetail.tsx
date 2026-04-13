@@ -158,7 +158,7 @@ export function PostDetail() {
       <Button
         variant="ghost"
         size="sm"
-        onClick={() => navigate('/console/forum')}
+        onClick={() => navigation.push('/console/forum')}
         className="-ml-2"
       >
         <ArrowLeft className="mr-2 h-4 w-4" />

@@ -64,7 +64,7 @@ export function ContentGenerator() {
         tone,
         keywords: keywordList,
       });
-      setGeneratedContent(result.data.content);
+      setGeneratedContent(result.content);
     } else {
       await generatePoster.mutateAsync({
         product_name: productName,

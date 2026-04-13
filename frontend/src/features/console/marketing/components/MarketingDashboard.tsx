@@ -33,7 +33,7 @@ export function MarketingDashboard() {
   const { data: statsData, isLoading: statsLoading } = useDashboardStats();
   const { data: campaignsData, isLoading: campaignsLoading } = useListCampaigns({ status: 'active', limit: 5 });
 
-  const stats = statsData?.data;
+  const stats = statsData;
   const campaigns = campaignsData?.data || [];
 
   const formatNumber = (num: number) => {

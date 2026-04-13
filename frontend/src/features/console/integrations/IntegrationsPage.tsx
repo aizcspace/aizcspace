@@ -304,7 +304,7 @@ export default function IntegrationsPage() {
   if (error)   return (
     <div className="container mx-auto px-4 py-8">
       <div className="text-center text-red-600">
-        <p>{error}</p>
+        <p>{error.message}</p>
       </div>
     </div>
   );

@@ -34,8 +34,8 @@ export interface NotificationSettings {
 }
 
 export const personalSettingsService = {
-  getProfile: async () => {
-    return await apiClient.get('/v2/user/profile');
+  getProfile: async (): Promise<UserProfile> => {
+    return await apiClient.get<UserProfile>('/v2/user/profile');
   },
 
   updateProfile: async (updates: Partial<UserProfile>) => {

@@ -36,8 +36,8 @@ export function CreateProjectWizard() {
   useEffect(() => {
     (async () => {
       try {
-        const res = await apiClient.get('/v2/projects/token/R2R/price');
-        setPrice(Number(res.data?.usd_price) || undefined);
+        const res = await apiClient.get<any>('/v2/projects/token/R2R/price');
+        setPrice(Number(res.usd_price) || undefined);
       } catch {
         setPrice(undefined);
       }
@@ -125,7 +125,7 @@ export function CreateProjectWizard() {
     setLocking(true);
     setErrMsg(undefined);
     try {
-      await apiClient.post(`/v2/projects/${projectId}/submit`);
+      await apiClient.post(`/v2/projects/${projectId}/submit`, {});
       navigation.replace(`/console/projects/${projectId}`);
     } catch (error: any) {
       setErrMsg(error?.response?.data?.detail || error?.message || (isZh ? '提交审核失败' : 'Submit failed'));

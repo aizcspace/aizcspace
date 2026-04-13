@@ -176,7 +176,7 @@ export const useListScheduledPosts = (params?: { status?: string }) => {
 };
 
 // Ads Hooks
-export const useListCampaigns = (params?: { status?: string }) => {
+export const useListCampaigns = (params?: { status?: string; limit?: number; offset?: number }) => {
   return useQuery({
     queryKey: marketingKeys.campaigns(params),
     queryFn: () => adsApi.listCampaigns(params),

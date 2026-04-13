@@ -1,3 +1,3 @@
 // 营销工作台服务导出
-export * from './supplyDemandContract';
-export * from './adMatchingContract';
+export * as supplyDemand from './supplyDemandContract';
+export * as adMatching from './adMatchingContract';
