@@ -37,6 +37,10 @@ import {
   Mail,
   Star,
   Clock,
+  MousePointer,
+  HelpCircle,
+  Share2,
+  Code,
 } from 'lucide-react';
 import type { LayoutSection, SectionType, DragItem, EditorState, SectionConfig, SectionStyles } from '../../types';
 
@@ -63,10 +67,9 @@ const sectionIcons: Record<SectionType, React.ReactNode> = {
   video: <Layout className="w-4 h-4" />,
   testimonials: <Star className="w-4 h-4" />,
   newsletter: <Mail className="w-4 h-4" />,
-  features: <Star className="w-4 h-4" />,
   countdown: <Clock className="w-4 h-4" />,
-  social: <Layout className="w-4 h-4" />,
-  custom: <Settings className="w-4 h-4" />,
+  social: <Share2 className="w-4 h-4" />,
+  custom: <Code className="w-4 h-4" />,
 };
 
 export function LayoutEditor({

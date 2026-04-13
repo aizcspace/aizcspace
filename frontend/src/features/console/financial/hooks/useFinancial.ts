@@ -345,6 +345,7 @@ export type {
   TradingAgent,
   CreateAgentRequest,
   UpdateAgentRequest,
+  AgentConfig,
   Position,
   MarketData,
   PortfolioSummary,

@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
 import { useState, useCallback } from 'react';
-import type { Store, StoreTheme, StorePage, PageSection } from '../types';
+import type { Store, StoreTheme, StorePage, PageSection, SectionType } from '../types';
 
 // 模拟店铺数据
 const mockStore: Store = {
@@ -284,10 +284,12 @@ export const useUpdatePageSections = () => {
 
 // 店铺主题 hook
 export const useStoreThemes = () => {
-  return useQuery({
+  const [currentThemeId, setCurrentThemeId] = useState('default');
+  const [customThemes, setCustomThemes] = useState<StoreTheme[]>([]);
+
+  const { data: themes = [], isLoading } = useQuery({
     queryKey: ['storeThemes'],
     queryFn: async () => {
-      // 返回预设主题列表
       return [
         {
           id: 'default',
@@ -312,6 +314,36 @@ export const useStoreThemes = () => {
       ];
     },
   });
+
+  const allThemes = [...themes, ...customThemes];
+  const currentTheme = allThemes.find((t) => t.id === currentThemeId) || allThemes[0] || themes[0];
+
+  const applyTheme = (theme: StoreTheme) => {
+    setCurrentThemeId(theme.id);
+  };
+
+  const createCustomTheme = (input: { name: string; primaryColor: string; isDark: boolean }) => {
+    const newTheme: StoreTheme = {
+      id: `custom-${Date.now()}`,
+      name: input.name,
+      primaryColor: input.primaryColor,
+      secondaryColor: '#a78bfa',
+      backgroundColor: input.isDark ? '#0f172a' : '#ffffff',
+      textColor: input.isDark ? '#f9fafb' : '#1f2937',
+      fontFamily: 'Inter',
+      isDark: input.isDark,
+    };
+    setCustomThemes((prev) => [...prev, newTheme]);
+    setCurrentThemeId(newTheme.id);
+  };
+
+  return {
+    themes: allThemes.map((t) => ({ ...t, isCustom: customThemes.some((ct) => ct.id === t.id) })),
+    currentTheme: currentTheme ? { ...currentTheme, isCustom: customThemes.some((ct) => ct.id === currentTheme.id) } : undefined,
+    isLoading,
+    applyTheme,
+    createCustomTheme,
+  };
 };
 
 // 拖拽编辑器 hook
@@ -319,21 +351,22 @@ export const useDragEditor = () => {
   const [sections, setSections] = useState<PageSection[]>([]);
   const [history, setHistory] = useState<PageSection[][]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
+  const [editorState, setEditorState] = useState({ selectedSectionId: null as string | null, isPreview: false });
 
-  const dragItems = [
+  const dragItems: Array<{ type: SectionType; name: string; icon: string }> = [
     { type: 'hero', name: 'Hero 区块', icon: 'Image' },
     { type: 'text', name: '文本区块', icon: 'Type' },
-    { type: 'features', name: '特性列表', icon: 'List' },
-    { type: 'products', name: '产品展示', icon: 'Package' },
+    { type: 'product_grid', name: '特性列表', icon: 'List' },
+    { type: 'product_carousel', name: '产品展示', icon: 'Package' },
     { type: 'testimonials', name: '客户评价', icon: 'Quote' },
-    { type: 'cta', name: '行动召唤', icon: 'MousePointer' },
-    { type: 'faq', name: '常见问题', icon: 'HelpCircle' },
-    { type: 'contact', name: '联系表单', icon: 'Mail' },
-    { type: 'social', name: '社交媒体', icon: 'Share2' },
+    { type: 'banner', name: '行动召唤', icon: 'MousePointer' },
+    { type: 'category_grid', name: '常见问题', icon: 'HelpCircle' },
+    { type: 'newsletter', name: '联系表单', icon: 'Mail' },
+    { type: 'image', name: '社交媒体', icon: 'Share2' },
     { type: 'custom', name: '自定义HTML', icon: 'Code' },
   ];
 
-  const addSection = useCallback((type: string) => {
+  const addSection = useCallback((type: SectionType) => {
     const newSection: PageSection = {
       id: Math.random().toString(36).substr(2, 9),
       type,
@@ -405,6 +438,7 @@ export const useDragEditor = () => {
   return {
     sections,
     dragItems,
+    editorState,
     addSection,
     removeSection,
     updateSection,
@@ -412,6 +446,7 @@ export const useDragEditor = () => {
     moveSection,
     undo,
     redo,
+    setEditorState,
     canUndo: historyIndex > 0,
     canRedo: historyIndex < history.length - 1,
   };

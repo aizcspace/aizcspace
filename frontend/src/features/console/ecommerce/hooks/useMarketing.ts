@@ -179,7 +179,7 @@ const mockMembershipLevels: MembershipLevel[] = [
       { type: 'free_shipping', name: '免运费', description: '全场免运费', value: 0 },
       { type: 'birthday_gift', name: '生日礼', description: '生日月三倍积分+专属礼品', value: 3 },
       { type: 'priority_support', name: '优先客服', description: '7x24小时专属客服', value: '24/7' },
-      { type: 'exclusive_access', name: '专属活动', description: '新品优先购买权', value: true },
+      { type: 'exclusive_access', name: '专属活动', description: '新品优先购买权', value: 'enabled' },
     ],
     upgradeThreshold: 20000,
     maintainThreshold: 15000,

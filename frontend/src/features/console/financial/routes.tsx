@@ -3,7 +3,7 @@
  */
 
 import { RouteObject } from 'react-router-dom';
-import FinancialWorkbenchPage from '../FinancialWorkbenchPage';
+import FinancialWorkbenchPage from './FinancialWorkbenchPage';
 
 export const financialRoutes: RouteObject[] = [
   {

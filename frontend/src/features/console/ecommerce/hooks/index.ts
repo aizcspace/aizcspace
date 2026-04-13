@@ -7,7 +7,35 @@ export {
   useUpdateStoreTheme,
   useUpdateStorePages,
   useUpdatePageSections,
+  useStoreThemes,
+  useDragEditor,
+  useStorePages,
+  useBanners,
+  useSEOSettings,
+  useStoreSettings,
 } from './useStore';
-export { useMarketing } from './useMarketing';
-export { useAnalytics } from './useAnalytics';
-export { usePayment } from './usePayment';
+export {
+  useCoupons,
+  usePromotions,
+  useMembershipLevels,
+  useCreateCoupon,
+  useUpdateCoupon,
+  useDeleteCoupon,
+  useCreatePromotion,
+  useUpdatePromotion,
+  useDeletePromotion,
+} from './useMarketing';
+export {
+  useSalesReport,
+  useCustomerAnalytics,
+  useConversionFunnel,
+  useRealtimeData,
+} from './useAnalytics';
+export {
+  usePaymentMethods,
+  useUpdatePaymentMethodStatus,
+  useSetDefaultPaymentMethod,
+  useCreateCryptoPayment,
+  useInvoices,
+  useCreateInvoice,
+} from './usePayment';

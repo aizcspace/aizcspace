@@ -24,7 +24,8 @@ import {
   Loader2,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
-import type { PaymentConfirmation, Order } from '../../types/cart';
+import type { PaymentConfirmation } from '../../types/cart';
+import type { Order } from '../../types';
 
 interface PaymentConfirmationProps {
   confirmation: PaymentConfirmation;

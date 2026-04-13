@@ -246,6 +246,9 @@ export interface PageSection {
   type: SectionType;
   config: SectionConfig;
   sortOrder: number;
+  isVisible?: boolean;
+  name?: string;
+  styles?: SectionStyles;
 }
 
 export type SectionType =
@@ -300,6 +303,20 @@ export interface SectionStyles {
   backgroundPosition?: string;
   borderRadius?: number;
   customCSS?: string;
+}
+
+export type LayoutSection = PageSection;
+
+export interface DragItem {
+  id: string;
+  type: SectionType;
+  name: string;
+  icon: string;
+}
+
+export interface EditorState {
+  selectedSectionId: string | null;
+  isPreview: boolean;
 }
 
 export type StoreStatus = 'active' | 'inactive' | 'suspended';
@@ -667,11 +684,9 @@ export interface ApiError {
   details?: Record<string, string[]>;
 }
 
-// Re-export cart types
+// Re-export cart types (excluding names that conflict with local definitions)
 export type {
   CartItem,
-  ShippingAddress,
-  PaymentMethod,
   CartCoupon,
   ShippingMethod,
   CartSummary,

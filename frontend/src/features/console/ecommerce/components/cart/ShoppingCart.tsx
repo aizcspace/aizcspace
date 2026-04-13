@@ -42,7 +42,7 @@ export function ShoppingCart() {
   const { isZh } = useLanguage();
   const navigation = useNavigationAdapter();
   const [clearDialogOpen, setClearDialogOpen] = useState(false);
-  const [couponCode, setCouponCode] = useState('');
+  const [couponCode, setCouponCodeInput] = useState('');
   const [isApplyingCoupon, setIsApplyingCoupon] = useState(false);
 
   const {
@@ -92,7 +92,7 @@ export function ShoppingCart() {
   const handleRemoveCoupon = () => {
     setDiscount(0);
     setCouponCode(null);
-    setCouponCode('');
+    setCouponCodeInput('');
   };
 
   const handleClearCart = () => {
@@ -275,7 +275,7 @@ export function ShoppingCart() {
                 <Input
                   placeholder={isZh ? '输入优惠券代码' : 'Enter coupon code'}
                   value={couponCode}
-                  onChange={(e) => setCouponCode(e.target.value)}
+                  onChange={(e) => setCouponCodeInput(e.target.value)}
                   className="bg-slate-700/50 border-white/10 text-white"
                 />
                 <Button
@@ -297,7 +297,7 @@ export function ShoppingCart() {
                 {['SAVE10', 'SAVE20'].map((code) => (
                   <button
                     key={code}
-                    onClick={() => setCouponCode(code)}
+                    onClick={() => setCouponCodeInput(code)}
                     className="text-sm text-orange-400 hover:text-orange-300 underline"
                   >
                     {code}
