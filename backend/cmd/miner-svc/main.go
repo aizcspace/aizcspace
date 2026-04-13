@@ -17,6 +17,7 @@ import (
 
 	"gaas-platform/backend/api/proto/minerpb"
 	"gaas-platform/backend/internal/miner"
+	minerv2 "gaas-platform/backend/internal/miner/v2"
 	minergrpc "gaas-platform/backend/internal/miner/grpc"
 )
 
@@ -96,15 +97,22 @@ func main() {
 
 	// API routes
 	v1 := router.Group("/api/v1")
-	// v2 := router.Group("/api/v2")
+	v2 := router.Group("/api/v2")
 	{
 		// Miner module v1
 		minerModule := miner.NewModule(db)
 		minerModule.RegisterRoutes(v1)
 
-		// Miner v2 module (AI TOKEN arbitrage) - TODO: implement V2
-		// minerv2Module := miner.NewV2Module(nil)
-		// minerv2Module.RegisterRoutes(v2)
+		// Miner v2 module (AI TOKEN arbitrage + POD management)
+		minerv2Module, err := minerv2.NewModule(&minerv2.Config{
+			DB:     db,
+			Logger: logger,
+		})
+		if err != nil {
+			logger.Error("failed to initialize miner v2 module", "error", err)
+		} else {
+			minerv2Module.RegisterRoutes(v2)
+		}
 	}
 
 	httpPort := getEnv("PORT", "8080")
