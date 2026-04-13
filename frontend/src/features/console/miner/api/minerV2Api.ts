@@ -1,10 +1,11 @@
 /**
  * 矿工中心 v2 API 客户端
- * 支持账号管理、VM管理、代理管理、订阅管理、收益管理等功能
+ * 支持账号管理、VM管理、代理管理、订阅管理、收益管理、网关统计等功能
+ *
+ * 注意：POD管理和入口检查请使用 podApi.ts 和 entryApi.ts
  */
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
-const API_V2_BASE = `${API_BASE_URL}/v2/miner`;
+import apiClient from '@/services/api/client';
 
 // ============================================
 // 类型定义 - 账号管理
@@ -53,7 +54,7 @@ export interface AccountHealthStatus {
 }
 
 // ============================================
-// 类型定义 - VM管理
+// 类型定义 - VM管理 (已废弃，请使用POD管理)
 // ============================================
 
 export interface MinerVM {
@@ -301,17 +302,7 @@ export interface GatewayModel {
  * 获取账号列表
  */
 export async function fetchAccounts(): Promise<MinerAccount[]> {
-  const response = await fetch(`${API_V2_BASE}/accounts`, {
-    method: 'GET',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch accounts: ${response.statusText}`);
-  }
-
-  const result = await response.json();
+  const result = await apiClient.get<{ accounts: MinerAccount[] }>('/v2/miner/accounts');
   return result.accounts || [];
 }
 
@@ -319,89 +310,35 @@ export async function fetchAccounts(): Promise<MinerAccount[]> {
  * 获取单个账号详情
  */
 export async function fetchAccount(accountId: string): Promise<MinerAccount> {
-  const response = await fetch(`${API_V2_BASE}/accounts/${accountId}`, {
-    method: 'GET',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch account: ${response.statusText}`);
-  }
-
-  const result = await response.json();
-  return result;
+  return await apiClient.get<MinerAccount>(`/v2/miner/accounts/${accountId}`);
 }
 
 /**
  * 添加账号
  */
 export async function createAccount(data: CreateAccountRequest): Promise<MinerAccount> {
-  const response = await fetch(`${API_V2_BASE}/accounts`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.message || `Failed to create account: ${response.statusText}`);
-  }
-
-  const result = await response.json();
-  return result;
+  return await apiClient.post<MinerAccount>('/v2/miner/accounts', data);
 }
 
 /**
  * 更新账号
  */
 export async function updateAccount(accountId: string, data: UpdateAccountRequest): Promise<MinerAccount> {
-  const response = await fetch(`${API_V2_BASE}/accounts/${accountId}`, {
-    method: 'PUT',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.message || `Failed to update account: ${response.statusText}`);
-  }
-
-  const result = await response.json();
-  return result as unknown as MinerAccount;
+  return await apiClient.put<MinerAccount>(`/v2/miner/accounts/${accountId}`, data);
 }
 
 /**
  * 删除账号
  */
 export async function deleteAccount(accountId: string): Promise<void> {
-  const response = await fetch(`${API_V2_BASE}/accounts/${accountId}`, {
-    method: 'DELETE',
-    credentials: 'include',
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to delete account: ${response.statusText}`);
-  }
+  await apiClient.delete<void>(`/v2/miner/accounts/${accountId}`);
 }
 
 /**
  * 手动测试账号
  */
 export async function testAccount(accountId: string): Promise<AccountHealthStatus> {
-  const response = await fetch(`${API_V2_BASE}/accounts/${accountId}/test`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to test account: ${response.statusText}`);
-  }
-
-  const result = await response.json();
+  const result = await apiClient.post<{ result: AccountHealthStatus }>(`/v2/miner/accounts/${accountId}/test`, {});
   return result.result;
 }
 
@@ -409,39 +346,18 @@ export async function testAccount(accountId: string): Promise<AccountHealthStatu
  * 获取账号健康状态
  */
 export async function fetchAccountHealth(accountId: string): Promise<AccountHealthStatus> {
-  const response = await fetch(`${API_V2_BASE}/accounts/${accountId}/health`, {
-    method: 'GET',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch account health: ${response.statusText}`);
-  }
-
-  const result = await response.json();
-  return result;
+  return await apiClient.get<AccountHealthStatus>(`/v2/miner/accounts/${accountId}/health`);
 }
 
 // ============================================
-// API函数 - VM管理
+// API函数 - VM管理 (已废弃)
 // ============================================
 
 /**
  * 获取VM列表
  */
 export async function fetchVMs(): Promise<MinerVM[]> {
-  const response = await fetch(`${API_V2_BASE}/vms`, {
-    method: 'GET',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch VMs: ${response.statusText}`);
-  }
-
-  const result = await response.json();
+  const result = await apiClient.get<{ data: MinerVM[] }>('/v2/miner/vms');
   return result.data || [];
 }
 
@@ -449,19 +365,7 @@ export async function fetchVMs(): Promise<MinerVM[]> {
  * 创建VM
  */
 export async function createVM(data: CreateVMRequest): Promise<MinerVM> {
-  const response = await fetch(`${API_V2_BASE}/vms`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.message || `Failed to create VM: ${response.statusText}`);
-  }
-
-  const result = await response.json();
+  const result = await apiClient.post<{ data: MinerVM }>('/v2/miner/vms', data);
   return result.data;
 }
 
@@ -469,17 +373,7 @@ export async function createVM(data: CreateVMRequest): Promise<MinerVM> {
  * 获取VM详情
  */
 export async function fetchVM(vmId: string): Promise<MinerVM> {
-  const response = await fetch(`${API_V2_BASE}/vms/${vmId}`, {
-    method: 'GET',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch VM: ${response.statusText}`);
-  }
-
-  const result = await response.json();
+  const result = await apiClient.get<{ data: MinerVM }>(`/v2/miner/vms/${vmId}`);
   return result.data;
 }
 
@@ -487,17 +381,7 @@ export async function fetchVM(vmId: string): Promise<MinerVM> {
  * 启动VM
  */
 export async function startVM(vmId: string): Promise<MinerVM> {
-  const response = await fetch(`${API_V2_BASE}/vms/${vmId}/start`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to start VM: ${response.statusText}`);
-  }
-
-  const result = await response.json();
+  const result = await apiClient.post<{ data: MinerVM }>(`/v2/miner/vms/${vmId}/start`, {});
   return result.data;
 }
 
@@ -505,17 +389,7 @@ export async function startVM(vmId: string): Promise<MinerVM> {
  * 停止VM
  */
 export async function stopVM(vmId: string): Promise<MinerVM> {
-  const response = await fetch(`${API_V2_BASE}/vms/${vmId}/stop`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to stop VM: ${response.statusText}`);
-  }
-
-  const result = await response.json();
+  const result = await apiClient.post<{ data: MinerVM }>(`/v2/miner/vms/${vmId}/stop`, {});
   return result.data;
 }
 
@@ -523,32 +397,14 @@ export async function stopVM(vmId: string): Promise<MinerVM> {
  * 删除VM
  */
 export async function deleteVM(vmId: string): Promise<void> {
-  const response = await fetch(`${API_V2_BASE}/vms/${vmId}`, {
-    method: 'DELETE',
-    credentials: 'include',
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to delete VM: ${response.statusText}`);
-  }
+  await apiClient.delete<void>(`/v2/miner/vms/${vmId}`);
 }
 
 /**
  * 扩缩容VM
  */
 export async function scaleVM(vmId: string, replicas: number): Promise<MinerVM> {
-  const response = await fetch(`${API_V2_BASE}/vms/${vmId}/scale`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ replicas }),
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to scale VM: ${response.statusText}`);
-  }
-
-  const result = await response.json();
+  const result = await apiClient.post<{ data: MinerVM }>(`/v2/miner/vms/${vmId}/scale`, { replicas });
   return result.data;
 }
 
@@ -556,17 +412,7 @@ export async function scaleVM(vmId: string, replicas: number): Promise<MinerVM> 
  * 获取VM监控指标
  */
 export async function fetchVMMetrics(vmId: string, hours: number = 24): Promise<VMMetrics[]> {
-  const response = await fetch(`${API_V2_BASE}/vms/${vmId}/metrics?hours=${hours}`, {
-    method: 'GET',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch VM metrics: ${response.statusText}`);
-  }
-
-  const result = await response.json();
+  const result = await apiClient.get<{ data: VMMetrics[] }>(`/v2/miner/vms/${vmId}/metrics`, { hours });
   return result.data || [];
 }
 
@@ -578,17 +424,7 @@ export async function fetchVMMetrics(vmId: string, hours: number = 24): Promise<
  * 获取代理列表
  */
 export async function fetchProxies(): Promise<MinerProxy[]> {
-  const response = await fetch(`${API_V2_BASE}/proxies`, {
-    method: 'GET',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch proxies: ${response.statusText}`);
-  }
-
-  const result = await response.json();
+  const result = await apiClient.get<{ proxies: MinerProxy[] }>('/v2/miner/proxies');
   return result.proxies || [];
 }
 
@@ -596,34 +432,14 @@ export async function fetchProxies(): Promise<MinerProxy[]> {
  * 申请代理
  */
 export async function createProxy(data: CreateProxyRequest): Promise<MinerProxy> {
-  const response = await fetch(`${API_V2_BASE}/proxies`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.message || `Failed to create proxy: ${response.statusText}`);
-  }
-
-  const result = await response.json();
-  return result as unknown as MinerProxy;
+  return await apiClient.post<MinerProxy>('/v2/miner/proxies', data);
 }
 
 /**
  * 释放代理
  */
 export async function deleteProxy(proxyId: string): Promise<void> {
-  const response = await fetch(`${API_V2_BASE}/proxies/${proxyId}`, {
-    method: 'DELETE',
-    credentials: 'include',
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to delete proxy: ${response.statusText}`);
-  }
+  await apiClient.delete<void>(`/v2/miner/proxies/${proxyId}`);
 }
 
 // ============================================
@@ -634,35 +450,14 @@ export async function deleteProxy(proxyId: string): Promise<void> {
  * 获取当前订阅
  */
 export async function fetchSubscription(): Promise<MinerSubscription> {
-  const response = await fetch(`${API_V2_BASE}/subscription`, {
-    method: 'GET',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch subscription: ${response.statusText}`);
-  }
-
-  const result = await response.json();
-  return result as unknown as MinerSubscription;
+  return await apiClient.get<MinerSubscription>('/v2/miner/subscription');
 }
 
 /**
  * 获取订阅套餐列表
  */
 export async function fetchSubscriptionPlans(): Promise<SubscriptionPlan[]> {
-  const response = await fetch(`${API_V2_BASE}/subscription/plans`, {
-    method: 'GET',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch subscription plans: ${response.statusText}`);
-  }
-
-  const result = await response.json();
+  const result = await apiClient.get<{ plans: SubscriptionPlan[] }>('/v2/miner/subscription/plans');
   return result.plans || [];
 }
 
@@ -684,35 +479,14 @@ export async function subscribe(
     };
   }
 
-  const response = await fetch(`${API_V2_BASE}/subscription`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.message || `Failed to subscribe: ${response.statusText}`);
-  }
-
-  const result = await response.json();
-  return result as unknown as MinerSubscription;
+  return await apiClient.post<MinerSubscription>('/v2/miner/subscription', body);
 }
 
 /**
  * 取消订阅
  */
 export async function cancelSubscription(): Promise<void> {
-  const response = await fetch(`${API_V2_BASE}/subscription/cancel`, {
-    method: 'PUT',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to cancel subscription: ${response.statusText}`);
-  }
+  await apiClient.put<void>('/v2/miner/subscription/cancel', {});
 }
 
 // ============================================
@@ -779,18 +553,8 @@ function mapRewardRecordToEarningRecord(r: RewardRecordBackend): EarningRecord {
  * 获取收益概览
  */
 export async function fetchEarnings(): Promise<MinerEarnings> {
-  const response = await fetch(`${API_V2_BASE}/rewards`, {
-    method: 'GET',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch earnings: ${response.statusText}`);
-  }
-
-  const result = await response.json();
-  return mapRewardOverviewToEarnings(result as unknown as RewardOverviewBackend);
+  const result = await apiClient.get<RewardOverviewBackend>('/v2/miner/rewards');
+  return mapRewardOverviewToEarnings(result);
 }
 
 /**
@@ -802,24 +566,12 @@ export async function fetchEarningsHistory(
   startDate?: string,
   endDate?: string
 ): Promise<{ records: EarningRecord[]; total: number }> {
-  const params = new URLSearchParams();
-  params.append('page', String(page));
-  params.append('pageSize', String(pageSize));
-  if (startDate) params.append('startDate', startDate);
-  if (endDate) params.append('endDate', endDate);
+  const params: Record<string, unknown> = { page, pageSize };
+  if (startDate) params.startDate = startDate;
+  if (endDate) params.endDate = endDate;
 
-  const response = await fetch(`${API_V2_BASE}/rewards/history?${params}`, {
-    method: 'GET',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch earnings history: ${response.statusText}`);
-  }
-
-  const result = await response.json();
-  const history = (result.history || []) as RewardRecordBackend[];
+  const result = await apiClient.get<{ history: RewardRecordBackend[] }>('/v2/miner/rewards/history', params);
+  const history = result.history || [];
   return {
     records: history.map(mapRewardRecordToEarningRecord),
     total: history.length,
@@ -830,20 +582,7 @@ export async function fetchEarningsHistory(
  * 申请提现
  */
 export async function withdrawEarnings(data: WithdrawRequest): Promise<WithdrawResponse> {
-  const response = await fetch(`${API_V2_BASE}/rewards/withdraw`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.message || `Failed to withdraw: ${response.statusText}`);
-  }
-
-  const result = await response.json();
-  return result as unknown as WithdrawResponse;
+  return await apiClient.post<WithdrawResponse>('/v2/miner/rewards/withdraw', data);
 }
 
 // ============================================
@@ -881,313 +620,14 @@ function mapBackendModelToGatewayModel(m: BackendModelPricing): GatewayModel {
  * 获取网关使用量统计
  */
 export async function fetchGatewayUsage(days: number = 7): Promise<GatewayUsage> {
-  const response = await fetch(`${API_V2_BASE}/gateway/usage?days=${days}`, {
-    method: 'GET',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch gateway usage: ${response.statusText}`);
-  }
-
-  const result = await response.json();
-  return result as unknown as GatewayUsage;
+  return await apiClient.get<GatewayUsage>('/v2/miner/gateway/usage', { days });
 }
 
 /**
  * 获取网关模型列表 (对接后端的模型定价可用模型接口)
  */
 export async function fetchGatewayModels(): Promise<GatewayModel[]> {
-  const response = await fetch(`${API_V2_BASE}/model-pricing/available/models`, {
-    method: 'GET',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch gateway models: ${response.statusText}`);
-  }
-
-  const result = await response.json();
-  const models = (result.models || []) as BackendModelPricing[];
+  const result = await apiClient.get<{ models: BackendModelPricing[] }>('/v2/miner/model-pricing/available/models');
+  const models = result.models || [];
   return models.map(mapBackendModelToGatewayModel);
-}
-
-// ============================================
-// API函数 - POD管理 (新版VM管理)
-// ============================================
-
-import type {
-  MinerPod,
-  CreatePodRequest,
-  PodStatusInfo,
-  PodCostInfo,
-} from '../types/pod';
-
-/**
- * 获取POD列表
- */
-export async function fetchPods(minerId: string): Promise<MinerPod[]> {
-  const response = await fetch(`${API_V2_BASE}/${minerId}/pods`, {
-    method: 'GET',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch pods: ${response.statusText}`);
-  }
-
-  const result = await response.json();
-  return (result.pods || []) as MinerPod[];
-}
-
-/**
- * 创建POD
- */
-export async function createPod(minerId: string, data: CreatePodRequest): Promise<MinerPod> {
-  const response = await fetch(`${API_V2_BASE}/${minerId}/pods`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.message || `Failed to create pod: ${response.statusText}`);
-  }
-
-  const result = await response.json();
-  return result.pod as MinerPod;
-}
-
-/**
- * 获取POD详情
- */
-export async function fetchPod(podId: string): Promise<MinerPod> {
-  const response = await fetch(`${API_V2_BASE}/pods/${podId}`, {
-    method: 'GET',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch pod: ${response.statusText}`);
-  }
-
-  const result = await response.json();
-  return result as unknown as MinerPod;
-}
-
-/**
- * 获取POD状态
- */
-export async function fetchPodStatus(podId: string): Promise<PodStatusInfo> {
-  const response = await fetch(`${API_V2_BASE}/pods/${podId}/status`, {
-    method: 'GET',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch pod status: ${response.statusText}`);
-  }
-
-  const result = await response.json();
-  return result as unknown as PodStatusInfo;
-}
-
-/**
- * 获取POD费用
- */
-export async function fetchPodCost(podId: string): Promise<PodCostInfo> {
-  const response = await fetch(`${API_V2_BASE}/pods/${podId}/cost`, {
-    method: 'GET',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch pod cost: ${response.statusText}`);
-  }
-
-  const result = await response.json();
-  return result as unknown as PodCostInfo;
-}
-
-/**
- * 启动POD
- */
-export async function startPod(podId: string): Promise<MinerPod> {
-  const response = await fetch(`${API_V2_BASE}/pods/${podId}/start`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to start pod: ${response.statusText}`);
-  }
-
-  const result = await response.json();
-  return result as unknown as MinerPod;
-}
-
-/**
- * 停止POD
- */
-export async function stopPod(podId: string): Promise<MinerPod> {
-  const response = await fetch(`${API_V2_BASE}/pods/${podId}/stop`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to stop pod: ${response.statusText}`);
-  }
-
-  const result = await response.json();
-  return result as unknown as MinerPod;
-}
-
-/**
- * 删除POD
- */
-export async function deletePod(podId: string): Promise<void> {
-  const response = await fetch(`${API_V2_BASE}/pods/${podId}`, {
-    method: 'DELETE',
-    credentials: 'include',
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to delete pod: ${response.statusText}`);
-  }
-}
-
-/**
- * 获取POD日志
- */
-export async function fetchPodLogs(
-  podId: string,
-  tailLines: number = 100
-): Promise<string[]> {
-  const response = await fetch(
-    `${API_V2_BASE}/pods/${podId}/logs?tail_lines=${tailLines}`,
-    {
-      method: 'GET',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-    }
-  );
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch pod logs: ${response.statusText}`);
-  }
-
-  const result = await response.json();
-  return (result.logs || []) as string[];
-}
-
-// ============================================
-// API函数 - 入口检查
-// ============================================
-
-import type {
-  EntryStatusResponse,
-  CheckEntryResponse,
-  CheckEntryRequest,
-  CreateOnboardingResponse,
-  SubscribeResponse,
-} from '../types/entry';
-
-/**
- * 获取入口状态
- */
-export async function fetchEntryStatus(): Promise<EntryStatusResponse> {
-  const response = await fetch(`${API_V2_BASE}/entry-status`, {
-    method: 'GET',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch entry status: ${response.statusText}`);
-  }
-
-  const result = await response.json();
-  return result as unknown as EntryStatusResponse;
-}
-
-/**
- * 检查入口权限
- */
-export async function checkEntry(
-  data: CheckEntryRequest
-): Promise<CheckEntryResponse> {
-  const response = await fetch(`${API_V2_BASE}/check-entry`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to check entry: ${response.statusText}`);
-  }
-
-  const result = await response.json();
-  return result as unknown as CheckEntryResponse;
-}
-
-/**
- * 注册矿工
- */
-export async function createOnboarding(
-  mode: 'arm' | 'k8s'
-): Promise<CreateOnboardingResponse> {
-  const response = await fetch(`${API_V2_BASE}/onboarding`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ mode }),
-  });
-
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.message || `Failed to create onboarding: ${response.statusText}`);
-  }
-
-  const result = await response.json();
-  return result as unknown as CreateOnboardingResponse;
-}
-
-/**
- * 订阅套餐
- */
-export async function subscribePlan(
-  planId: string,
-  billingCycle: 'monthly' | 'yearly',
-  walletAddress: string
-): Promise<SubscribeResponse> {
-  const response = await fetch(`${API_V2_BASE}/subscribe`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      plan_id: planId,
-      billing_cycle: billingCycle,
-      wallet_address: walletAddress,
-    }),
-  });
-
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.message || `Failed to subscribe: ${response.statusText}`);
-  }
-
-  const result = await response.json();
-  return result as unknown as SubscribeResponse;
 }

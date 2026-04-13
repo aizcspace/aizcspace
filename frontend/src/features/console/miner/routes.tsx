@@ -21,11 +21,14 @@ const MinerVMsPage = lazy(() => import('./pages/MinerVMsPage'));
 const MinerProxiesPage = lazy(() => import('./pages/MinerProxiesPage'));
 const MinerSubscriptionPage = lazy(() => import('./pages/MinerSubscriptionPage'));
 const MinerGatewayPage = lazy(() => import('./pages/MinerGatewayPage'));
+const MinerModelMappingPage = lazy(() => import('./pages/MinerModelMappingPage'));
 // POD管理新页面
 const MinerOnboardingPage = lazy(() => import('./pages/MinerOnboardingPage'));
 const MinerSubscribePage = lazy(() => import('./pages/MinerSubscribePage'));
 const MinerCreatePodPage = lazy(() => import('./pages/MinerCreatePodPage'));
 const MinerPodsPage = lazy(() => import('./pages/MinerPodsPage'));
+const MinerEntryGuard = lazy(() => import('./components/MinerEntryGuard'));
+const MinerConsolePage = lazy(() => import('./MinerConsolePage'));
 
 // 包装 Suspense
 const withSuspense = (Component: React.LazyExoticComponent<React.ComponentType<any>>) => (
@@ -35,6 +38,38 @@ const withSuspense = (Component: React.LazyExoticComponent<React.ComponentType<a
 );
 
 export const consoleMinerRoutes: RouteObject[] = [
+  // 不受入口守卫保护的流程页面
+  {
+    path: 'miner/onboarding',
+    element: withSuspense(MinerOnboardingPage),
+  },
+  {
+    path: 'miner/subscription-required',
+    element: withSuspense(MinerSubscribePage),
+  },
+  // 受MinerEntryGuard保护的所有矿工中心页面
+  {
+    path: 'miner',
+    element: withSuspense(MinerEntryGuard),
+    children: [
+      // 矿工中心首页
+      { path: '', element: withSuspense(MinerConsolePage) },
+      // 原有扁平路由 - 重定向到嵌套路由或直接使用
+      { path: 'accounts', element: withSuspense(MinerAccountsPage) },
+      { path: 'earnings', element: withSuspense(MinerEarningsV2Page) },
+      { path: 'vms', element: withSuspense(MinerVMsPage) },
+      { path: 'proxies', element: withSuspense(MinerProxiesPage) },
+      { path: 'subscription', element: withSuspense(MinerSubscriptionPage) },
+      { path: 'gateway', element: withSuspense(MinerGatewayPage) },
+      { path: 'models', element: withSuspense(MinerModelMappingPage) },
+      // POD管理路由
+      { path: 'create-pod', element: withSuspense(MinerCreatePodPage) },
+      { path: 'pods', element: withSuspense(MinerPodsPage) },
+      // 兼容旧路由: 保留原有扁平路径的通配重定向
+      { path: '*', element: withSuspense(MinerConsolePage) },
+    ],
+  },
+  // 兼容旧的外部扁平路由 (逐步迁移到 /miner/*)
   {
     path: 'miner-accounts',
     element: withSuspense(MinerAccountsPage),
@@ -59,22 +94,9 @@ export const consoleMinerRoutes: RouteObject[] = [
     path: 'miner-gateway',
     element: withSuspense(MinerGatewayPage),
   },
-  // POD管理新路由
   {
-    path: 'miner/onboarding',
-    element: withSuspense(MinerOnboardingPage),
-  },
-  {
-    path: 'miner/subscription-required',
-    element: withSuspense(MinerSubscribePage),
-  },
-  {
-    path: 'miner/create-pod',
-    element: withSuspense(MinerCreatePodPage),
-  },
-  {
-    path: 'miner/pods',
-    element: withSuspense(MinerPodsPage),
+    path: 'miner-models',
+    element: withSuspense(MinerModelMappingPage),
   },
 ];
 

@@ -6,6 +6,7 @@
 import { RouteObject } from 'react-router-dom';
 import { lazy, Suspense } from 'react';
 import { Loader2 } from 'lucide-react';
+import { consoleMinerRoutes } from './miner/routes';
 
 // 加载中组件
 const PageLoader = () => (
@@ -38,21 +39,6 @@ const WalletPage = lazy(() => import('./wallet/WalletPage'));
 const BridgePage = lazy(() => import('./bridge/BridgePage'));
 const TokenEconomyPage = lazy(() => import('./token-economy/TokenEconomyPage'));
 const InvestmentPage = lazy(() => import('./investment/InvestmentPage'));
-const MinerPage = lazy(() => import('./miner/MinerConsolePage'));
-// 矿工中心子页面
-const MinerAccountsPage = lazy(() => import('./miner/pages/MinerAccountsPage'));
-const MinerEarningsV2Page = lazy(() => import('./miner/pages/MinerEarningsV2Page'));
-const MinerVMsPage = lazy(() => import('./miner/pages/MinerVMsPage'));
-const MinerProxiesPage = lazy(() => import('./miner/pages/MinerProxiesPage'));
-const MinerSubscriptionPage = lazy(() => import('./miner/pages/MinerSubscriptionPage'));
-const MinerGatewayPage = lazy(() => import('./miner/pages/MinerGatewayPage'));
-const MinerModelMappingPage = lazy(() => import('./miner/pages/MinerModelMappingPage'));
-// POD管理新页面
-const MinerOnboardingPage = lazy(() => import('./miner/pages/MinerOnboardingPage'));
-const MinerSubscribePage = lazy(() => import('./miner/pages/MinerSubscribePage'));
-const MinerCreatePodPage = lazy(() => import('./miner/pages/MinerCreatePodPage'));
-const MinerPodsPage = lazy(() => import('./miner/pages/MinerPodsPage'));
-const MinerEntryGuard = lazy(() => import('./miner/components/MinerEntryGuard'));
 const DEXPage = lazy(() => import('./dex/DEXPage'));
 const LaunchpadPage = lazy(() => import('./launchpad/LaunchpadPage'));
 
@@ -114,29 +100,11 @@ export const consoleRoutes: RouteObject[] = [
       { path: 'bridge', element: withSuspense(BridgePage) },
       { path: 'token-economy/*', element: withSuspense(TokenEconomyPage) },
       { path: 'investment/*', element: withSuspense(InvestmentPage) },
-      // 矿工中心子路由必须在 miner/* 之前，否则会被通配符捕获
-      { path: 'miner-accounts', element: withSuspense(MinerAccountsPage) },
-      { path: 'miner-earnings', element: withSuspense(MinerEarningsV2Page) },
-      { path: 'miner-vms', element: withSuspense(MinerVMsPage) },
-      { path: 'miner-proxies', element: withSuspense(MinerProxiesPage) },
-      { path: 'miner-subscription', element: withSuspense(MinerSubscriptionPage) },
-      { path: 'miner-gateway', element: withSuspense(MinerGatewayPage) },
-      { path: 'miner-models', element: withSuspense(MinerModelMappingPage) },
-      // POD管理流程路由（不受入口守卫保护）
-      { path: 'miner/onboarding', element: withSuspense(MinerOnboardingPage) },
-      { path: 'miner/subscription-required', element: withSuspense(MinerSubscribePage) },
-      { path: 'miner/create-pod', element: withSuspense(MinerCreatePodPage) },
-      { path: 'miner/pods', element: withSuspense(MinerPodsPage) },
-      // 受MinerEntryGuard保护的矿工中心主页
-      {
-        path: 'miner',
-        element: withSuspense(MinerEntryGuard),
-        children: [
-          { path: '*', element: withSuspense(MinerPage) },
-        ],
-      },
       { path: 'dex/*', element: withSuspense(DEXPage) },
       { path: 'launchpad/*', element: withSuspense(LaunchpadPage) },
+
+      // 矿工中心 (从 miner/routes 导入)
+      ...consoleMinerRoutes,
 
       // 系统
       { path: 'workflows/*', element: withSuspense(WorkflowsPage) },
