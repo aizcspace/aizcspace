@@ -81,16 +81,19 @@ const (
 
 // TaskRequest represents a task request to AIZC
 type TaskRequest struct {
-	ID            string                 `json:"id"`
-	Type          TaskType               `json:"type"`
-	UserID        string                 `json:"user_id"`
-	WorkspaceID   string                 `json:"workspace_id"`
-	Description   string                 `json:"description"`
-	Context       map[string]interface{} `json:"context,omitempty"`
-	Preferences   map[string]interface{} `json:"preferences,omitempty"`
-	CLIType       CLIType                `json:"cli_type,omitempty"`
-	Timeout       time.Duration          `json:"timeout,omitempty"`
-	CreatedAt     time.Time              `json:"created_at"`
+	ID               string                 `json:"id"`
+	Type             TaskType               `json:"type"`
+	UserID           string                 `json:"user_id"`
+	WorkspaceID      string                 `json:"workspace_id"`
+	Description      string                 `json:"description"`
+	Context          map[string]interface{} `json:"context,omitempty"`
+	Preferences      map[string]interface{} `json:"preferences,omitempty"`
+	CLIType          CLIType                `json:"cli_type,omitempty"`
+	Strategy         string                 `json:"strategy,omitempty"`           // e.g. auto|parallel|pipeline|competitive|smart
+	ModelPreference  string                 `json:"model_preference,omitempty"`   // preferred AI model
+	WorkbenchType    string                 `json:"workbench_type,omitempty"`     // dev|quant|video|ecommerce|marketing
+	Timeout          time.Duration          `json:"timeout,omitempty"`
+	CreatedAt        time.Time              `json:"created_at"`
 }
 
 // TaskResponse represents a task response from AIZC
@@ -99,6 +102,7 @@ type TaskResponse struct {
 	Result     string                 `json:"result"`
 	ToolUsed   string                 `json:"tool_used"`
 	Confidence float64                `json:"confidence"`
+	ModelUsed  string                 `json:"model_used,omitempty"`
 	Feedback   map[string]interface{} `json:"feedback,omitempty"`
 	Metadata   map[string]interface{} `json:"metadata,omitempty"`
 	Duration   time.Duration          `json:"duration"`
@@ -107,12 +111,15 @@ type TaskResponse struct {
 
 // AIZCTaskRequest represents the request format sent to AIZC Pod
 type AIZCTaskRequest struct {
-	TaskType    string                 `json:"task_type"`
-	Description string                 `json:"description"`
-	Context     map[string]interface{} `json:"context,omitempty"`
-	Preferences map[string]interface{} `json:"preferences,omitempty"`
-	UserID      string                 `json:"user_id"`
-	WorkspaceID string                 `json:"workspace_id"`
+	TaskType        string                 `json:"task_type"`
+	Description     string                 `json:"description"`
+	Context         map[string]interface{} `json:"context,omitempty"`
+	Preferences     map[string]interface{} `json:"preferences,omitempty"`
+	Strategy        string                 `json:"strategy,omitempty"`
+	ModelPreference string                 `json:"model_preference,omitempty"`
+	WorkbenchType   string                 `json:"workbench_type,omitempty"`
+	UserID          string                 `json:"user_id"`
+	WorkspaceID     string                 `json:"workspace_id"`
 }
 
 // AIZCTaskResponse represents the response format from AIZC Pod

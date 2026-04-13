@@ -170,7 +170,7 @@ type ProviderTestResult struct {
 
 // TestProvider tests provider connectivity
 func (s *ProxyProviderService) TestProvider(ctx context.Context, providerID string) (*ProviderTestResult, error) {
-	provider, err := s.GetProvider(ctx, providerID)
+	_, err := s.GetProvider(ctx, providerID)
 	if err != nil {
 		return nil, err
 	}

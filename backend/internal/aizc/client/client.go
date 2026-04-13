@@ -80,12 +80,15 @@ func (c *Client) ExecuteTask(ctx context.Context, podName string, req *types.Tas
 
 	// Build AIZC request
 	aizcReq := &types.AIZCTaskRequest{
-		TaskType:    string(req.Type),
-		Description: req.Description,
-		Context:     req.Context,
-		Preferences: req.Preferences,
-		UserID:      req.UserID,
-		WorkspaceID: req.WorkspaceID,
+		TaskType:        string(req.Type),
+		Description:     req.Description,
+		Context:         req.Context,
+		Preferences:     req.Preferences,
+		Strategy:        req.Strategy,
+		ModelPreference: req.ModelPreference,
+		WorkbenchType:   req.WorkbenchType,
+		UserID:          req.UserID,
+		WorkspaceID:     req.WorkspaceID,
 	}
 
 	// Send request to AIZC Pod

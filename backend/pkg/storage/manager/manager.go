@@ -15,7 +15,6 @@ import (
 	knowledgestorage "gaas-platform/backend/internal/knowledge/storage"
 	userstorage "gaas-platform/backend/internal/user/storage"
 	videostorage "gaas-platform/backend/internal/video/storage"
-	workflowstorage "gaas-platform/backend/internal/workflow/storage"
 )
 
 // Manager holds all storage instances
@@ -30,7 +29,6 @@ type Manager struct {
 	AgentData         *agentstorage.AgentDataStorage
 	ChatLogs          *communitystorage.ChatLogStorage
 	Ecommerce         *ecommercestorage.EcommerceStorage
-	Workflows         *workflowstorage.WorkflowStorage
 }
 
 // Config holds storage configuration
@@ -67,7 +65,6 @@ func NewManager(cfg *Config) (*Manager, error) {
 		AgentData:          agentstorage.NewAgentDataStorage(client),
 		ChatLogs:           communitystorage.NewChatLogStorage(client),
 		Ecommerce:          ecommercestorage.NewEcommerceStorage(client),
-		Workflows:          workflowstorage.NewWorkflowStorage(client),
 	}, nil
 }
 

@@ -153,8 +153,6 @@ func (r *Router) RouteRequest(ctx context.Context, minerID string, req *http.Req
 		MaxIdleConns:        100,
 		MaxIdleConnsPerHost: 10,
 		IdleConnTimeout:     90 * time.Second,
-		// Timeout for connecting to miner pod
-		DialTimeout: 5 * time.Second,
 	}
 
 	// Add miner headers

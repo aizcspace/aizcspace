@@ -2,9 +2,11 @@
 package proxy
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"os"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -92,12 +94,10 @@ func (p *ProxyRouter) ProxyMiddleware() gin.HandlerFunc {
 		}
 		
 		// Error handler
-		proxy.ErrorHandler = func(c *gin.Context, _ *httputil.ReverseProxy, err error) {
-			c.JSON(http.StatusBadGateway, gin.H{
-				"error":   "proxy_error",
-				"message": err.Error(),
-				"service": target.Name,
-			})
+		proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
+			w.WriteHeader(http.StatusBadGateway)
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprintf(w, `{"error":"proxy_error","message":%q,"service":%q}`, err.Error(), target.Name)
 		}
 		
 		// Proxy the request

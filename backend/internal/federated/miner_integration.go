@@ -145,7 +145,7 @@ func (mi *MinerIntegration) SyncMinerStatus(ctx context.Context) error {
 					if client.Status == ClientStatusOffline {
 						mi.clientManager.UpdateClientStatus(clientID, ClientStatusIdle)
 					}
-				case types.StatusOffline, types.StatusError:
+				case types.StatusOffline, types.StatusSuspended:
 					mi.clientManager.UpdateClientStatus(clientID, ClientStatusOffline)
 				}
 			}
