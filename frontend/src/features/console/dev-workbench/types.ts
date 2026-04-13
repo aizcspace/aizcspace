@@ -295,8 +295,7 @@ export interface EnvironmentVariable {
 }
 
 export interface DevWorkbenchState {
-  // File Explorer
-  files: FileNode[];
+  // File Explorer (UI state only - files data lives in TanStack Query)
   expandedFolders: Set<string>;
   selectedFileId: string | null;
   openFiles: OpenFile[];
@@ -309,22 +308,15 @@ export interface DevWorkbenchState {
   terminals: TerminalSession[];
   activeTerminalId: string | null;
 
-  // Git
+  // Git (UI selections only - git data lives in TanStack Query)
   currentBranch: string | null;
-  branches: GitBranch[];
-  commits: GitCommit[];
-  gitStatus: GitStatus | null;
   selectedCommitHash: string | null;
 
-  // CI/CD
-  pipelines: CIPipeline[];
+  // CI/CD (UI selections only - pipeline data lives in TanStack Query)
   selectedPipelineId: string | null;
-  deployments: Deployment[];
 
-  // Containers
-  containers: Container[];
+  // Containers (UI selections only - container data lives in TanStack Query)
   selectedContainerId: string | null;
-  clusters: KubernetesCluster[];
   selectedClusterId: string | null;
 
   // AI
@@ -332,9 +324,6 @@ export interface DevWorkbenchState {
   reviews: AIReview[];
   isAIEnabled: boolean;
 
-  // Project
-  currentProject: Project | null;
-  recentProjects: Project[];
-  environments: Environment[];
+  // Project (UI selections only - project data lives in TanStack Query)
   activeEnvironmentId: string | null;
 }

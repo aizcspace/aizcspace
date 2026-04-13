@@ -28,13 +28,13 @@ import { useDevWorkbenchStore } from '../../stores/devWorkbenchStore';
 import type { FileNode } from '../../types';
 
 interface FileExplorerProps {
+  files: FileNode[];
   onFileSelect?: (file: FileNode) => void;
 }
 
-export function FileExplorer({ onFileSelect }: FileExplorerProps) {
+export function FileExplorer({ files, onFileSelect }: FileExplorerProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const {
-    files,
     expandedFolders,
     selectedFileId,
     expandFolder,

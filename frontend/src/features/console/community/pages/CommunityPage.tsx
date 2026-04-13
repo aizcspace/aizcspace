@@ -285,13 +285,14 @@ export function CommunityPage() {
       const channel = channels.find((c) => c.id === channelId);
       if (channel) {
         setCurrentChannel(channel);
-        // 标记频道已读
+        // 标记频道已读并刷新 channels query
         communityApi.channel.markAsRead(channelId).catch(console.error);
-        // 重置未读数
-        updateChannelUnread(channelId, 0, 0);
+        queryClient.invalidateQueries({
+          queryKey: ['community', 'teams', currentTeam?.id, 'channels'],
+        });
       }
     },
-    [channels, setCurrentChannel, updateChannelUnread]
+    [channels, setCurrentChannel, currentTeam?.id, queryClient]
   );
 
   // 发送消息

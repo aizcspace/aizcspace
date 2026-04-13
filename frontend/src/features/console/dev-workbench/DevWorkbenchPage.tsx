@@ -139,229 +139,20 @@ export function DevWorkbenchPage() {
   const [showBottomPanel, setShowBottomPanel] = useState(false);
 
   const {
-    files,
     openFiles,
     activeFileId,
-    setFiles,
     createTerminal,
-    setCurrentProject,
-    setPipelines,
-    setDeployments,
-    setContainers,
-    setClusters,
-    setBranches,
-    setCommits,
-    setGitStatus,
-    setEnvironments,
   } = useDevWorkbenchStore();
 
-  // Initialize mock data
+  // Initialize terminal only (UI state)
   useEffect(() => {
-    setFiles(mockFiles);
-    setCurrentProject({
-      id: '1',
-      name: 'gaas-frontend',
-      description: 'GAAS Platform Frontend Application',
-      path: '/project',
-      type: 'typescript',
-      dependencies: [
-        { name: 'react', version: '^18.2.0', isDev: false },
-        { name: 'react-dom', version: '^18.2.0', isDev: false },
-        { name: 'typescript', version: '^5.0.0', isDev: true },
-      ],
-      devDependencies: [
-        { name: '@types/react', version: '^18.2.0', isDev: true },
-        { name: 'vite', version: '^4.0.0', isDev: true },
-      ],
-      scripts: {
-        dev: 'vite',
-        build: 'tsc && vite build',
-        preview: 'vite preview',
-      },
-      createdAt: new Date('2024-01-01'),
-      lastOpened: new Date(),
-      isFavorite: true,
-    });
-
-    // Initialize terminals
     createTerminal('bash', '~/project');
-
-    // Initialize Git data
-    setBranches([
-      { name: 'main', isCurrent: true, isRemote: false, ahead: 0, behind: 0 },
-      { name: 'develop', isCurrent: false, isRemote: false, ahead: 2, behind: 1 },
-      { name: 'feature/auth', isCurrent: false, isRemote: true, ahead: 5, behind: 0 },
-    ]);
-
-    setCommits([
-      {
-        hash: 'abc123def456',
-        shortHash: 'abc123d',
-        message: 'feat: add authentication system',
-        author: 'John Doe',
-        email: 'john@example.com',
-        date: new Date('2024-03-20'),
-        parents: ['def789'],
-      },
-      {
-        hash: 'def789ghi012',
-        shortHash: 'def789g',
-        message: 'fix: resolve login redirect issue',
-        author: 'Jane Smith',
-        email: 'jane@example.com',
-        date: new Date('2024-03-19'),
-        parents: ['ghi345'],
-      },
-    ]);
-
-    setGitStatus({
-      staged: [
-        { path: 'src/components/Button.tsx', status: 'modified' },
-      ],
-      modified: [
-        { path: 'src/App.tsx', status: 'modified' },
-        { path: 'package.json', status: 'modified' },
-      ],
-      untracked: [
-        { path: 'src/utils/helpers.ts', status: 'untracked' },
-      ],
-      deleted: [],
-      renamed: [],
-    });
-
-    // Initialize CI/CD data
-    setPipelines([
-      {
-        id: '1',
-        name: 'Build & Test',
-        status: 'success',
-        branch: 'main',
-        commit: 'abc123def456',
-        commitMessage: 'feat: add authentication system',
-        author: 'John Doe',
-        startedAt: new Date('2024-03-20T10:00:00'),
-        finishedAt: new Date('2024-03-20T10:05:30'),
-        duration: 330,
-        stages: [
-          {
-            id: '1',
-            name: 'Build',
-            status: 'success',
-            startedAt: new Date('2024-03-20T10:00:00'),
-            finishedAt: new Date('2024-03-20T10:02:00'),
-            duration: 120,
-            jobs: [
-              { id: '1', name: 'Compile', status: 'success', log: 'Compiling...\nSuccess!' },
-            ],
-          },
-          {
-            id: '2',
-            name: 'Test',
-            status: 'success',
-            startedAt: new Date('2024-03-20T10:02:00'),
-            finishedAt: new Date('2024-03-20T10:05:00'),
-            duration: 180,
-            jobs: [
-              { id: '2', name: 'Unit Tests', status: 'success', log: 'Running tests...\nAll passed!' },
-            ],
-          },
-        ],
-      },
-    ]);
-
-    setDeployments([
-      {
-        id: '1',
-        name: 'Production',
-        environment: 'production',
-        status: 'success',
-        version: 'v1.2.3',
-        pipelineId: '1',
-        deployedAt: new Date('2024-03-20T11:00:00'),
-        url: 'https://gaas-platform.com',
-      },
-    ]);
-
-    // Initialize Container data
-    setContainers([
-      {
-        id: '1',
-        name: 'gaas-frontend',
-        image: 'gaas/frontend:latest',
-        status: 'running',
-        ports: [{ hostPort: 3000, containerPort: 3000, protocol: 'tcp' }],
-        volumes: [{ source: './src', target: '/app/src', type: 'bind' }],
-        environment: { NODE_ENV: 'development' },
-        cpu: 12.5,
-        memory: 256 * 1024 * 1024,
-        createdAt: new Date('2024-03-20'),
-        startedAt: new Date('2024-03-20'),
-      },
-    ]);
-
-    setClusters([
-      {
-        id: '1',
-        name: 'gaas-cluster',
-        status: 'active',
-        version: '1.28',
-        nodes: [
-          {
-            name: 'node-1',
-            status: 'Ready',
-            cpu: { used: 4, total: 8 },
-            memory: { used: 16, total: 32 },
-            pods: 12,
-          },
-        ],
-        namespaces: [
-          {
-            name: 'default',
-            status: 'Active',
-            pods: [
-              {
-                name: 'gaas-frontend-abc123',
-                namespace: 'default',
-                status: 'Running',
-                restarts: 0,
-                age: '2d',
-                containers: [
-                  { name: 'frontend', image: 'gaas/frontend:latest', ready: true, restartCount: 0, state: 'Running' },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-    ]);
-
-    // Initialize Environment data
-    setEnvironments([
-      {
-        id: '1',
-        name: 'Development',
-        variables: [
-          { key: 'NODE_ENV', value: 'development', isSecret: false },
-          { key: 'API_URL', value: 'http://localhost:3001', isSecret: false },
-        ],
-        isActive: true,
-      },
-      {
-        id: '2',
-        name: 'Production',
-        variables: [
-          { key: 'NODE_ENV', value: 'production', isSecret: false },
-          { key: 'API_KEY', value: 'sk-***', isSecret: true },
-        ],
-        isActive: false,
-      },
-    ]);
   }, []);
 
   const renderLeftPanel = () => {
     switch (leftPanel) {
       case 'explorer':
-        return <FileExplorer />;
+        return <FileExplorer files={mockFiles} />;
       case 'git':
         return <GitPanel />;
       case 'cicd':
@@ -390,7 +181,7 @@ export function DevWorkbenchPage() {
   const renderRightPanel = () => {
     switch (rightPanel) {
       case 'explorer':
-        return <FileExplorer />;
+        return <FileExplorer files={mockFiles} />;
       case 'git':
         return <GitPanel />;
       case 'cicd':

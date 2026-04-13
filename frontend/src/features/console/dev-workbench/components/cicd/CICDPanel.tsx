@@ -22,14 +22,67 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useDevWorkbenchStore } from '../../stores/devWorkbenchStore';
 import type { CIPipeline, CIStage, Deployment } from '../../types';
 
+// Mock CI/CD data (will be replaced by TanStack Query hooks later)
+const mockPipelines: CIPipeline[] = [
+  {
+    id: '1',
+    name: 'Build & Test',
+    status: 'success',
+    branch: 'main',
+    commit: 'abc123def456',
+    commitMessage: 'feat: add authentication system',
+    author: 'John Doe',
+    startedAt: new Date('2024-03-20T10:00:00'),
+    finishedAt: new Date('2024-03-20T10:05:30'),
+    duration: 330,
+    stages: [
+      {
+        id: '1',
+        name: 'Build',
+        status: 'success',
+        startedAt: new Date('2024-03-20T10:00:00'),
+        finishedAt: new Date('2024-03-20T10:02:00'),
+        duration: 120,
+        jobs: [
+          { id: '1', name: 'Compile', status: 'success', log: 'Compiling...\nSuccess!' },
+        ],
+      },
+      {
+        id: '2',
+        name: 'Test',
+        status: 'success',
+        startedAt: new Date('2024-03-20T10:02:00'),
+        finishedAt: new Date('2024-03-20T10:05:00'),
+        duration: 180,
+        jobs: [
+          { id: '2', name: 'Unit Tests', status: 'success', log: 'Running tests...\nAll passed!' },
+        ],
+      },
+    ],
+  },
+];
+
+const mockDeployments: Deployment[] = [
+  {
+    id: '1',
+    name: 'Production',
+    environment: 'production',
+    status: 'success',
+    version: 'v1.2.3',
+    pipelineId: '1',
+    deployedAt: new Date('2024-03-20T11:00:00'),
+    url: 'https://gaas-platform.com',
+  },
+];
+
 export function CICDPanel() {
   const [expandedStages, setExpandedStages] = useState<Set<string>>(new Set());
   const [selectedJob, setSelectedJob] = useState<string | null>(null);
+  const [pipelines] = useState<CIPipeline[]>(mockPipelines);
+  const [deployments] = useState<Deployment[]>(mockDeployments);
 
   const {
-    pipelines,
     selectedPipelineId,
-    deployments,
     selectPipeline,
     runPipeline,
     cancelPipeline,

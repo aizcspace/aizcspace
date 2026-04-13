@@ -2,27 +2,16 @@ import { create } from 'zustand';
 import { devtools, persist } from 'zustand/middleware';
 import type {
   DevWorkbenchState,
-  FileNode,
   OpenFile,
   EditorState,
   TerminalSession,
-  GitBranch,
-  GitCommit,
-  GitStatus,
-  CIPipeline,
-  Deployment,
-  Container,
-  KubernetesCluster,
   AICompletion,
   AIReview,
-  Project,
-  Environment,
 } from '../types';
 import { DEFAULT_EDITOR_STATE } from '../types';
 
 interface DevWorkbenchActions {
-  // File Explorer Actions
-  setFiles: (files: FileNode[]) => void;
+  // File Explorer Actions (UI only)
   expandFolder: (folderId: string) => void;
   collapseFolder: (folderId: string) => void;
   selectFile: (fileId: string | null) => void;
@@ -52,11 +41,8 @@ interface DevWorkbenchActions {
   setTerminalCommand: (terminalId: string, command: string) => void;
   executeCommand: (terminalId: string, command: string) => void;
 
-  // Git Actions
+  // Git Actions (UI only)
   setCurrentBranch: (branch: string) => void;
-  setBranches: (branches: GitBranch[]) => void;
-  setCommits: (commits: GitCommit[]) => void;
-  setGitStatus: (status: GitStatus) => void;
   selectCommit: (hash: string | null) => void;
   stageFile: (path: string) => void;
   unstageFile: (path: string) => void;
@@ -66,25 +52,21 @@ interface DevWorkbenchActions {
   checkoutBranch: (branchName: string) => void;
   createBranch: (branchName: string) => void;
 
-  // CI/CD Actions
-  setPipelines: (pipelines: CIPipeline[]) => void;
+  // CI/CD Actions (UI only)
   selectPipeline: (pipelineId: string | null) => void;
   runPipeline: (pipelineId: string) => void;
   cancelPipeline: (pipelineId: string) => void;
   retryPipeline: (pipelineId: string) => void;
-  setDeployments: (deployments: Deployment[]) => void;
   deploy: (deploymentId: string) => void;
   rollback: (deploymentId: string) => void;
 
-  // Container Actions
-  setContainers: (containers: Container[]) => void;
+  // Container Actions (UI only)
   selectContainer: (containerId: string | null) => void;
   startContainer: (containerId: string) => void;
   stopContainer: (containerId: string) => void;
   restartContainer: (containerId: string) => void;
   removeContainer: (containerId: string) => void;
   viewContainerLogs: (containerId: string) => void;
-  setClusters: (clusters: KubernetesCluster[]) => void;
   selectCluster: (clusterId: string | null) => void;
   viewPodLogs: (clusterId: string, namespace: string, podName: string) => void;
 
@@ -97,22 +79,11 @@ interface DevWorkbenchActions {
   requestCompletion: (fileId: string, position: { line: number; column: number }) => void;
   requestReview: (fileId: string) => void;
 
-  // Project Actions
-  setCurrentProject: (project: Project | null) => void;
-  setRecentProjects: (projects: Project[]) => void;
-  addRecentProject: (project: Project) => void;
-  removeRecentProject: (projectId: string) => void;
-  createProject: (name: string, type: Project['type'], template?: string) => void;
-  openProject: (projectId: string) => void;
-  closeProject: () => void;
-  setEnvironments: (environments: Environment[]) => void;
+  // Project Actions (UI only)
   setActiveEnvironment: (environmentId: string) => void;
-  addEnvironmentVariable: (environmentId: string, key: string, value: string, isSecret?: boolean) => void;
-  removeEnvironmentVariable: (environmentId: string, key: string) => void;
 }
 
 const initialState: DevWorkbenchState = {
-  files: [],
   expandedFolders: new Set(),
   selectedFileId: null,
   openFiles: [],
@@ -121,23 +92,13 @@ const initialState: DevWorkbenchState = {
   terminals: [],
   activeTerminalId: null,
   currentBranch: null,
-  branches: [],
-  commits: [],
-  gitStatus: null,
   selectedCommitHash: null,
-  pipelines: [],
   selectedPipelineId: null,
-  deployments: [],
-  containers: [],
   selectedContainerId: null,
-  clusters: [],
   selectedClusterId: null,
   completions: [],
   reviews: [],
   isAIEnabled: true,
-  currentProject: null,
-  recentProjects: [],
-  environments: [],
   activeEnvironmentId: null,
 };
 
@@ -148,7 +109,6 @@ export const useDevWorkbenchStore = create<DevWorkbenchState & DevWorkbenchActio
         ...initialState,
 
         // File Explorer Actions
-        setFiles: (files) => set({ files }, false, 'setFiles'),
         expandFolder: (folderId) => set(
           (state) => ({
             expandedFolders: new Set([...state.expandedFolders, folderId]),
@@ -227,7 +187,6 @@ export const useDevWorkbenchStore = create<DevWorkbenchState & DevWorkbenchActio
           const state = get();
           const file = state.openFiles.find((f) => f.id === fileId);
           if (file) {
-            // In real implementation, this would call an API to save the file
             console.log('Saving file:', file.path, file.content);
             get().markFileAsModified(fileId, false);
           }
@@ -352,7 +311,6 @@ export const useDevWorkbenchStore = create<DevWorkbenchState & DevWorkbenchActio
           const state = get();
           const terminal = state.terminals.find((t) => t.id === terminalId);
           if (terminal) {
-            // In real implementation, this would send the command to a WebSocket
             console.log('Executing command:', command);
             set(
               (state) => ({
@@ -375,9 +333,6 @@ export const useDevWorkbenchStore = create<DevWorkbenchState & DevWorkbenchActio
 
         // Git Actions
         setCurrentBranch: (branch) => set({ currentBranch: branch }, false, 'setCurrentBranch'),
-        setBranches: (branches) => set({ branches }, false, 'setBranches'),
-        setCommits: (commits) => set({ commits }, false, 'setCommits'),
-        setGitStatus: (status) => set({ gitStatus: status }, false, 'setGitStatus'),
         selectCommit: (hash) => set({ selectedCommitHash: hash }, false, 'selectCommit'),
         stageFile: (path) => {
           console.log('Staging file:', path);
@@ -402,7 +357,6 @@ export const useDevWorkbenchStore = create<DevWorkbenchState & DevWorkbenchActio
         },
 
         // CI/CD Actions
-        setPipelines: (pipelines) => set({ pipelines }, false, 'setPipelines'),
         selectPipeline: (pipelineId) => set({ selectedPipelineId: pipelineId }, false, 'selectPipeline'),
         runPipeline: (pipelineId) => {
           console.log('Running pipeline:', pipelineId);
@@ -413,7 +367,6 @@ export const useDevWorkbenchStore = create<DevWorkbenchState & DevWorkbenchActio
         retryPipeline: (pipelineId) => {
           console.log('Retrying pipeline:', pipelineId);
         },
-        setDeployments: (deployments) => set({ deployments }, false, 'setDeployments'),
         deploy: (deploymentId) => {
           console.log('Deploying:', deploymentId);
         },
@@ -422,7 +375,6 @@ export const useDevWorkbenchStore = create<DevWorkbenchState & DevWorkbenchActio
         },
 
         // Container Actions
-        setContainers: (containers) => set({ containers }, false, 'setContainers'),
         selectContainer: (containerId) => set({ selectedContainerId: containerId }, false, 'selectContainer'),
         startContainer: (containerId) => {
           console.log('Starting container:', containerId);
@@ -439,7 +391,6 @@ export const useDevWorkbenchStore = create<DevWorkbenchState & DevWorkbenchActio
         viewContainerLogs: (containerId) => {
           console.log('Viewing container logs:', containerId);
         },
-        setClusters: (clusters) => set({ clusters }, false, 'setClusters'),
         selectCluster: (clusterId) => set({ selectedClusterId: clusterId }, false, 'selectCluster'),
         viewPodLogs: (clusterId, namespace, podName) => {
           console.log('Viewing pod logs:', clusterId, namespace, podName);
@@ -459,43 +410,12 @@ export const useDevWorkbenchStore = create<DevWorkbenchState & DevWorkbenchActio
         },
 
         // Project Actions
-        setCurrentProject: (project) => set({ currentProject: project }, false, 'setCurrentProject'),
-        setRecentProjects: (projects) => set({ recentProjects: projects }, false, 'setRecentProjects'),
-        addRecentProject: (project) => set(
-          (state) => ({
-            recentProjects: [project, ...state.recentProjects.filter((p) => p.id !== project.id)].slice(0, 10),
-          }),
-          false,
-          'addRecentProject'
-        ),
-        removeRecentProject: (projectId) => set(
-          (state) => ({
-            recentProjects: state.recentProjects.filter((p) => p.id !== projectId),
-          }),
-          false,
-          'removeRecentProject'
-        ),
-        createProject: (name, type, template) => {
-          console.log('Creating project:', name, type, template);
-        },
-        openProject: (projectId) => {
-          console.log('Opening project:', projectId);
-        },
-        closeProject: () => set({ currentProject: null }, false, 'closeProject'),
-        setEnvironments: (environments) => set({ environments }, false, 'setEnvironments'),
         setActiveEnvironment: (environmentId) => set({ activeEnvironmentId: environmentId }, false, 'setActiveEnvironment'),
-        addEnvironmentVariable: (environmentId, key, value, isSecret = false) => {
-          console.log('Adding environment variable:', environmentId, key, isSecret);
-        },
-        removeEnvironmentVariable: (environmentId, key) => {
-          console.log('Removing environment variable:', environmentId, key);
-        },
       }),
       {
         name: 'dev-workbench-storage',
         partialize: (state) => ({
           editorState: state.editorState,
-          recentProjects: state.recentProjects,
           isAIEnabled: state.isAIEnabled,
         }),
       }

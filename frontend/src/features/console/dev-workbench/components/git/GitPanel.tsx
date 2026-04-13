@@ -23,18 +23,61 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useDevWorkbenchStore } from '../../stores/devWorkbenchStore';
-import type { GitStatus, GitFileChange } from '../../types';
+import type { GitBranch as GitBranchType, GitCommit, GitStatus, GitFileChange } from '../../types';
+
+// Mock git data (will be replaced by TanStack Query hooks later)
+const mockBranches: GitBranchType[] = [
+  { name: 'main', isCurrent: true, isRemote: false, ahead: 0, behind: 0 },
+  { name: 'develop', isCurrent: false, isRemote: false, ahead: 2, behind: 1 },
+  { name: 'feature/auth', isCurrent: false, isRemote: true, ahead: 5, behind: 0 },
+];
+
+const mockCommits: GitCommit[] = [
+  {
+    hash: 'abc123def456',
+    shortHash: 'abc123d',
+    message: 'feat: add authentication system',
+    author: 'John Doe',
+    email: 'john@example.com',
+    date: new Date('2024-03-20'),
+    parents: ['def789'],
+  },
+  {
+    hash: 'def789ghi012',
+    shortHash: 'def789g',
+    message: 'fix: resolve login redirect issue',
+    author: 'Jane Smith',
+    email: 'jane@example.com',
+    date: new Date('2024-03-19'),
+    parents: ['ghi345'],
+  },
+];
+
+const mockGitStatus: GitStatus = {
+  staged: [
+    { path: 'src/components/Button.tsx', status: 'modified' },
+  ],
+  modified: [
+    { path: 'src/App.tsx', status: 'modified' },
+    { path: 'package.json', status: 'modified' },
+  ],
+  untracked: [
+    { path: 'src/utils/helpers.ts', status: 'untracked' },
+  ],
+  deleted: [],
+  renamed: [],
+};
 
 export function GitPanel() {
   const [commitMessage, setCommitMessage] = useState('');
   const [selectedFiles, setSelectedFiles] = useState<Set<string>>(new Set());
   const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(['staged', 'modified']));
+  const [branches] = useState<GitBranchType[]>(mockBranches);
+  const [commits] = useState<GitCommit[]>(mockCommits);
+  const [gitStatus] = useState<GitStatus>(mockGitStatus);
 
   const {
     currentBranch,
-    branches,
-    commits,
-    gitStatus,
     stageFile,
     unstageFile,
     commit,
@@ -134,7 +177,7 @@ export function GitPanel() {
             }}
           >
             {isStaged ? (
-              <Minus className="w-3 h-3" />
+              <X className="w-3 h-3" />
             ) : (
               <Plus className="w-3 h-3" />
             )}

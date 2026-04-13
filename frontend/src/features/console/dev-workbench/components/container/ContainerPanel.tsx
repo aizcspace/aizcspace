@@ -30,14 +30,67 @@ import {
 import { useDevWorkbenchStore } from '../../stores/devWorkbenchStore';
 import type { Container, KubernetesCluster, K8sPod } from '../../types';
 
+// Mock container data (will be replaced by TanStack Query hooks later)
+const mockContainers: Container[] = [
+  {
+    id: '1',
+    name: 'gaas-frontend',
+    image: 'gaas/frontend:latest',
+    status: 'running',
+    ports: [{ hostPort: 3000, containerPort: 3000, protocol: 'tcp' }],
+    volumes: [{ source: './src', target: '/app/src', type: 'bind' }],
+    environment: { NODE_ENV: 'development' },
+    cpu: 12.5,
+    memory: 256 * 1024 * 1024,
+    createdAt: new Date('2024-03-20'),
+    startedAt: new Date('2024-03-20'),
+  },
+];
+
+const mockClusters: KubernetesCluster[] = [
+  {
+    id: '1',
+    name: 'gaas-cluster',
+    status: 'active',
+    version: '1.28',
+    nodes: [
+      {
+        name: 'node-1',
+        status: 'Ready',
+        cpu: { used: 4, total: 8 },
+        memory: { used: 16, total: 32 },
+        pods: 12,
+      },
+    ],
+    namespaces: [
+      {
+        name: 'default',
+        status: 'Active',
+        pods: [
+          {
+            name: 'gaas-frontend-abc123',
+            namespace: 'default',
+            status: 'Running',
+            restarts: 0,
+            age: '2d',
+            containers: [
+              { name: 'frontend', image: 'gaas/frontend:latest', ready: true, restartCount: 0, state: 'Running' },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+];
+
 export function ContainerPanel() {
   const [expandedClusters, setExpandedClusters] = useState<Set<string>>(new Set());
   const [expandedNamespaces, setExpandedNamespaces] = useState<Set<string>>(new Set());
+  const [containers] = useState<Container[]>(mockContainers);
+  const [clusters] = useState<KubernetesCluster[]>(mockClusters);
 
   const {
-    containers,
     selectedContainerId,
-    clusters,
     selectedClusterId,
     selectContainer,
     startContainer,
