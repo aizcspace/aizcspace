@@ -83,10 +83,12 @@ func (h *Handler) RegisterRoutes(r *gin.RouterGroup) {
 		{
 			daemons.POST("/register", h.registerDaemon)
 			daemons.POST("/:id/heartbeat", h.daemonHeartbeat)
+			daemons.POST("/heartbeat", h.daemonHeartbeatBody) // Python daemon compat
 		}
 
 		// Stream reporting
 		aizc.POST("/stream/batch", h.reportStreamBatch)
+		aizc.POST("/tasks/report", h.reportTaskProgress) // Python daemon compat
 
 		// Session resume
 		aizc.POST("/sessions/:id/resume", h.resumeSession)
@@ -315,6 +317,26 @@ func (h *Handler) daemonHeartbeat(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 
+// daemonHeartbeatBody handles POST /api/v1/aizc/daemons/heartbeat (Python daemon compat)
+func (h *Handler) daemonHeartbeatBody(c *gin.Context) {
+	var req struct {
+		DaemonID string `json:"daemon_id"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	if req.DaemonID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "daemon_id is required"})
+		return
+	}
+	if err := h.daemonRegistry.Heartbeat(c.Request.Context(), req.DaemonID); err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "ok"})
+}
+
 // claimTask handles POST /api/v1/aizc/tasks/claim
 func (h *Handler) claimTask(c *gin.Context) {
 	var req struct {
@@ -375,6 +397,27 @@ func (h *Handler) reportStreamBatch(c *gin.Context) {
 	if err := c.ShouldBindJSON(&batch); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
+	}
+	if err := h.streamReporter.ReportBatch(&batch); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "received"})
+}
+
+// reportTaskProgress handles POST /api/v1/aizc/tasks/report (Python daemon compat)
+func (h *Handler) reportTaskProgress(c *gin.Context) {
+	var req struct {
+		TaskID   string            `json:"task_id"`
+		Messages []stream.Message  `json:"messages"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	batch := stream.Batch{
+		TaskID:   req.TaskID,
+		Messages: req.Messages,
 	}
 	if err := h.streamReporter.ReportBatch(&batch); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
