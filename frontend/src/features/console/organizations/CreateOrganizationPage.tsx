@@ -36,18 +36,14 @@ export function CreateOrganizationPage() {
 
     setIsSubmitting(true);
     try {
-      const response = await apiClient.request({
-        method: 'POST',
-        url: '/api/v1/organizations',
-        data: formData
-      });
+      const response = await apiClient.post<any>('/api/v1/organizations', formData);
 
       toast({
         title: isZh ? '成功' : 'Success',
         description: isZh ? '组织创建成功' : 'Organization created successfully'
       });
 
-      navigation.replace(`/console/organizations/${response.data.id}`);
+      navigation.replace(`/console/organizations/${response.id}`);
     } catch (err) {
       console.error('创建组织失败:', err);
       toast({

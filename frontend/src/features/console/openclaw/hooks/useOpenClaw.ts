@@ -31,7 +31,7 @@ export function usePlugins(filters?: PluginFilter) {
     queryKey: openclawKeys.plugins(),
     queryFn: async () => {
       const response = await openclawApi.listPlugins(filters);
-      return response.data;
+      return response;
     },
   });
 }
@@ -42,7 +42,7 @@ export function usePlugin(pluginId: string) {
     queryKey: openclawKeys.plugin(pluginId),
     queryFn: async () => {
       const response = await openclawApi.getPlugin(pluginId);
-      return response.data;
+      return response;
     },
     enabled: !!pluginId,
   });
@@ -54,7 +54,7 @@ export function useTasks(filters?: TaskFilter) {
     queryKey: openclawKeys.tasks(),
     queryFn: async () => {
       const response = await openclawApi.listTasks(filters);
-      return response.data;
+      return response;
     },
   });
 }
@@ -65,7 +65,7 @@ export function useTask(taskId: string) {
     queryKey: openclawKeys.task(taskId),
     queryFn: async () => {
       const response = await openclawApi.getTask(taskId);
-      return response.data;
+      return response;
     },
     enabled: !!taskId,
   });
@@ -77,7 +77,7 @@ export function usePluginDiscovery(taskType?: string) {
     queryKey: openclawKeys.discovery(),
     queryFn: async () => {
       const response = await openclawApi.discoverPlugins(taskType as any);
-      return response.data;
+      return response;
     },
   });
 }
@@ -89,7 +89,7 @@ export function useRegisterPlugin() {
   return useMutation({
     mutationFn: async (data: RegisterPluginRequest) => {
       const response = await openclawApi.registerPlugin(data);
-      return response.data;
+      return response;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: openclawKeys.plugins() });
@@ -190,7 +190,7 @@ export function useSubmitTask() {
   return useMutation({
     mutationFn: async (data: SubmitTaskRequest) => {
       const response = await openclawApi.submitTask(data);
-      return response.data;
+      return response;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: openclawKeys.tasks() });
@@ -260,7 +260,7 @@ export function useSendHeartbeat() {
   return useMutation({
     mutationFn: async ({ pluginId, data }: { pluginId: string; data: HeartbeatRequest }) => {
       const response = await openclawApi.sendHeartbeat(pluginId, data);
-      return response.data;
+      return response;
     },
     onError: (error: Error) => {
       console.error('Heartbeat failed:', error);

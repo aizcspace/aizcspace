@@ -143,7 +143,7 @@ export function PostDetail() {
         <p className="text-muted-foreground">帖子不存在或已被删除</p>
         <Button
           variant="link"
-          onClick={() => navigate('/console/forum')}
+          onClick={() => navigation.push('/console/forum')}
           className="mt-4"
         >
           返回论坛

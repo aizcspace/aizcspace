@@ -48,11 +48,8 @@ export function OrganizationDetailPage() {
   const { data: organization, isLoading, refresh } = usePageEnhancement<Organization>({
     fetchData: async () => {
       try {
-        const response = await apiClient.request({
-          method: 'GET',
-          url: `/api/v1/organizations/${id}`
-        });
-        return response.data;
+        const response = await apiClient.get<any>(`/api/v1/organizations/${id}`);
+        return response;
       } catch (err) {
         console.error('获取组织详情失败:', err);
         setError(err instanceof Error ? err.message : '获取组织详情失败');
@@ -67,10 +64,7 @@ export function OrganizationDetailPage() {
     }
 
     try {
-      await apiClient.request({
-        method: 'DELETE',
-        url: `/api/v1/organizations/${id}`
-      });
+      await apiClient.delete(`/api/v1/organizations/${id}`);
 
       toast({
         title: isZh ? '成功' : 'Success',
@@ -99,7 +93,7 @@ export function OrganizationDetailPage() {
           <div className="text-center text-red-600">
             <p>{error || (isZh ? '组织不存在' : 'Organization not found')}</p>
             <Button
-              onClick={() => navigate('/console/organizations')}
+              onClick={() => navigation.replace('/console/organizations')}
               className="mt-4"
             >
               {isZh ? '返回组织列表' : 'Back to Organizations'}
@@ -116,7 +110,7 @@ export function OrganizationDetailPage() {
         {/* 返回按钮 */}
         <Button
           variant="ghost"
-          onClick={() => navigate('/console/organizations')}
+          onClick={() => navigation.replace('/console/organizations')}
           className="flex items-center gap-2"
         >
           <ArrowLeft className="w-4 h-4" />
@@ -285,7 +279,7 @@ export function OrganizationDetailPage() {
                   <p className="text-gray-600 mb-4">
                     {isZh ? '成员管理功能即将推出' : 'Member management coming soon'}
                   </p>
-                  <Button onClick={() => navigate(`/console/organizations/${id}/members`)}>
+                  <Button onClick={() => navigation.replace(`/console/organizations/${id}/members`)}>
                     {isZh ? '前往成员页面' : 'Go to Members Page'}
                   </Button>
                 </div>

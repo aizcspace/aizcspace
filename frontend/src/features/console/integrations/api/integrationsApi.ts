@@ -31,7 +31,7 @@ export interface IntegrationUsage {
 
 // 获取集成列表
 export async function listIntegrations(): Promise<Integration[]> {
-  const response = await apiClient.get('/v2/integrations');
+  const response = await apiClient.get<any>('/v2/integrations');
   const integrations = response.data?.data || response.data || [];
 
   // 转换后端数据结构为前端期望的格式
@@ -54,7 +54,7 @@ export async function listIntegrations(): Promise<Integration[]> {
 
 // 获取集成详情
 export async function getIntegrationById(id: string): Promise<Integration> {
-  const response = await apiClient.get(`/v2/integrations/${id}`);
+  const response = await apiClient.get<any>(`/v2/integrations/${id}`);
   const item = response.data?.data || response.data;
 
   return {
@@ -83,7 +83,7 @@ export async function createIntegration(integration: {
   config?: Record<string, any>;
   status?: string;
 }): Promise<Integration> {
-  const { data } = await apiClient.post('/v2/integrations', integration);
+  const data = await apiClient.post<any>('/v2/integrations', integration);
   return data;
 }
 
@@ -98,7 +98,7 @@ export async function updateIntegration(
     status: string;
   }>
 ): Promise<Integration> {
-  const { data } = await apiClient.put(`/v2/integrations/${id}`, updates);
+  const data = await apiClient.put<any>(`/v2/integrations/${id}`, updates);
   return data;
 }
 
@@ -109,13 +109,13 @@ export async function deleteIntegration(id: string): Promise<void> {
 
 // 测试集成连接
 export async function testIntegration(id: string): Promise<{ success: boolean; message: string }> {
-  const response = await apiClient.post(`/v2/integrations/${id}/test`);
+  const response = await apiClient.post<any>(`/v2/integrations/${id}/test`, {});
   return response.data?.data || response.data || { success: false, message: 'Test failed' };
 }
 
 // 获取使用统计
 export async function getIntegrationUsage(id: string): Promise<IntegrationUsage> {
-  const { data } = await apiClient.get(`/v2/integrations/${id}/usage`);
+  const data = await apiClient.get<any>(`/v2/integrations/${id}/usage`);
   return data;
 }
 

@@ -1,5 +1,5 @@
-export { InvestmentPage } from './InvestmentPage';
-export { InvestmentProductsPage } from './InvestmentProductsPage';
-export { InvestmentHistoryPage } from './InvestmentHistoryPage';
-export { InvestmentPortfolioPage } from './InvestmentPortfolioPage';
-export { InvestmentSettingsPage } from './InvestmentSettingsPage';
+export { default as InvestmentPage } from './InvestmentPage';
+export { default as InvestmentProductsPage } from './InvestmentProductsPage';
+export { default as InvestmentHistoryPage } from './InvestmentHistoryPage';
+export { default as InvestmentPortfolioPage } from './InvestmentPortfolioPage';
+export { default as InvestmentSettingsPage } from './InvestmentSettingsPage';

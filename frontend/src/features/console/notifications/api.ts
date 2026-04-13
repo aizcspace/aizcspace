@@ -69,7 +69,7 @@ const BASE = '/v1/notifications';
 export async function fetchNotifications(
   params: ListNotificationsParams = {}
 ): Promise<ListNotificationsResponse> {
-  const res = await apiClient.get(BASE, { params });
+  const res = await apiClient.get<any>(BASE, { params });
   return {
     data: res.data?.data ?? [],
     meta: res.data?.meta ?? { page: 1, page_size: 20, total: 0 },
@@ -80,7 +80,7 @@ export async function fetchNotifications(
  * Get unread notification count for the current user.
  */
 export async function fetchUnreadCount(): Promise<number> {
-  const res = await apiClient.get(`${BASE}/unread-count`);
+  const res = await apiClient.get<any>(`${BASE}/unread-count`);
   return res.data?.data?.unread_count ?? 0;
 }
 
@@ -88,7 +88,7 @@ export async function fetchUnreadCount(): Promise<number> {
  * Get notification statistics (total, unread, today, urgent).
  */
 export async function fetchNotificationStats(): Promise<NotificationStats> {
-  const res = await apiClient.get(`${BASE}/stats`);
+  const res = await apiClient.get<any>(`${BASE}/stats`);
   return (
     res.data?.data ?? {
       total_count: 0,
@@ -103,14 +103,14 @@ export async function fetchNotificationStats(): Promise<NotificationStats> {
  * Mark a single notification as read.
  */
 export async function markNotificationRead(id: string): Promise<void> {
-  await apiClient.put(`${BASE}/${id}/read`);
+  await apiClient.put(`${BASE}/${id}/read`, {});
 }
 
 /**
  * Mark all notifications for the current user as read.
  */
 export async function markAllNotificationsRead(): Promise<void> {
-  await apiClient.put(`${BASE}/read-all`);
+  await apiClient.put(`${BASE}/read-all`, {});
 }
 
 /**

@@ -20,7 +20,7 @@ export async function fetchProjects(filters: InvestmentFilters = {
 }) {
   try {
     // 从Launchpad API获取项目列表
-    const res = await apiClient.get('/v2/admin/launchpad/projects', {
+    const res = await apiClient.get<any>('/v2/admin/launchpad/projects', {
       params: {
         page: 1,
         limit: 100,
@@ -28,7 +28,7 @@ export async function fetchProjects(filters: InvestmentFilters = {
         ...(filters.status !== 'all' && { status: filters.status }),
       },
     });
-    
+
     const projects = res.data?.projects?.items || [];
     
     // 转换API数据为InvestProject格式
@@ -179,7 +179,7 @@ export async function fetchProjects(filters: InvestmentFilters = {
 export async function fetchProjectDetails(projectId: string): Promise<ProjectDetails | null> {
   try {
     // 从Launchpad API获取项目详情
-    const res = await apiClient.get(`/v2/admin/launchpad/projects/${projectId}`);
+    const res = await apiClient.get<any>(`/v2/admin/launchpad/projects/${projectId}`);
     const p = res.data?.project || res.data;
     
     if (!p) return null;
@@ -240,10 +240,10 @@ export async function fetchProjectDetails(projectId: string): Promise<ProjectDet
 export async function fetchInvestmentStats(): Promise<InvestmentStats> {
   try {
     // 从Launchpad API获取统计信息
-    const res = await apiClient.get('/v2/admin/launchpad/projects', {
+    const res = await apiClient.get<any>('/v2/admin/launchpad/projects', {
       params: { page: 1, limit: 1000 },
     });
-    
+
     const projects = res.data?.projects?.items || [];
     const totalRaised = projects.reduce((sum: number, p: any) => sum + (p.raisedAmount || p.raised || 0), 0);
     const totalInvestors = projects.reduce((sum: number, p: any) => sum + (p.investors || p.participants || 0), 0);
@@ -295,10 +295,10 @@ export async function fetchInvestmentStats(): Promise<InvestmentStats> {
 export async function fetchUserInvestments(): Promise<UserInvestment[]> {
   try {
     // 从Launchpad API获取用户订单
-    const res = await apiClient.get('/v2/admin/launchpad/orders', {
+    const res = await apiClient.get<any>('/v2/admin/launchpad/orders', {
       params: { page: 1, limit: 100 },
     });
-    
+
     const orders = res.data?.orders?.items || [];
     
     // 转换订单数据为用户投资记录

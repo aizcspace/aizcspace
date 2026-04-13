@@ -28,7 +28,7 @@ export interface MyProject {
 
 // 获取项目成员列表
 export async function getProjectMembers(projectId: string): Promise<ProjectMember[]> {
-  const response = await apiClient.get(`/v2/projects/${projectId}/members`);
+  const response = await apiClient.get<any>(`/v2/projects/${projectId}/members`);
   return response.data?.data || [];
 }
 
@@ -38,13 +38,13 @@ export async function inviteMember(projectId: string, data: {
   role: string;
   message?: string;
 }) {
-  const response = await apiClient.post(`/v2/projects/${projectId}/members/invite`, data);
+  const response = await apiClient.post<any>(`/v2/projects/${projectId}/members/invite`, data);
   return response.data;
 }
 
 // 更新成员角色
 export async function updateMemberRole(projectId: string, memberId: string, role: string) {
-  const response = await apiClient.put(`/v2/projects/${projectId}/members/${memberId}`, { role });
+  const response = await apiClient.put<any>(`/v2/projects/${projectId}/members/${memberId}`, { role });
   return response.data;
 }
 
@@ -55,7 +55,7 @@ export async function removeMember(projectId: string, memberId: string) {
 
 // 获取我的项目列表（包括我参与的）
 export async function getMyProjects(role?: 'owner' | 'member' | 'all'): Promise<MyProject[]> {
-  const response = await apiClient.get('/v2/projects/my-projects', {
+  const response = await apiClient.get<any>('/v2/projects/my-projects', {
     params: { role }
   });
   return response.data?.data || [];

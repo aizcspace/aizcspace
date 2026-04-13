@@ -73,16 +73,6 @@ const PublishMcpPage: React.FC = () => {
     { ref: secNotes, key: 'notes', zh: '对接说明', en: 'Notes' },
   ];
 
-  if (isLoading) return <PageSkeleton />;
-
-  if (error)   return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="text-center text-red-600">
-        <p>{error}</p>
-      </div>
-    </div>
-  );
-
   return (
     <div className="p-0 h-full flex flex-col">
       <div className="flex-1 overflow-y-auto pt-0 px-6 pb-6 space-y-4 hide-scrollbar">

@@ -230,7 +230,7 @@ export const contentApi = {
     apiClient.delete(`/marketing/content/${id}`),
 
   publishContent: (id: string) =>
-    apiClient.post(`/marketing/content/${id}/publish`),
+    apiClient.post(`/marketing/content/${id}/publish`, {}),
 
   listTemplates: (params?: { type?: string; is_public?: boolean }) =>
     apiClient.get<{ data: ContentTemplate[]; total: number }>('/marketing/content/templates', { params }),
@@ -284,13 +284,13 @@ export const adsApi = {
     apiClient.delete(`/marketing/ads/campaigns/${id}`),
 
   launchCampaign: (id: string) =>
-    apiClient.post(`/marketing/ads/campaigns/${id}/launch`),
+    apiClient.post(`/marketing/ads/campaigns/${id}/launch`, {}),
 
   pauseCampaign: (id: string) =>
-    apiClient.post(`/marketing/ads/campaigns/${id}/pause`),
+    apiClient.post(`/marketing/ads/campaigns/${id}/pause`, {}),
 
   resumeCampaign: (id: string) =>
-    apiClient.post(`/marketing/ads/campaigns/${id}/resume`),
+    apiClient.post(`/marketing/ads/campaigns/${id}/resume`, {}),
 
   getCampaignMetrics: (id: string) =>
     apiClient.get<AdCampaign['metrics']>(`/marketing/ads/campaigns/${id}/metrics`),

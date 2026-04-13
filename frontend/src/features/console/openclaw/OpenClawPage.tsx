@@ -152,7 +152,7 @@ export default function OpenClawPage() {
   });
 
   const disconnectMutation = useMutation({
-    mutationFn: openclawApi.disconnectPlugin,
+    mutationFn: (pluginId: string) => openclawApi.disconnectPlugin(pluginId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['openclaw-plugins'] });
       toast({ title: 'Plugin disconnected', description: 'The plugin has been disconnected.' });
@@ -173,8 +173,8 @@ export default function OpenClawPage() {
     },
   });
 
-  const plugins = pluginsData?.data?.plugins || [];
-  const tasks = tasksData?.data?.tasks || [];
+  const plugins = pluginsData?.plugins || [];
+  const tasks = tasksData?.tasks || [];
   const connectedCount = plugins.filter((p: OpenClawPlugin) => p.status === 'connected').length;
   const activeTasksCount = tasks.filter((t: Task) => t.status === 'running').length;
 

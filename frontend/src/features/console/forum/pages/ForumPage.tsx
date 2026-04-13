@@ -24,9 +24,9 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { PostList } from './components/PostList';
-import { PostEditor } from './components/CommentEditor';
-import { useUnreadCount } from './hooks/useForum';
+import { PostList } from '../components/PostList';
+import { PostEditor } from '../components/CommentEditor';
+import { useUnreadCount } from '../hooks/useForum';
 
 export default function ForumPage() {
   const navigation = useNavigationAdapter();
