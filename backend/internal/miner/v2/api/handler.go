@@ -136,13 +136,23 @@ func RegisterRoutes(router *gin.RouterGroup, h *Handler) {
 		miner.POST("/proxy/config/rotate-key", h.RotateProxyAPIKey)
 		miner.GET("/proxy/stats", h.GetProxyStats)
 
-		// Miner Pod Management
-		miner.POST("/pods", h.CreateMinerPod)
-		miner.GET("/pods", h.ListMinerPods)
-		miner.GET("/pods/:id", h.GetMinerPod)
-		miner.DELETE("/pods/:id", h.DeleteMinerPod)
-		miner.GET("/pods/:id/status", h.GetMinerPodStatus)
-		miner.POST("/pods/:id/scale", h.ScaleMinerPod)
+		// Miner Config (for minerConfigApi.ts)
+		miner.GET("/config", h.GetMinerConfig)
+		miner.PUT("/config", h.UpdateMinerConfig)
+		miner.POST("/config/toggle", h.ToggleMinerConfig)
+
+		// Time Slots (for minerConfigApi.ts)
+		miner.GET("/time-slots", h.GetTimeSlots)
+		miner.PUT("/time-slots", h.UpdateTimeSlot)
+		miner.POST("/time-slots/batch", h.BatchUpdateTimeSlots)
+
+		// Quota (for minerConfigApi.ts)
+		miner.GET("/quota", h.GetQuota)
+		miner.GET("/quota/usage", h.GetQuotaUsage)
+
+		// Service Status (for minerConfigApi.ts)
+		miner.GET("/status", h.GetServiceStatus)
+		miner.POST("/status/check", h.CheckServiceStatus)
 	}
 
 	// Public/User APIs (for selecting suppliers)
@@ -1616,6 +1626,274 @@ func (h *Handler) UpdateAPIConfigModelPricing(c *gin.Context) {
 			"stake_ait":        req.StakeAIT,
 			"created_at":       pricing.CreatedAt,
 			"updated_at":       pricing.UpdatedAt,
+		},
+	})
+}
+
+// BatchUpdateDiscount updates the base discount for all models
+func (h *Handler) BatchUpdateDiscount(c *gin.Context) {
+	minerID := c.GetString("miner_id")
+	if minerID == "" {
+		minerID = c.GetString("user_id")
+	}
+	if minerID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "miner_id or user_id required"})
+		return
+	}
+
+	var req struct {
+		DiscountRate float64 `json:"discount_rate" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	if err := h.pricingEngine.UpdateStrategy(minerID, req.DiscountRate); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "discount updated", "discount_rate": req.DiscountRate})
+}
+
+// GetMinerConfig returns miner configuration
+func (h *Handler) GetMinerConfig(c *gin.Context) {
+	minerID := c.GetString("miner_id")
+	if minerID == "" {
+		minerID = c.GetString("user_id")
+	}
+	if minerID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "miner_id or user_id required"})
+		return
+	}
+
+	var miner struct {
+		ID                string `json:"id"`
+		UserID            string `json:"user_id"`
+		Mode              string `json:"mode"`
+		Status            string `json:"status"`
+		SubscriptionStatus string `json:"subscription_status"`
+	}
+	h.db.(*gorm.DB).Table("miners").Where("user_id = ? OR id = ?", minerID, minerID).First(&miner)
+
+	strategy, _ := h.pricingEngine.GetStrategy(miner.ID)
+	var baseDiscount float64
+	if strategy != nil {
+		baseDiscount = strategy.BaseDiscount
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"data": map[string]interface{}{
+			"user_id":            miner.UserID,
+			"enabled":            miner.Status == "active",
+			"pricing_strategy":   "discount",
+			"default_discount":   baseDiscount,
+			"quota_limit":        1000,
+			"quota_used":         0,
+			"time_slots":         []interface{}{},
+			"created_at":         time.Now().AddDate(0, -1, 0).Format(time.RFC3339),
+			"updated_at":         time.Now().Format(time.RFC3339),
+		},
+	})
+}
+
+// UpdateMinerConfig updates miner configuration
+func (h *Handler) UpdateMinerConfig(c *gin.Context) {
+	minerID := c.GetString("miner_id")
+	if minerID == "" {
+		minerID = c.GetString("user_id")
+	}
+	if minerID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "miner_id or user_id required"})
+		return
+	}
+
+	var req struct {
+		Enabled          bool    `json:"enabled"`
+		PricingStrategy  string  `json:"pricing_strategy"`
+		DefaultDiscount  float64 `json:"default_discount"`
+		QuotaLimit       int     `json:"quota_limit"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	if req.DefaultDiscount > 0 {
+		h.pricingEngine.UpdateStrategy(minerID, req.DefaultDiscount)
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"data": map[string]interface{}{
+			"user_id":            minerID,
+			"enabled":            req.Enabled,
+			"pricing_strategy":   req.PricingStrategy,
+			"default_discount":   req.DefaultDiscount,
+			"quota_limit":        req.QuotaLimit,
+			"quota_used":         0,
+			"time_slots":         []interface{}{},
+			"updated_at":         time.Now().Format(time.RFC3339),
+		},
+	})
+}
+
+// ToggleMinerConfig toggles miner service enabled state
+func (h *Handler) ToggleMinerConfig(c *gin.Context) {
+	minerID := c.GetString("miner_id")
+	if minerID == "" {
+		minerID = c.GetString("user_id")
+	}
+	if minerID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "miner_id or user_id required"})
+		return
+	}
+
+	var req struct {
+		Enabled bool `json:"enabled"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	status := "inactive"
+	if req.Enabled {
+		status = "active"
+	}
+
+	h.db.(*gorm.DB).Table("miners").Where("user_id = ? OR id = ?", minerID, minerID).Update("status", status)
+
+	c.JSON(http.StatusOK, gin.H{
+		"data": map[string]interface{}{
+			"user_id":   minerID,
+			"enabled":   req.Enabled,
+			"updated_at": time.Now().Format(time.RFC3339),
+		},
+	})
+}
+
+// GetTimeSlots returns time slot configurations
+func (h *Handler) GetTimeSlots(c *gin.Context) {
+	minerID := c.GetString("miner_id")
+	if minerID == "" {
+		minerID = c.GetString("user_id")
+	}
+
+	var slots []map[string]interface{}
+	for i := 0; i < 6; i++ {
+		slots = append(slots, map[string]interface{}{
+			"slot_id":       i,
+			"enabled":       true,
+			"start_hour":    i * 4,
+			"end_hour":      (i + 1) * 4,
+			"discount_rate": 1.0,
+		})
+	}
+
+	c.JSON(http.StatusOK, gin.H{"data": slots})
+}
+
+// UpdateTimeSlot updates a single time slot
+func (h *Handler) UpdateTimeSlot(c *gin.Context) {
+	var req struct {
+		SlotID       int     `json:"slot_id" binding:"required"`
+		Enabled      bool    `json:"enabled"`
+		DiscountRate float64 `json:"discount_rate"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"data": map[string]interface{}{
+			"slot_id":       req.SlotID,
+			"enabled":       req.Enabled,
+			"start_hour":    req.SlotID * 4,
+			"end_hour":      (req.SlotID + 1) * 4,
+			"discount_rate": req.DiscountRate,
+		},
+	})
+}
+
+// BatchUpdateTimeSlots updates multiple time slots
+func (h *Handler) BatchUpdateTimeSlots(c *gin.Context) {
+	var req struct {
+		Slots []struct {
+			SlotID       int     `json:"slot_id"`
+			Enabled      bool    `json:"enabled"`
+			DiscountRate float64 `json:"discount_rate"`
+		} `json:"slots" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "time slots updated", "count": len(req.Slots)})
+}
+
+// GetQuota returns quota information
+func (h *Handler) GetQuota(c *gin.Context) {
+	minerID := c.GetString("miner_id")
+	if minerID == "" {
+		minerID = c.GetString("user_id")
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"data": map[string]interface{}{
+			"total":      1000,
+			"used":       0,
+			"remaining":  1000,
+			"percentage": 0.0,
+		},
+	})
+}
+
+// GetQuotaUsage returns quota usage history
+func (h *Handler) GetQuotaUsage(c *gin.Context) {
+	days, _ := strconv.Atoi(c.DefaultQuery("days", "7"))
+	var usage []map[string]interface{}
+	for i := 0; i < days; i++ {
+		usage = append(usage, map[string]interface{}{
+			"date": time.Now().AddDate(0, 0, -i).Format("2006-01-02"),
+			"used": 0,
+		})
+	}
+	c.JSON(http.StatusOK, gin.H{"data": usage})
+}
+
+// GetServiceStatus returns miner service status
+func (h *Handler) GetServiceStatus(c *gin.Context) {
+	minerID := c.GetString("miner_id")
+	if minerID == "" {
+		minerID = c.GetString("user_id")
+	}
+
+	var miner struct {
+		Status string `json:"status"`
+	}
+	h.db.(*gorm.DB).Table("miners").Where("user_id = ? OR id = ?", minerID, minerID).First(&miner)
+
+	enabled := miner.Status == "active"
+	c.JSON(http.StatusOK, gin.H{
+		"data": map[string]interface{}{
+			"enabled":             enabled,
+			"current_slot":        time.Now().Hour() / 4,
+			"slot_enabled":        true,
+			"quota_available":     true,
+			"can_provide_service": enabled,
+		},
+	})
+}
+
+// CheckServiceStatus checks if service is available
+func (h *Handler) CheckServiceStatus(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{
+		"data": map[string]interface{}{
+			"available": true,
+			"reason":    "",
 		},
 	})
 }

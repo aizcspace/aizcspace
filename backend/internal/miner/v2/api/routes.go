@@ -16,8 +16,8 @@ type RouteConfig struct {
 	TrafficMgr   *proxy.TrafficManager
 }
 
-// RegisterRoutes registers all miner v2 routes
-func RegisterRoutes(router *gin.Engine, config *RouteConfig) {
+// RegisterPODRoutes registers miner v2 POD/entry/traffic routes under /api/v2/miner
+func RegisterPODRoutes(router *gin.RouterGroup, config *RouteConfig) {
 	// Initialize middleware
 	subscriptionMiddleware := NewSubscriptionCheckMiddleware(config.DB)
 
@@ -26,12 +26,9 @@ func RegisterRoutes(router *gin.Engine, config *RouteConfig) {
 	podHandler := NewPodHandler(config.PodManager)
 	trafficHandler := NewTrafficHandler(config.TrafficMgr)
 
-	// API v2 group
-	v2 := router.Group("/api/v2")
-
 	// ==================== Entry/Onboarding Routes ====================
 	// These routes don't require subscription check - they're for initial setup
-	minerEntry := v2.Group("/miner")
+	minerEntry := router.Group("")
 	{
 		// Check entry status (returns what the user needs to do)
 		minerEntry.GET("/entry-status", entryHandler.GetEntryStatus)
@@ -46,7 +43,7 @@ func RegisterRoutes(router *gin.Engine, config *RouteConfig) {
 
 	// ==================== POD Management Routes ====================
 	// All routes below require subscription check
-	pods := v2.Group("/miner/:miner_id/pods")
+	pods := router.Group("/:miner_id/pods")
 	pods.Use(subscriptionMiddleware.RequireSubscription("miner_pods"))
 	{
 		pods.POST("", podHandler.CreatePod)
@@ -54,7 +51,7 @@ func RegisterRoutes(router *gin.Engine, config *RouteConfig) {
 	}
 
 	// Individual POD routes (pod_id level)
-	pod := v2.Group("/miner/pods/:pod_id")
+	pod := router.Group("/pods/:pod_id")
 	pod.Use(subscriptionMiddleware.RequireActivePod())
 	{
 		pod.GET("", podHandler.GetPod)
@@ -72,10 +69,10 @@ func RegisterRoutes(router *gin.Engine, config *RouteConfig) {
 	}
 
 	// Get POD by miner (convenience endpoint)
-	v2.GET("/miner/:miner_id/pod", subscriptionMiddleware.RequireSubscription("miner_center"), podHandler.GetPodByMiner)
+	router.GET("/:miner_id/pod", subscriptionMiddleware.RequireSubscription("miner_center"), podHandler.GetPodByMiner)
 
 	// ==================== Traffic Management Routes ====================
-	traffic := v2.Group("/miner/:miner_id/traffic")
+	traffic := router.Group("/:miner_id/traffic")
 	traffic.Use(subscriptionMiddleware.RequireSubscription("miner_traffic"))
 	{
 		traffic.GET("/quota", trafficHandler.GetQuota)
@@ -87,22 +84,11 @@ func RegisterRoutes(router *gin.Engine, config *RouteConfig) {
 		traffic.POST("/proxy/refresh", trafficHandler.RefreshProxy)
 	}
 
-	// ==================== Admin Routes ====================
-	admin := v2.Group("/admin/miner")
-	// TODO: Add admin authentication middleware
-	{
-		// POD admin
-		admin.GET("/pods", podHandler.AdminListPods)
-
-		// Traffic admin
-		admin.GET("/traffic-stats", trafficHandler.GetTrafficStats)
-	}
-
 	// ==================== Legacy VM Routes (Deprecated) ====================
 	// Redirect old VM endpoints to new POD endpoints
-	v2.GET("/miner/:miner_id/vms", func(c *gin.Context) {
+	router.GET("/:miner_id/vms", func(c *gin.Context) {
 		c.JSON(410, gin.H{
-			"error": "VM management has been replaced by POD management. Use /api/v2/miner/:miner_id/pods instead.",
+			"error":           "VM management has been replaced by POD management. Use /api/v2/miner/:miner_id/pods instead.",
 			"migration_guide": "/docs/migration/vm-to-pod",
 		})
 	})

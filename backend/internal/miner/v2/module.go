@@ -16,6 +16,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/rest"
 )
 
 // Module represents the miner v2 module
@@ -28,6 +30,7 @@ type Module struct {
 	APIHandler       *api.Handler
 	RegistryManager  *registry.Manager
 	BillingScheduler *billing.Scheduler
+	RouteConfig      *api.RouteConfig
 }
 
 // Config holds the miner v2 configuration
@@ -73,9 +76,26 @@ func NewModule(cfg *Config) (*Module, error) {
 		return nil, err
 	}
 
-	// Initialize MinerPodManager (will use in-cluster config when running in K8S)
-	// For now, pass nil - it will be initialized properly in production
-	var minerPodMgr api.MinerPodManagerInterface
+	// Initialize K8S client (use in-cluster config if available)
+	var k8sClient kubernetes.Interface
+	if k8sConfig, err := rest.InClusterConfig(); err == nil {
+		if client, err := kubernetes.NewForConfig(k8sConfig); err == nil {
+			k8sClient = client
+		} else {
+			cfg.Logger.Warn("failed to create k8s client", "error", err)
+		}
+	} else {
+		cfg.Logger.Warn("not running in k8s cluster, pod management will use database only", "error", err)
+	}
+
+	// Initialize TrafficManager
+	trafficMgr := proxy.NewTrafficManager(cfg.DB, cfg.Logger, nil)
+
+	// Initialize MinerPodManager
+	minerPodMgr := deployment.NewMinerPodManager(cfg.DB, cfg.Logger, k8sClient, trafficMgr)
+	if err := minerPodMgr.Initialize(); err != nil {
+		cfg.Logger.Warn("failed to initialize miner pod manager", "error", err)
+	}
 
 	// Initialize ModelPricingManager
 	modelPricingManager := pricing.NewModelPricingManager(cfg.DB, cfg.Logger)
@@ -96,7 +116,7 @@ func NewModule(cfg *Config) (*Module, error) {
 	userProviderManager := deployment.NewUserProviderManager(cfg.DB, "", "", cfg.Logger)
 
 	// Initialize API handler with all dependencies
-	handler := api.NewHandler(accountManager, pricingEngine, modelPricingManager, proxyPool, rewardService, minerPodMgr, registryManager, billingScheduler, userProviderManager)
+	handler := api.NewHandler(accountManager, pricingEngine, modelPricingManager, proxyPool, rewardService, minerPodMgr, registryManager, billingScheduler, userProviderManager, cfg.DB, &api.Config{})
 
 	return &Module{
 		AccountManager:   accountManager,
@@ -107,12 +127,20 @@ func NewModule(cfg *Config) (*Module, error) {
 		APIHandler:       handler,
 		RegistryManager:  registryManager,
 		BillingScheduler: billingScheduler,
+		RouteConfig: &api.RouteConfig{
+			DB:         cfg.DB,
+			PodManager: minerPodMgr,
+			TrafficMgr: trafficMgr,
+		},
 	}, nil
 }
 
 // RegisterRoutes registers the miner v2 routes
 func (m *Module) RegisterRoutes(router *gin.RouterGroup) {
 	api.RegisterRoutes(router, m.APIHandler)
+	if m.RouteConfig != nil {
+		api.RegisterPODRoutes(router, m.RouteConfig)
+	}
 }
 
 // Start starts the miner v2 background services
