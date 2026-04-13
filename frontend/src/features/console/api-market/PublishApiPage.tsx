@@ -1,14 +1,14 @@
 import { z } from "zod";
 import React from 'react';
 import { useLanguage } from '../../../context/LanguageContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { PageSkeleton } from '@/components/ui/skeleton-extended';
 import { useToast } from '@/hooks/use-toast';
 
 const PublishApiPage: React.FC = () => {
   const { toast } = useToast();
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const [form, setForm] = React.useState({
     name: '',
     brief: '',
@@ -86,7 +86,7 @@ const PublishApiPage: React.FC = () => {
       <div className="flex-1 overflow-y-auto pt-0 px-6 pb-6 space-y-4 hide-scrollbar">
         <div className="sticky top-0 z-10 -mx-6 px-6 py-2 bg-white/80 dark:bg-neutral-900/70 backdrop-blur border-b flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <button type="button" className="h-9 px-3 rounded-md border text-gray-700 hover:bg-gray-50" onClick={()=>navigate(-1)}>
+            <button type="button" className="h-9 px-3 rounded-md border text-gray-700 hover:bg-gray-50" onClick={()=>navigation.back()}>
               {isZh ? '返回' : 'Back'}
             </button>
             <div className="text-lg font-semibold">{isZh ? '发布 API（上架申请）' : 'Publish API (Listing Request)'}</div>

@@ -6,7 +6,7 @@
  */
 
 import { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Bot,
@@ -97,7 +97,7 @@ const SORT_OPTIONS = [
 
 export default function AgentMarketPage() {
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const [searchQuery, setSearchQuery] = useState('');
   const [workbenchFilter, setWorkbenchFilter] = useState<WorkbenchType | 'all'>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
@@ -318,7 +318,7 @@ export default function AgentMarketPage() {
             <Button
               variant="outline"
               className="border-white/10 text-white hover:bg-white/5"
-              onClick={() => navigate('/console/my-agents')}
+              onClick={() => navigation.push('/console/my-agents')}
             >
               {TEXT.myAgents[isZh ? 'zh' : 'en']}
             </Button>

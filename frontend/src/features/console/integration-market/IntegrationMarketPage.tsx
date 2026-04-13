@@ -40,7 +40,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useLanguage } from '@/context/LanguageContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { listIntegrations, type Integration } from '../integrations/api/integrationsApi';
 import { mockMarketAgents } from '../agent-market/mocks/agents';
 import type { MarketAgent } from '../agent-market/types';
@@ -506,7 +506,7 @@ const TabButton = ({ active, onClick, icon: Icon, label }: { active: boolean; on
 
 export default function IntegrationMarketPage() {
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [activeTab, setActiveTab] = useState('all');
@@ -713,7 +713,7 @@ const mockIntegrations: Integration[] = [
 
           <Button
             className="w-full bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white border-0"
-            onClick={() => navigate('/console/api-market')}
+            onClick={() => navigation.push('/console/api-market')}
           >
             {TEXT.actions.subscribe[isZh ? 'zh' : 'en']}
           </Button>
@@ -771,7 +771,7 @@ const mockIntegrations: Integration[] = [
 
           <Button
             className="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white border-0"
-            onClick={() => navigate('/console/mcp-market')}
+            onClick={() => navigation.push('/console/mcp-market')}
           >
             {TEXT.actions.install[isZh ? 'zh' : 'en']}
           </Button>
@@ -829,7 +829,7 @@ const mockIntegrations: Integration[] = [
 
           <Button
             className="w-full bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white border-0"
-            onClick={() => navigate('/console/skill-market')}
+            onClick={() => navigation.push('/console/skill-market')}
           >
             {TEXT.actions.use[isZh ? 'zh' : 'en']}
           </Button>
@@ -887,7 +887,7 @@ const mockIntegrations: Integration[] = [
 
           <Button
             className="w-full bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white border-0"
-            onClick={() => navigate('/console/tool-market')}
+            onClick={() => navigation.push('/console/tool-market')}
           >
             {TEXT.actions.install[isZh ? 'zh' : 'en']}
           </Button>
@@ -987,7 +987,7 @@ const mockIntegrations: Integration[] = [
             <Button
               size="sm"
               className="flex-1 bg-gradient-to-r from-pink-500 to-purple-500 hover:from-pink-600 hover:to-purple-600 text-white"
-              onClick={() => navigate('/console/agent-market')}
+              onClick={() => navigation.push('/console/agent-market')}
             >
               <ShoppingCart className="w-4 h-4 mr-1" />
               {isZh ? '购买' : 'Buy'}
@@ -1065,7 +1065,7 @@ const mockIntegrations: Integration[] = [
           <Button
             variant="outline"
             className={`w-full ${buttonColor}`}
-            onClick={() => navigate(isOpenClaw ? '/console/openclaw' : '/console/integrations')}
+            onClick={() => navigation.push(isOpenClaw ? '/console/openclaw' : '/console/integrations')}
           >
             {isOpenClaw ? (isZh ? '管理 Pod' : 'Manage Pod') : TEXT.actions.configure[isZh ? 'zh' : 'en']}
           </Button>
@@ -1464,7 +1464,7 @@ const mockIntegrations: Integration[] = [
                     </p>
                     <Button
                       className="mt-4 bg-gradient-to-r from-pink-500 to-purple-500 hover:from-pink-600 hover:to-purple-600"
-                      onClick={() => navigate('/console/agent-market')}
+                      onClick={() => navigation.push('/console/agent-market')}
                     >
                       <Bot className="w-4 h-4 mr-2" />
                       {isZh ? '浏览 Agent 市场' : 'Browse Agent Market'}
@@ -1494,7 +1494,7 @@ const mockIntegrations: Integration[] = [
                     </p>
                     <Button
                       className="mt-4 bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600"
-                      onClick={() => navigate('/console/integrations')}
+                      onClick={() => navigation.push('/console/integrations')}
                     >
                       <Plus className="w-4 h-4 mr-2" />
                       {isZh ? '添加集成' : 'Add Integration'}

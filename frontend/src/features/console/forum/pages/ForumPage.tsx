@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import {
   MessageSquare,
   Plus,
@@ -29,7 +29,7 @@ import { PostEditor } from './components/CommentEditor';
 import { useUnreadCount } from './hooks/useForum';
 
 export default function ForumPage() {
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState('');
   const [showCreateDialog, setShowCreateDialog] = useState(false);
@@ -41,7 +41,7 @@ export default function ForumPage() {
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
-      navigate(`/console/forum/search?q=${encodeURIComponent(searchQuery)}`);
+      navigation.push(`/console/forum/search?q=${encodeURIComponent(searchQuery)}`);
     }
   };
 
@@ -76,7 +76,7 @@ export default function ForumPage() {
             variant="outline"
             size="icon"
             className="relative"
-            onClick={() => navigate('/console/forum/notifications')}
+            onClick={() => navigation.push('/console/forum/notifications')}
           >
             <Bell className="h-4 w-4" />
             {unreadCount > 0 && (
@@ -124,7 +124,7 @@ export default function ForumPage() {
               <Button
                 variant="ghost"
                 className="w-full justify-start"
-                onClick={() => navigate('/console/forum')}
+                onClick={() => navigation.push('/console/forum')}
               >
                 <Clock className="mr-2 h-4 w-4" />
                 最新帖子
@@ -132,7 +132,7 @@ export default function ForumPage() {
               <Button
                 variant="ghost"
                 className="w-full justify-start"
-                onClick={() => navigate('/console/forum?sort=popular')}
+                onClick={() => navigation.push('/console/forum?sort=popular')}
               >
                 <Flame className="mr-2 h-4 w-4" />
                 热门帖子
@@ -140,7 +140,7 @@ export default function ForumPage() {
               <Button
                 variant="ghost"
                 className="w-full justify-start"
-                onClick={() => navigate('/console/forum?type=question')}
+                onClick={() => navigation.push('/console/forum?type=question')}
               >
                 <HelpCircle className="mr-2 h-4 w-4" />
                 问答专区
@@ -148,7 +148,7 @@ export default function ForumPage() {
               <Button
                 variant="ghost"
                 className="w-full justify-start"
-                onClick={() => navigate('/console/forum/favorites')}
+                onClick={() => navigation.push('/console/forum/favorites')}
               >
                 <Bookmark className="mr-2 h-4 w-4" />
                 我的收藏
@@ -156,7 +156,7 @@ export default function ForumPage() {
               <Button
                 variant="ghost"
                 className="w-full justify-start"
-                onClick={() => navigate('/console/forum/profile')}
+                onClick={() => navigation.push('/console/forum/profile')}
               >
                 <User className="mr-2 h-4 w-4" />
                 个人主页
@@ -196,7 +196,7 @@ export default function ForumPage() {
                   key={tag}
                   variant="secondary"
                   className="cursor-pointer hover:bg-primary hover:text-primary-foreground"
-                  onClick={() => navigate(`/console/forum?tag=${tag}`)}
+                  onClick={() => navigation.push(`/console/forum?tag=${tag}`)}
                 >
                   #{tag}
                 </Badge>

@@ -2,7 +2,7 @@
 // Redesigned with current project dark theme style
 import { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Brain,
@@ -128,7 +128,7 @@ const providerColors: Record<string, string> = {
 };
 
 export function AIModelsListPage() {
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const { toast } = useToast();
   const [selectedModel, setSelectedModel] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'models' | 'prices' | 'oracle' | 'chart'>('models');
@@ -341,7 +341,7 @@ export function AIModelsListPage() {
               刷新
             </Button>
             <Button
-              onClick={() => navigate('/console/miner')}
+              onClick={() => navigation.push('/console/miner')}
               variant="outline"
               className="border-white/10 bg-slate-900/50 text-gray-300 hover:bg-slate-800 hover:text-white"
             >
@@ -349,7 +349,7 @@ export function AIModelsListPage() {
               矿工控制台
             </Button>
             <Button
-              onClick={() => navigate('/console/miner-settings')}
+              onClick={() => navigation.push('/console/miner-settings')}
               className="bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 hover:opacity-90 text-white"
             >
               <Plus className="w-4 h-4 mr-2" />
@@ -611,7 +611,7 @@ export function AIModelsListPage() {
                   </p>
                   {(!search && providerFilter === 'all') && (
                     <Button
-                      onClick={() => navigate('/console/miner-settings')}
+                      onClick={() => navigation.push('/console/miner-settings')}
                       className="bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500"
                     >
                       <Plus className="w-4 h-4 mr-2" />
@@ -981,7 +981,7 @@ export function AIModelsListPage() {
                       <p className="text-gray-400">暂无矿工支持此模型</p>
                       <p className="text-sm text-gray-500 mt-1">成为第一个提供此模型的矿工</p>
                       <Button
-                        onClick={() => navigate('/console/miner-settings')}
+                        onClick={() => navigation.push('/console/miner-settings')}
                         className="mt-4 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500"
                       >
                         <Plus className="w-4 h-4 mr-2" />

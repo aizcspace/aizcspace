@@ -8,13 +8,13 @@ import { Dialog, DialogContent } from '../../components/ui/dialog';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/tabs';
 import { Building, Search, Users, Workflow, Globe, RefreshCw } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { adminApi } from '../../services/adminApi';
 import { useToast } from '@/hooks/use-toast';
 
 export default function AdminOrgsPage(){
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const [q, setQ] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -117,7 +117,7 @@ export default function AdminOrgsPage(){
                           <Button size="sm" variant="outline" onClick={() => { setCurrent(p); setOpen(true); }}>
                             {isZh ? '详情' : 'Details'}
                           </Button>
-                          <Button size="sm" variant="outline" onClick={() => navigate(`/console/projects/${(p.id || p.projectId || '').replace('P-', '')}`)}>
+                          <Button size="sm" variant="outline" onClick={() => navigation.push(`/console/projects/${(p.id || p.projectId || '').replace('P-', '')}`)}>
                             {isZh ? '打开控制台' : 'Open Console'}
                           </Button>
                         </td>

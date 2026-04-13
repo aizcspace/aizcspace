@@ -5,7 +5,7 @@ import MyOrders from './views/MyOrders';
 import MyCredentials from './views/MyCredentials';
 import MyMcps from './views/MyMcps';
 import BillingUsage from './views/BillingUsage';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { useLanguage } from '../../../context/LanguageContext';
 import {
   Home,
@@ -21,7 +21,7 @@ type TabKey = 'home'|'orders'|'credentials'|'my-mcps'|'billing';
 const McpMarketPage: React.FC = () => {
   const { t } = useApiMarketI18n();
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const [projectId] = React.useState<string>('proj-a');
   const [tab, setTab] = React.useState<TabKey>('home');
   const tabConfig = [
@@ -43,7 +43,7 @@ const McpMarketPage: React.FC = () => {
           </div>
           <button
             className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white shadow-lg hover:shadow-xl transition-all duration-300 h-12 px-6 rounded-lg flex items-center gap-2"
-            onClick={()=>navigate('/console/mcp-market/publish')}
+            onClick={()=>navigation.push('/console/mcp-market/publish')}
           >
             <Plus className="w-5 h-5" />
             {t('common.publish') === 'common.publish' ? (isZh ? '发布' : 'Publish') : t('common.publish')}

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import {
   ArrowLeft,
   Building2,
@@ -39,7 +40,7 @@ interface Organization {
 
 export function OrganizationDetailPage() {
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const { toast } = useToast();
   const { id } = useParams<{ id: string }>();
   const [error, setError] = useState<string | null>(null);
@@ -76,7 +77,7 @@ export function OrganizationDetailPage() {
         description: isZh ? '组织已删除' : 'Organization deleted successfully'
       });
 
-      navigate('/console/organizations');
+      navigation.replace('/console/organizations');
     } catch (err) {
       console.error('删除组织失败:', err);
       toast({
@@ -184,7 +185,7 @@ export function OrganizationDetailPage() {
                   <>
                     <Button
                       variant="outline"
-                      onClick={() => navigate(`/console/organizations/${id}/settings`)}
+                      onClick={() => navigation.push(`/console/organizations/${id}/settings`)}
                     >
                       <Settings className="w-4 h-4 mr-2" />
                       {isZh ? '设置' : 'Settings'}
@@ -254,14 +255,14 @@ export function OrganizationDetailPage() {
                     <div className="flex gap-3">
                       <Button
                         variant="outline"
-                        onClick={() => navigate(`/console/organizations/${id}/members`)}
+                        onClick={() => navigation.push(`/console/organizations/${id}/members`)}
                       >
                         <UserPlus className="w-4 h-4 mr-2" />
                         {isZh ? '管理成员' : 'Manage Members'}
                       </Button>
                       <Button
                         variant="outline"
-                        onClick={() => navigate(`/console/projects?org=${id}`)}
+                        onClick={() => navigation.push(`/console/projects?org=${id}`)}
                       >
                         <Briefcase className="w-4 h-4 mr-2" />
                         {isZh ? '查看项目' : 'View Projects'}

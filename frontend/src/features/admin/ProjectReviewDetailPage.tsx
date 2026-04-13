@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { Check, ShieldBan, X } from 'lucide-react';
 
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
@@ -13,7 +14,7 @@ import { useToast } from '@/hooks/use-toast';
 export function ProjectReviewDetailPage() {
   const { isZh } = useLanguage();
   const { id = '' } = useParams();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const [data, setData] = useState<any>();
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -43,7 +44,7 @@ export function ProjectReviewDetailPage() {
     setIsLoading(true);
     try {
       await apiClient.adminApproveProject(id);
-      navigate('/admin/projects');
+      navigation.replace('/admin/projects');
     } finally {
       setIsLoading(false);
     }
@@ -53,7 +54,7 @@ export function ProjectReviewDetailPage() {
     setIsLoading(true);
     try {
       await apiClient.adminRejectProject(id, 'not qualified');
-      navigate('/admin/projects');
+      navigation.replace('/admin/projects');
     } finally {
       setIsLoading(false);
     }

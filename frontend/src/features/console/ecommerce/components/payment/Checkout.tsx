@@ -4,7 +4,7 @@
  */
 
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { useLanguage } from '@/context/LanguageContext';
 import { useCartStore } from '../../stores/cartStore';
 import { PaymentMethod } from './PaymentMethod';
@@ -51,7 +51,7 @@ const steps = [
 
 export function Checkout() {
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const [currentStep, setCurrentStep] = useState(0);
   const [isProcessing, setIsProcessing] = useState(false);
   const [showSuccessDialog, setShowSuccessDialog] = useState(false);
@@ -102,7 +102,7 @@ export function Checkout() {
 
   const handleCloseSuccess = () => {
     setShowSuccessDialog(false);
-    navigate('/console/ecommerce/orders');
+    navigation.replace('/console/ecommerce/orders');
   };
 
   const formatPrice = (price: number) => {
@@ -132,7 +132,7 @@ export function Checkout() {
             {isZh ? '请先添加商品到购物车' : 'Please add items to your cart first'}
           </p>
           <Button
-            onClick={() => navigate('/console/ecommerce/products')}
+            onClick={() => navigation.push('/console/ecommerce/products')}
             className="bg-gradient-to-r from-orange-500 to-amber-500 hover:opacity-90"
           >
             <ChevronLeft className="w-4 h-4 mr-2" />
@@ -157,7 +157,7 @@ export function Checkout() {
         </div>
         <Button
           variant="outline"
-          onClick={() => navigate('/console/ecommerce/cart')}
+          onClick={() => navigation.push('/console/ecommerce/cart')}
           className="border-white/10 text-white hover:bg-white/10"
         >
           <ChevronLeft className="w-4 h-4 mr-2" />
@@ -518,7 +518,7 @@ export function Checkout() {
             <div className="flex gap-3">
               <Button
                 variant="outline"
-                onClick={() => navigate('/console/ecommerce/products')}
+                onClick={() => navigation.push('/console/ecommerce/products')}
                 className="flex-1 border-white/10 text-white hover:bg-white/10"
               >
                 {isZh ? '继续购物' : 'Continue Shopping'}

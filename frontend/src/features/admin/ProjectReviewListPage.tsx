@@ -1,7 +1,8 @@
 import { useToast } from '@/components/ui/use-toast';
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { Check, Clock, Search, X, Filter } from 'lucide-react';
 
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
@@ -13,7 +14,7 @@ import { apiClient } from '../../services/api-simple';
 
 export function ProjectReviewListPage() {
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const [searchParams] = useSearchParams();
   const [items, setItems] = useState<Array<any>>([]);
   const [loading, setLoading] = useState(false);
@@ -161,7 +162,7 @@ export function ProjectReviewListPage() {
                 {!!p.rejected_at && <span>{isZh?'拒绝于':'Rejected At'}: {p.rejected_at}</span>}
               </div>
               <div className="flex items-center justify-between">
-                <Button size="sm" onClick={() => navigate(`/admin/projects/${p.id}/review`)}>
+                <Button size="sm" onClick={() => navigation.push(`/admin/projects/${p.id}/review`)}>
                   <Clock className="w-4 h-4 mr-1" />{isZh ? '进入审核' : 'Review'}
                 </Button>
                 <div className="flex gap-2">

@@ -4,7 +4,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { Skeleton } from "@/components/ui/skeleton";
 import React from 'react';
 import { useLanguage } from '../../../context/LanguageContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { useApiMarketI18n } from './i18n';
 import MarketHome from './views/MarketHome';
 import MyOrders from './views/MyOrders';
@@ -18,7 +18,7 @@ type TabKey = 'home'|'orders'|'keys'|'my-apis'|'billing';
 
 const ApiMarketPage: React.FC = () => {
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const { t } = useApiMarketI18n();
   const [projectId] = React.useState<string>('proj-a');
   const [tab, setTab] = React.useState<TabKey>('home');
@@ -42,7 +42,7 @@ const ApiMarketPage: React.FC = () => {
           </div>
           <button
             className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white shadow-lg hover:shadow-xl transition-all duration-300 h-12 px-6 rounded-lg flex items-center gap-2"
-            onClick={()=>navigate('/console/api-market/publish')}
+            onClick={()=>navigation.push('/console/api-market/publish')}
           >
             <Plus className="w-5 h-5" />
             {isZh ? '发布' : 'Publish'}

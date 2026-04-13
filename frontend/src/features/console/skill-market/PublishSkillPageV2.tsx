@@ -191,7 +191,7 @@ export function PublishSkillPageV2() {
       if (result.code === 0) {
         setPublishSuccess(true);
         setTimeout(() => {
-          navigate('/console/skill-market');
+          navigation.replace('/console/skill-market');
         }, 2000);
       } else {
         throw new Error(result.message || (isZh ? '发布失败' : 'Publish failed'));

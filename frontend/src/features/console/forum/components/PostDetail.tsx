@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { formatDistanceToNow } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
 import {
@@ -49,7 +50,7 @@ const typeColors: Record<string, string> = {
 
 export function PostDetail() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const { toast } = useToast();
   const [showCommentEditor, setShowCommentEditor] = useState(false);
 
@@ -105,7 +106,7 @@ export function PostDetail() {
     try {
       await deleteMutation.mutateAsync(post.id);
       toast({ title: '删除成功' });
-      navigate('/console/forum');
+      navigation.replace('/console/forum');
     } catch (error) {
       toast({
         title: '删除失败',

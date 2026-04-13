@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { ArrowLeft, Building2, Globe, Image as ImageIcon, Sparkles } from 'lucide-react';
 import { useLanguage } from '../../../context/LanguageContext';
 import { Button } from '../../../components/ui/button';
@@ -12,7 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 
 export function CreateOrganizationPage() {
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState({
@@ -47,7 +47,7 @@ export function CreateOrganizationPage() {
         description: isZh ? '组织创建成功' : 'Organization created successfully'
       });
 
-      navigate(`/console/organizations/${response.data.id}`);
+      navigation.replace(`/console/organizations/${response.data.id}`);
     } catch (err) {
       console.error('创建组织失败:', err);
       toast({
@@ -66,7 +66,7 @@ export function CreateOrganizationPage() {
         {/* 返回按钮 */}
         <Button
           variant="ghost"
-          onClick={() => navigate('/console/organizations')}
+          onClick={() => navigation.replace('/console/organizations')}
           className="flex items-center gap-2 text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="w-4 h-4" />
@@ -190,7 +190,7 @@ export function CreateOrganizationPage() {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => navigate('/console/organizations')}
+                  onClick={() => navigation.replace('/console/organizations')}
                   disabled={isSubmitting}
                   className="border-border/50"
                 >

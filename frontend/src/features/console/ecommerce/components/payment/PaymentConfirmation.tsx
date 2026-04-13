@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { useLanguage } from '@/context/LanguageContext';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -33,7 +33,7 @@ interface PaymentConfirmationProps {
 
 export function PaymentConfirmationComponent({ confirmation, order }: PaymentConfirmationProps) {
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const [countdown, setCountdown] = useState(5);
 
   useEffect(() => {
@@ -253,14 +253,14 @@ export function PaymentConfirmationComponent({ confirmation, order }: PaymentCon
       <div className="grid grid-cols-2 gap-4">
         <Button
           variant="outline"
-          onClick={() => navigate('/console/ecommerce/products')}
+          onClick={() => navigation.push('/console/ecommerce/products')}
           className="border-white/10 text-white hover:bg-white/10"
         >
           <ShoppingBag className="w-4 h-4 mr-2" />
           {isZh ? '继续购物' : 'Continue Shopping'}
         </Button>
         <Button
-          onClick={() => navigate(`/console/ecommerce/orders/${confirmation.orderId}`)}
+          onClick={() => navigation.push(`/console/ecommerce/orders/${confirmation.orderId}`)}
           className="bg-gradient-to-r from-orange-500 to-amber-500 hover:opacity-90"
         >
           {isZh ? '查看订单' : 'View Order'}

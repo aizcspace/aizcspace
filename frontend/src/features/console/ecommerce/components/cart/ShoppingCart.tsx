@@ -4,7 +4,7 @@
  */
 
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { useLanguage } from '@/context/LanguageContext';
 import { useCartStore } from '../../stores/cartStore';
 import { CartItem } from './CartItem';
@@ -40,7 +40,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 
 export function ShoppingCart() {
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const [clearDialogOpen, setClearDialogOpen] = useState(false);
   const [couponCode, setCouponCode] = useState('');
   const [isApplyingCoupon, setIsApplyingCoupon] = useState(false);

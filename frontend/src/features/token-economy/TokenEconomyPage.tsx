@@ -22,6 +22,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
+import { useNavigationAdapter } from '@/packages/core/platform';
 
 const API_BASE = '/api/v1/token-economy';
 
@@ -95,11 +96,11 @@ export function TokenEconomyPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => navigate('/token-economy/wallet')}>
+          <Button variant="outline" onClick={() => navigation.push('/token-economy/wallet')}>
             <Wallet className="h-4 w-4 mr-2" />
             钱包
           </Button>
-          <Button onClick={() => navigate('/token-economy/trade')}>
+          <Button onClick={() => navigation.push('/token-economy/trade')}>
             <TrendingUp className="h-4 w-4 mr-2" />
             交易
           </Button>
@@ -288,7 +289,5 @@ export function TokenEconomyPage() {
     </div>
   );
 }
-
-import { useNavigate } from 'react-router-dom';
 
 export default TokenEconomyPage;
