@@ -92,11 +92,9 @@ export class LinearVestingService {
     try {
       // 调用链上 view 函数
       const result = await aptosClient.view({
-        payload: {
-          function: FUNCTIONS.GET_VESTING_INFO,
-          type_arguments: [],
-          arguments: [address],
-        },
+        function: FUNCTIONS.GET_VESTING_INFO,
+        type_arguments: [],
+        arguments: [address],
       });
 
       // 解析返回值
@@ -149,17 +147,16 @@ export class LinearVestingService {
     amount: number
   ): Promise<{ txHash: string }> {
     const payload: Types.TransactionPayload = {
+      type: 'entry_function_payload',
       function: FUNCTIONS.CREATE_VESTING,
       type_arguments: [],
       arguments: [recipientAddress, toChainAmount(amount).toString()],
-    };
+    } as any;
 
     const pendingTx = await signAndSubmitTransaction(payload);
 
     // 等待交易确认
-    const tx = await aptosClient.waitForTransaction({
-      transactionHash: pendingTx.hash,
-    });
+    const tx = await aptosClient.waitForTransaction(pendingTx.hash) as any;
 
     return {
       txHash: tx.hash,
@@ -177,17 +174,16 @@ export class LinearVestingService {
     // 暂时先提交交易，合约会自动计算
 
     const payload: Types.TransactionPayload = {
+      type: 'entry_function_payload',
       function: FUNCTIONS.CLAIM_VESTED,
       type_arguments: [],
       arguments: [],
-    };
+    } as any;
 
     const pendingTx = await signAndSubmitTransaction(payload);
 
     // 等待交易确认
-    const tx = await aptosClient.waitForTransaction({
-      transactionHash: pendingTx.hash,
-    });
+    const tx = await aptosClient.waitForTransaction(pendingTx.hash) as any;
 
     // 从事件中解析领取金额
     let claimedAmount = 0;
@@ -219,17 +215,16 @@ export class LinearVestingService {
     minerPoolAddress: string = CONTRACT_ADDRESSES.HONEST_MINER_POOL
   ): Promise<EarlyExitResult> {
     const payload: Types.TransactionPayload = {
+      type: 'entry_function_payload',
       function: FUNCTIONS.EARLY_EXIT,
       type_arguments: [],
       arguments: [treasuryAddress, minerPoolAddress],
-    };
+    } as any;
 
     const pendingTx = await signAndSubmitTransaction(payload);
 
     // 等待交易确认
-    const tx = await aptosClient.waitForTransaction({
-      transactionHash: pendingTx.hash,
-    });
+    const tx = await aptosClient.waitForTransaction(pendingTx.hash) as any;
 
     // 从事件中解析退出详情
     let result: EarlyExitResult = {
@@ -347,16 +342,15 @@ export class LinearVestingService {
     amount: number
   ): Promise<{ txHash: string }> {
     const payload: Types.TransactionPayload = {
+      type: 'entry_function_payload',
       function: FUNCTIONS.TRANSFER_AIZC,
       type_arguments: [],
       arguments: [to, toChainAmount(amount).toString()],
-    };
+    } as any;
 
     const pendingTx = await signAndSubmitTransaction(payload);
 
-    const tx = await aptosClient.waitForTransaction({
-      transactionHash: pendingTx.hash,
-    });
+    const tx = await aptosClient.waitForTransaction(pendingTx.hash) as any;
 
     return {
       txHash: tx.hash,
@@ -368,9 +362,7 @@ export class LinearVestingService {
    */
   async getAIZCBalance(address: string): Promise<number> {
     try {
-      const resources = await aptosClient.getAccountResources({
-        accountAddress: address,
-      });
+      const resources = await aptosClient.getAccountResources(address);
 
       // 查找 AIZC CoinStore
       const aizcStore = resources.find(

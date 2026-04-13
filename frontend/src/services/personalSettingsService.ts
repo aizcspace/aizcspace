@@ -93,7 +93,7 @@ export const personalSettingsService = {
   },
 
   logoutSession: async (sessionId: string) => {
-    return await apiClient.post(`/v2/user/sessions/${sessionId}/logout`);
+    return await apiClient.post(`/v2/user/sessions/${sessionId}/logout`, {});
   },
 
   deleteAccount: async (password: string) => {

@@ -27,8 +27,8 @@ export async function getEndpointPriceX18(productId: number, chainId: number = 4
     address: endpoint as `0x${string}`,
     abi: endpointAbi,
     functionName: 'getPriceX18',
-    args: [productId]
-  })
+    args: [productId],
+  } as any)
   return value // 1e18 精度
 }
 
@@ -43,7 +43,7 @@ export async function readClearinghouseView<T = unknown>(
     address: clearinghouse as `0x${string}`,
     abi: clearinghouseAbi as any,
     functionName,
-    args
-  })
+    args,
+  } as any)
   return result
 }

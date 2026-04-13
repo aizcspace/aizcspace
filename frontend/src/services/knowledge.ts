@@ -136,7 +136,7 @@ export async function listDocuments(
       per_page: perPage,
       ...buildParams(options),
     };
-    const data = await apiClient.get<any><DocumentsListResponse>('/v2/knowledge/documents', params);
+    const { data } = await apiClient.get<DocumentsListResponse>('/v2/knowledge/documents', params);
     return data;
   } catch (error: any) {
     handleApiError(error, `listDocuments(page=${page}, perPage=${perPage})`);
@@ -148,7 +148,7 @@ export async function listDocuments(
  */
 export async function getDocument(id: string, options?: KnowledgeServiceOptions): Promise<Document> {
   const params = buildParams(options);
-  const data = await apiClient.get<any>(
+  const { data } = await apiClient.get<Document>(
     `/v2/knowledge/documents/${encodeURIComponent(id)}`,
     params,
   );
@@ -284,7 +284,7 @@ export async function listNamespaces(
 ): Promise<{ namespaces: Namespace[] }> {
   try {
     const params = buildParams(options);
-    const data = await apiClient.get<any>(
+    const { data } = await apiClient.get<{ namespaces: Namespace[] }>(
       '/v2/knowledge/namespaces',
       params,
     );
@@ -351,7 +351,7 @@ export async function exportDocumentsJSON(
     ...buildParams(options),
   };
 
-  const data = await apiClient.get<any><Document[]>('/v2/knowledge/export', params);
+  const { data } = await apiClient.get<Document[]>('/v2/knowledge/export', params);
   return data;
 }
 

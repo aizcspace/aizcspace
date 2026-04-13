@@ -3,7 +3,7 @@
  * 移除 Mock 回退，实现真实的向量化、索引和检索
  */
 
-import { apiClient } from './apiClient';
+import { apiClient } from './api-simple';
 
 export interface KnowledgeDocument {
   id: string;
