@@ -29,7 +29,7 @@ export function ProjectReviewListPage() {
       setLoading(true);
       const tenantId = searchParams.get('tenantId') || undefined;
       const domain = searchParams.get('domain') || undefined;
-      const res: any = await apiClient.adminListPendingProjects({ tenantId, domain });
+      const res: any = await (apiClient as any).adminListPendingProjects({ tenantId, domain });
       const items = res?.data?.items || [];
       const list = Array.isArray(items) ? items : [];
       setItems(list);
@@ -59,7 +59,7 @@ export function ProjectReviewListPage() {
   const onApprove = async (id: string) => {
     try {
       setApprovingId(id);
-      await apiClient.adminApproveProject(id);
+      await (apiClient as any).adminApproveProject(id);
       await fetchPending();
     } catch (e: any) {
       // 质押不足时后端返回 400 { detail:'staking_required', required, actual }
@@ -81,7 +81,7 @@ export function ProjectReviewListPage() {
   const onForceApprove = async (id: string) => {
     try {
       setApprovingId(id);
-      await apiClient.adminForceApproveProject(id);
+      await (apiClient as any).adminForceApproveProject(id);
       await fetchPending();
     } catch (e:any) {
       alert(e?.message || (isZh ? '操作失败，请重试' : 'Operation failed.'));
@@ -94,7 +94,7 @@ export function ProjectReviewListPage() {
     const reason = prompt(isZh ? '请输入驳回原因（可留空）' : 'Reject reason (optional)') || undefined;
     try {
       setRejectingId(id);
-      await apiClient.adminRejectProject(id, reason || '');
+      await (apiClient as any).adminRejectProject(id, reason || '');
       await fetchPending();
     } catch (e: any) {
       alert(e?.message || (isZh ? '操作失败，请重试' : 'Operation failed.'));

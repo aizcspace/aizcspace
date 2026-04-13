@@ -160,7 +160,7 @@ function AdminPendingReviewCard(){
   const load = async () => {
     setLoading(true);
     try {
-      const res: any = await apiClient.adminListPendingProjects({ page: 1, limit: 12 });
+      const res: any = await (apiClient as any).adminListPendingProjects({ page: 1, limit: 12 });
       setItems(res?.data?.items || []);
     } finally { setLoading(false); }
   };
@@ -169,11 +169,11 @@ function AdminPendingReviewCard(){
   const filtered = items.filter(p => `${p.name} ${p.description||''}`.toLowerCase().includes(q.toLowerCase()));
 
   const onApprove = async (id: string, force = false) => {
-    try { setApprovingId(id); force ? await apiClient.adminForceApproveProject(id) : await apiClient.adminApproveProject(id); await load(); } finally { setApprovingId(null); }
+    try { setApprovingId(id); force ? await (apiClient as any).adminForceApproveProject(id) : await (apiClient as any).adminApproveProject(id); await load(); } finally { setApprovingId(null); }
   };
   const onReject = async (id: string) => {
     const reason = prompt(isZh?'请输入驳回原因（可留空）':'Reject reason (optional)') || '';
-    try { setRejectingId(id); await apiClient.adminRejectProject(id, reason); await load(); } finally { setRejectingId(null); }
+    try { setRejectingId(id); await (apiClient as any).adminRejectProject(id, reason); await load(); } finally { setRejectingId(null); }
   };
 
   return (

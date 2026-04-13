@@ -43,7 +43,7 @@ export function ProjectReviewDetailPage() {
   const approve = async () => {
     setIsLoading(true);
     try {
-      await apiClient.adminApproveProject(id);
+      await (apiClient as any).adminApproveProject(id);
       navigation.replace('/admin/projects');
     } finally {
       setIsLoading(false);
@@ -53,7 +53,7 @@ export function ProjectReviewDetailPage() {
   const reject = async () => {
     setIsLoading(true);
     try {
-      await apiClient.adminRejectProject(id, 'not qualified');
+      await (apiClient as any).adminRejectProject(id, 'not qualified');
       navigation.replace('/admin/projects');
     } finally {
       setIsLoading(false);
@@ -65,7 +65,7 @@ export function ProjectReviewDetailPage() {
   if (error) return (
     <div className="container mx-auto px-4 py-8">
       <div className="text-center text-red-600">
-        <p>{error.message || 'An error occurred'}</p>
+        <p>{error || 'An error occurred'}</p>
       </div>
     </div>
   );  return (

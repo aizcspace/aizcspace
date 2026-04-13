@@ -15,7 +15,7 @@ interface SkeletonProps {
   children?: React.ReactNode;
 }
 
-export function Skeleton({ className = '', variant = 'default' }: SkeletonProps) {
+export function Skeleton({ className = '', variant = 'default', children }: SkeletonProps) {
   const baseStyles = 'bg-white/10 animate-pulse';
 
   const variantStyles = {
@@ -35,7 +35,7 @@ export function Skeleton({ className = '', variant = 'default' }: SkeletonProps)
 }
 
 // 玻璃态卡片骨架屏
-export function GlassCardSkeleton({ className }: { className?: string }) {
+export function GlassCardSkeleton({ className, children }: { className?: string; children?: React.ReactNode }) {
   return (
     <div className={cn(
       'relative overflow-hidden rounded-2xl border border-white/10 bg-slate-900/50 p-6',
@@ -50,6 +50,7 @@ export function GlassCardSkeleton({ className }: { className?: string }) {
           <Skeleton variant="button" />
         </div>
       </div>
+      {children}
     </div>
   );
 }

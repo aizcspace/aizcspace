@@ -23,7 +23,7 @@ const AptosWalletAdapter: React.FC = () => {
         wallet: wallet?.name,
       });
       // 连接到全局状态
-      connect(account.address, network.name, '0', wallet?.name);
+      connect(account.address.toString(), network.name, '0', wallet?.name);
       // 触发余额和同步
       fetchBalanceAndSync(account.address);
     } else {
@@ -77,7 +77,7 @@ const AptosWalletAdapter: React.FC = () => {
   useEffect(() => {
     if (connected && account) {
       const interval = setInterval(() => {
-        fetchBalanceAndSync(account.address);
+        fetchBalanceAndSync(account.address.toString());
       }, 60000); // 每分钟刷新一次
       return () => clearInterval(interval);
     }

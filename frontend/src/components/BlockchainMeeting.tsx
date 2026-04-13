@@ -127,7 +127,7 @@ export const BlockchainMeeting: React.FC<BlockchainMeetingProps> = ({
     try {
       // 使用您的Wagmi配置进行区块链交易
       const message = `会议创建: ${meetingData.title} - 房间: ${roomId}`;
-      const signResult = await signMessage({ message });
+      const signResult = await signMessage({ message } as any);
       // ✅ 修复：正确处理 wagmi 3.x 的返回值
       const signature = typeof signResult === 'string' ? signResult : (signResult as any)?.raw || (signResult as any)?.signature || String(signResult);
 

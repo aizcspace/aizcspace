@@ -45,7 +45,7 @@ export function WalletSelector({ onSuccess, trigger }: WalletSelectorProps) {
       <div className="flex items-center gap-2">
         <div className="flex items-center gap-2 px-3 py-1.5 bg-green-50 text-green-700 rounded-full text-sm">
           <div className="w-2 h-2 bg-green-500 rounded-full" />
-          {account.address.slice(0, 6)}...{account.address.slice(-4)}
+          {account.address.toString().slice(0, 6)}...{account.address.toString().slice(-4)}
         </div>
       </div>
     );

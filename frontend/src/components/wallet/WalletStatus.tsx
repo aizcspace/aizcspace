@@ -19,7 +19,7 @@ export function WalletStatus() {
 
   const copyAddress = () => {
     if (account?.address) {
-      navigator.clipboard.writeText(account.address);
+      navigator.clipboard.writeText(account.address.toString());
       toast({
         title: 'Address copied',
         description: 'Wallet address copied to clipboard',
@@ -30,7 +30,7 @@ export function WalletStatus() {
   const viewOnExplorer = () => {
     if (account?.address) {
       window.open(
-        `https://explorer.aptoslabs.com/account/${account.address}`,
+        `https://explorer.aptoslabs.com/account/${account.address.toString()}`,
         '_blank'
       );
     }
@@ -55,10 +55,10 @@ export function WalletStatus() {
         <Button variant="outline" className="gap-2">
           <Wallet className="w-4 h-4" />
           <span className="hidden sm:inline">
-            {account.address.slice(0, 6)}...{account.address.slice(-4)}
+            {account.address.toString().slice(0, 6)}...{account.address.toString().slice(-4)}
           </span>
           <span className="sm:hidden">
-            {account.address.slice(0, 4)}...{account.address.slice(-2)}
+            {account.address.toString().slice(0, 4)}...{account.address.toString().slice(-2)}
           </span>
         </Button>
       </DropdownMenuTrigger>
@@ -66,7 +66,7 @@ export function WalletStatus() {
         <div className="px-2 py-1.5 text-sm">
           <div className="font-medium">{user?.username || 'Wallet User'}</div>
           <div className="text-xs text-muted-foreground truncate">
-            {account.address}
+            {account.address.toString()}
           </div>
         </div>
         <DropdownMenuSeparator />
