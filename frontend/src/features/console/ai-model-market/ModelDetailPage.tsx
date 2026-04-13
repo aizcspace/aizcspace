@@ -13,7 +13,7 @@ import { useToast } from '@/hooks/use-toast';
 
 export function ModelDetailPage() {
   const { modelId } = useParams<{ modelId: string }>();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const [searchParams] = useSearchParams();
   const { isZh } = useLanguage();
   const [selectedProviderType, setSelectedProviderType] = useState<'all' | 'official' | 'community'>('all');
@@ -168,7 +168,7 @@ export function ModelDetailPage() {
               <p className="text-slate-600 mb-6">
                 {isZh ? '无法加载模型详情，请返回列表重试' : 'Failed to load model details'}
               </p>
-              <Button onClick={() => navigate('/console/ai-model-market')}>
+              <Button onClick={() => navigation.replace('/console/ai-model-market')}>
                 <ArrowLeft className="w-4 h-4 mr-2" />
                 {isZh ? '返回列表' : 'Back to List'}
               </Button>

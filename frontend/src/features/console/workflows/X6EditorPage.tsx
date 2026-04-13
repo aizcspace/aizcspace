@@ -66,7 +66,7 @@ export default function X6EditorPage() {
 
   const { id = 'new' } = useParams();
   const { isZh, setLanguage } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const storageKey = useMemo(() => `wf_editor_${id}`, [id]);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const graphRef = useRef<Graph | null>(null);
@@ -438,7 +438,7 @@ export default function X6EditorPage() {
       >
         <Button
           variant="ghost"
-          onClick={()=>navigate('/console/workflows')}
+          onClick={()=>navigation.replace('/console/workflows')}
           className="text-slate-300 hover:text-white hover:bg-white/10"
         >
           <ArrowLeft className="w-4 h-4 mr-2"/>

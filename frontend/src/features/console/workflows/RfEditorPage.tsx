@@ -6,7 +6,8 @@ import { Card } from '../../../components/ui/card';
 import { Input } from '../../../components/ui/input';
 import { ArrowLeft, Save, Upload, Download, Sparkles, RefreshCcw, Play, Square, PanelsTopLeft, Boxes, Plug, Wrench, ListTree, Maximize2, Move, MousePointer, AlignHorizontalJustifyStart, AlignVerticalJustifyStart, Copy, Lock, ChevronsLeft, ChevronsRight, Database, Globe, Bot, GitBranch, AlignHorizontalJustifyEnd, AlignVerticalJustifyCenter, Divide, Settings, Settings2, Trash2, BringToFront, SendToBack, Palette, Grid as GridIcon, Paperclip, Send as SendIcon, Eye, Puzzle } from 'lucide-react';
 import { useLanguage } from '../../../context/LanguageContext';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import ReactFlow, { Background, MiniMap, addEdge, useEdgesState, useNodesState, Handle, Position, MarkerType, ReactFlowProvider, useReactFlow } from 'reactflow';
 import type { Connection, Edge, Node, OnConnect, OnNodesChange, OnEdgesChange } from 'reactflow';
 import 'reactflow/dist/style.css';
@@ -84,7 +85,7 @@ export default function RfEditorPage() {
   };
   const { isZh, setLanguage } = useLanguage();
   const { id = 'new' } = useParams();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const { currentProject } = useProjectStore();
 
   const [name, setName] = useState(isZh ? '未命名工作流' : 'Untitled Workflow');
@@ -1126,7 +1127,7 @@ export default function RfEditorPage() {
         const created = res.data?.data || res.data;
         const newId = created?.id || created?.workflow_id;
         appendEvent('success', isZh ? '已保存到后端并创建工作流' : 'Saved and created workflow');
-        if (newId) navigate(`/console/workflows/edit/${encodeURIComponent(String(newId))}`);
+        if (newId) navigation.push(`/console/workflows/edit/${encodeURIComponent(String(newId))}`);
       } else {
         await apiClient.put(`/v2/workflows/${encodeURIComponent(String(id))}`, payload);
         appendEvent('success', isZh ? '已保存到后端' : 'Saved to backend');
@@ -1249,7 +1250,7 @@ export default function RfEditorPage() {
     <div className="relative h-screen overflow-hidden">
       {/* 顶部工具条 - 固定定位（暗色主题玻璃态） */}
       <div ref={headerRef} className="fixed top-0 left-0 right-0 z-50 border-b border-white/10 px-3 py-2 bg-slate-900/90 backdrop-blur-xl flex items-center gap-2">
-        <Button variant="ghost" onClick={()=>navigate('/console/workflows')} className="text-gray-300 hover:text-white hover:bg-white/10"><ArrowLeft className="w-4 h-4 mr-1"/>{isZh ? '返回' : 'Back'}</Button>
+        <Button variant="ghost" onClick={()=>navigation.replace('/console/workflows')} className="text-gray-300 hover:text-white hover:bg-white/10"><ArrowLeft className="w-4 h-4 mr-1"/>{isZh ? '返回' : 'Back'}</Button>
         <Input className="w-64 bg-slate-800/50 border-white/10 text-white placeholder:text-gray-500" value={name} onChange={(e)=>setName(e.target.value)} placeholder={isZh ? '工作流名称' : 'Workflow name'} />
         <Button size="sm" variant="outline" title={isZh?'切换语言':'Switch Language'} onClick={()=>setLanguage(isZh?'en':'zh')} className="border-white/10 bg-white/5 text-gray-300 hover:bg-white/10 hover:text-white">{isZh?'中文/EN':'EN/中文'}</Button>
         <div className="hidden md:inline-flex items-center gap-2 pl-2 border-l border-white/10">

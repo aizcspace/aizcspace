@@ -16,7 +16,7 @@ import { useLanguage } from '@/context/LanguageContext';
 
 export function MySkills() {
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const { currentProject } = useProjectStore();
   const [skills, setSkills] = useState<Skill[]>([]);
   const [loading, setLoading] = useState(true);
@@ -68,7 +68,7 @@ export function MySkills() {
           <Package className="w-16 h-16 text-muted-foreground mb-4" />
           <h3 className="text-lg font-medium mb-2">您还没有购买任何 Skill</h3>
           <p className="text-muted-foreground mb-4">浏览市场发现有用的 Skills</p>
-          <Button onClick={() => navigate('/console/skill-market')}>
+          <Button onClick={() => navigation.push('/console/skill-market')}>
             浏览市场
           </Button>
         </CardContent>
@@ -129,7 +129,7 @@ export function MySkills() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => navigate(`/console/skill-market/${skill.id}`)}
+                        onClick={() => navigation.push(`/console/skill-market/${skill.id}`)}
                       >
                         详情
                       </Button>

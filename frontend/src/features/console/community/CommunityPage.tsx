@@ -233,7 +233,7 @@ const MOCK_STATS: CommunityStats = {
 export function CommunityPage() {
   const { toast } = useToast();
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
 
   const [activeTab, setActiveTab] = useState('discussions');
   const [searchQuery, setSearchQuery] = useState('');
@@ -370,12 +370,12 @@ export function CommunityPage() {
 
   // 处理进入项目论坛
   const handleEnterProjectForum = (projectId: string) => {
-    navigate(`/console/community/project/${projectId}`);
+    navigation.push(`/console/community/project/${projectId}`);
   };
 
   // 处理创建项目论坛
   const handleCreateProjectForum = () => {
-    navigate('/console/projects');
+    navigation.replace('/console/projects');
   };
 
   // 帖子已经通过API过滤和排序，直接使用

@@ -59,7 +59,7 @@ export function PostList({
   sortBy = 'latest',
   viewMode = 'list',
 }: PostListProps) {
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const [page, setPage] = useState(1);
   const [pageSize] = useState(20);
   const [currentSortBy, setCurrentSortBy] = useState(sortBy);
@@ -137,7 +137,7 @@ export function PostList({
   }, [handleObserver]);
 
   const handlePostClick = (postId: string) => {
-    navigate(`/console/forum/posts/${postId}`);
+    navigation.push(`/console/forum/posts/${postId}`);
   };
 
   const renderPostCard = (post: Post) => (

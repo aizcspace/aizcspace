@@ -390,7 +390,7 @@ const demoTalents: Talent[] = [
 
 export function TalentMarketPage() {
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
 
   const [activeTab, setActiveTab] = useState('jobs');
   const [showFilters, setShowFilters] = useState(false);
@@ -536,7 +536,7 @@ export function TalentMarketPage() {
               <div className="flex gap-3">
                 <Button
                   variant="outline"
-                  onClick={() => navigate('/console/talent-market/profile')}
+                  onClick={() => navigation.push('/console/talent-market/profile')}
                   className="rounded-xl border-white/10 bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white"
                 >
                   <Award className="w-4 h-4 mr-2" />

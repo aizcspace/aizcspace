@@ -51,7 +51,7 @@ export function ProjectForumPage() {
 
   const { isZh } = useLanguage();
   const { projectId } = useParams<{ projectId: string }>();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   
   const [activeTab, setActiveTab] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -285,7 +285,7 @@ export function ProjectForumPage() {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => navigate('/console/community')}
+                onClick={() => navigation.replace('/console/community')}
                 className="flex items-center text-white hover:bg-white/10 px-4 py-2 rounded-xl transition-all duration-200"
               >
                 <ArrowLeft className="w-4 h-4 mr-2" />
