@@ -613,7 +613,7 @@ export function LoginPage() {
               }
               const emailHint = result?.user?.email || userInfo.email;
               toast.info(isZh ? '账户已创建，请使用邮箱和密码登录' : 'Account created. Please sign in with email & password');
-              navigate('/auth/login', { state: { emailHint } } as any);
+              navigation.push('/auth/login', { state: { emailHint } } as any);
             } catch (error: any) {
               if (error?.message?.startsWith('USER_EXISTS:')) {
                 setShouldBindExisting(true);

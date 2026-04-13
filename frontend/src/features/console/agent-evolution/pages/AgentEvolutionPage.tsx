@@ -6,7 +6,7 @@
 import { Suspense } from 'react';
 import { useParams } from 'react-router-dom';
 import { Skeleton } from '@/components/ui/skeleton';
-import { EvolutionDashboard } from '../components/EvolutionDashboard';
+import EvolutionDashboard from '../components/EvolutionDashboard';
 
 const DEFAULT_AGENT_ID = import.meta.env.VITE_DEFAULT_AGENT_ID || 'default';
 

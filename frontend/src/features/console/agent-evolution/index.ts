@@ -5,7 +5,7 @@
 
 // Main component
 export { default as EvolutionDashboard } from './components/EvolutionDashboard';
-export { default as AgentEvolutionPage } from './components/EvolutionDashboard';
+export { default as AgentEvolutionPage } from './pages/AgentEvolutionPage';
 
 // Sub-components (for standalone use)
 export { default as EvolutionTimeline } from './components/EvolutionTimeline';

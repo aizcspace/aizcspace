@@ -1,1 +1,1 @@
-export { AdSystemPage } from './AdSystemPage';
+export { default as AdSystemPage } from './AdSystemPage';

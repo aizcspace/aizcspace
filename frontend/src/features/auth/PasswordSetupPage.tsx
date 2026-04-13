@@ -200,7 +200,7 @@ export function PasswordSetupPage() {
     toast.success(isZh ? '登录成功！您可以在个人中心随时设置密码' : 'Login successful! You can set password in profile anytime');
 
     setTimeout(() => {
-      navigate('/console/dashboard');
+      navigation.push('/console/dashboard');
     }, 1500);
   };
 
