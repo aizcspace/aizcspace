@@ -312,7 +312,7 @@ export async function fetchAccounts(): Promise<MinerAccount[]> {
   }
 
   const result = await response.json();
-  return result.data || [];
+  return result.accounts || [];
 }
 
 /**
@@ -330,7 +330,7 @@ export async function fetchAccount(accountId: string): Promise<MinerAccount> {
   }
 
   const result = await response.json();
-  return result.data;
+  return result;
 }
 
 /**
@@ -350,7 +350,7 @@ export async function createAccount(data: CreateAccountRequest): Promise<MinerAc
   }
 
   const result = await response.json();
-  return result.data;
+  return result;
 }
 
 /**
@@ -370,7 +370,7 @@ export async function updateAccount(accountId: string, data: UpdateAccountReques
   }
 
   const result = await response.json();
-  return result.data;
+  return result as unknown as MinerAccount;
 }
 
 /**
@@ -402,7 +402,7 @@ export async function testAccount(accountId: string): Promise<AccountHealthStatu
   }
 
   const result = await response.json();
-  return result.data;
+  return result.result;
 }
 
 /**
@@ -420,7 +420,7 @@ export async function fetchAccountHealth(accountId: string): Promise<AccountHeal
   }
 
   const result = await response.json();
-  return result.data;
+  return result;
 }
 
 // ============================================
