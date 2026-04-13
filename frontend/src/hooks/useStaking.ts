@@ -9,7 +9,7 @@ export function useStakingConfig() {
     try {
       setLoading(true);
       setError(null);
-      const resp = await apiClient.get('/v2/projects/staking/config');
+      const resp = await apiClient.get<any>('/v2/projects/staking/config');
       setData(resp.data);
     } catch (e: any) {
       setError(e?.message || 'failed');
@@ -30,7 +30,7 @@ export function useProjectStakingStatus(projectId?: string) {
     try {
       setLoading(true);
       setError(null);
-      const resp = await apiClient.get(`/v2/projects/${encodeURIComponent(projectId)}/staking-status`);
+      const resp = await apiClient.get<any>(`/v2/projects/${encodeURIComponent(projectId)}/staking-status`);
       setData(resp.data);
     } catch (e: any) {
       setError(e?.message || 'failed');

@@ -8,7 +8,7 @@ const API_BASE_URL = import.meta.env.VITE_GATEWAY_URL || '/api';
 const AUTH_TOKEN_KEY = 'gaas_access_token';
 const REFRESH_TOKEN_KEY = 'gaas_refresh_token';
 
-class ApiClient {
+export class ApiClient {
   private baseURL: string;
   private refreshPromise: Promise<string | null> | null = null;
 

@@ -46,7 +46,7 @@ export function useAptosWalletLogin() {
       // Store tokens
       apiClient.setToken(response.access_token);
       if (response.refresh_token) {
-        apiClient.setRefreshToken(response.refresh_token);
+        (apiClient as any).setRefreshToken(response.refresh_token);
       }
 
       return response;

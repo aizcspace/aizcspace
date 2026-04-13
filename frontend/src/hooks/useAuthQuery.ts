@@ -25,7 +25,7 @@ export function useLogin() {
       // Store tokens
       apiClient.setToken(data.access_token);
       if (data.refresh_token) {
-        apiClient.setRefreshToken(data.refresh_token);
+        (apiClient as any).setRefreshToken(data.refresh_token);
       }
 
       // Update user cache
@@ -42,7 +42,7 @@ export function useRefreshToken() {
       // Update stored tokens
       apiClient.setToken(data.access_token);
       if (data.refresh_token) {
-        apiClient.setRefreshToken(data.refresh_token);
+        (apiClient as any).setRefreshToken(data.refresh_token);
       }
     },
   });
@@ -56,7 +56,7 @@ export function useLogout() {
     mutationFn: (data: LogoutRequest) => authApi.logout(data),
     onSuccess: () => {
       // Clear tokens
-      apiClient.clearTokens();
+      (apiClient as any).clearTokens();
 
       // Clear user cache
       queryClient.setQueryData(authKeys.user(), null);
@@ -87,7 +87,7 @@ export function useIsAuthenticated() {
 
 // Initialize auth from storage
 export function useInitAuth() {
-  const token = apiClient.getToken();
+  const token = (apiClient as any).getToken();
   if (token) {
     // Token already set in apiClient from localStorage
     return useCurrentUser();
