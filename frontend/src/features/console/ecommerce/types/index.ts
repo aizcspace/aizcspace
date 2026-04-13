@@ -194,6 +194,7 @@ export interface Store {
 export interface StoreTheme {
   id: string;
   name: string;
+  description?: string;
   primaryColor: string;
   secondaryColor: string;
   backgroundColor: string;
@@ -261,7 +262,10 @@ export type SectionType =
   | 'image'
   | 'video'
   | 'testimonials'
-  | 'newsletter';
+  | 'newsletter'
+  | 'countdown'
+  | 'social'
+  | 'custom';
 
 export interface SectionConfig {
   title?: string;

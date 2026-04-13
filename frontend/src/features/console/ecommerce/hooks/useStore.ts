@@ -214,7 +214,7 @@ export const useUpdateStoreTheme = () => {
       queryClient.invalidateQueries({ queryKey: ['store', variables.storeId] });
       toast({
         title: '主题切换成功',
-        description: `已切换到: ${theme.name}`,
+        description: `已切换到: ${variables.theme.name}`,
       });
     },
     onError: (error) => {
@@ -287,13 +287,14 @@ export const useStoreThemes = () => {
   const [currentThemeId, setCurrentThemeId] = useState('default');
   const [customThemes, setCustomThemes] = useState<StoreTheme[]>([]);
 
-  const { data: themes = [], isLoading } = useQuery({
+  const { data: themes = [], isLoading } = useQuery<StoreTheme[]>({
     queryKey: ['storeThemes'],
     queryFn: async () => {
       return [
         {
           id: 'default',
           name: '默认主题',
+          description: '',
           primaryColor: '#f97316',
           secondaryColor: '#fbbf24',
           backgroundColor: '#ffffff',
@@ -304,6 +305,7 @@ export const useStoreThemes = () => {
         {
           id: 'dark',
           name: '深色主题',
+          description: '',
           primaryColor: '#3b82f6',
           secondaryColor: '#60a5fa',
           backgroundColor: '#1f2937',
@@ -338,8 +340,8 @@ export const useStoreThemes = () => {
   };
 
   return {
-    themes: allThemes.map((t) => ({ ...t, isCustom: customThemes.some((ct) => ct.id === t.id) })),
-    currentTheme: currentTheme ? { ...currentTheme, isCustom: customThemes.some((ct) => ct.id === currentTheme.id) } : undefined,
+    themes: allThemes.map((t) => ({ ...t, description: t.description, isCustom: customThemes.some((ct) => ct.id === t.id) })),
+    currentTheme: currentTheme ? { ...currentTheme, description: currentTheme.description, isCustom: customThemes.some((ct) => ct.id === currentTheme.id) } : undefined,
     isLoading,
     applyTheme,
     createCustomTheme,
@@ -353,17 +355,17 @@ export const useDragEditor = () => {
   const [historyIndex, setHistoryIndex] = useState(-1);
   const [editorState, setEditorState] = useState({ selectedSectionId: null as string | null, isPreview: false });
 
-  const dragItems: Array<{ type: SectionType; name: string; icon: string }> = [
-    { type: 'hero', name: 'Hero 区块', icon: 'Image' },
-    { type: 'text', name: '文本区块', icon: 'Type' },
-    { type: 'product_grid', name: '特性列表', icon: 'List' },
-    { type: 'product_carousel', name: '产品展示', icon: 'Package' },
-    { type: 'testimonials', name: '客户评价', icon: 'Quote' },
-    { type: 'banner', name: '行动召唤', icon: 'MousePointer' },
-    { type: 'category_grid', name: '常见问题', icon: 'HelpCircle' },
-    { type: 'newsletter', name: '联系表单', icon: 'Mail' },
-    { type: 'image', name: '社交媒体', icon: 'Share2' },
-    { type: 'custom', name: '自定义HTML', icon: 'Code' },
+  const dragItems: Array<{ id: string; type: SectionType; name: string; icon: string }> = [
+    { id: 'hero', type: 'hero', name: 'Hero 区块', icon: 'Image' },
+    { id: 'text', type: 'text', name: '文本区块', icon: 'Type' },
+    { id: 'product_grid', type: 'product_grid', name: '特性列表', icon: 'List' },
+    { id: 'product_carousel', type: 'product_carousel', name: '产品展示', icon: 'Package' },
+    { id: 'testimonials', type: 'testimonials', name: '客户评价', icon: 'Quote' },
+    { id: 'banner', type: 'banner', name: '行动召唤', icon: 'MousePointer' },
+    { id: 'category_grid', type: 'category_grid', name: '常见问题', icon: 'HelpCircle' },
+    { id: 'newsletter', type: 'newsletter', name: '联系表单', icon: 'Mail' },
+    { id: 'image', type: 'image', name: '社交媒体', icon: 'Share2' },
+    { id: 'custom', type: 'custom', name: '自定义HTML', icon: 'Code' },
   ];
 
   const addSection = useCallback((type: SectionType) => {
@@ -371,6 +373,7 @@ export const useDragEditor = () => {
       id: Math.random().toString(36).substr(2, 9),
       type,
       config: {},
+      sortOrder: sections.length + 1,
       isVisible: true,
     };
     setSections((prev) => {

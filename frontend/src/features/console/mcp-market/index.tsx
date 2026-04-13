@@ -1,2 +1,2 @@
-export { McpMarketPage } from './McpMarketPage';
-export { PublishMcpPage } from './PublishMcpPage';
+export { default as McpMarketPage } from './McpMarketPage';
+export { default as PublishMcpPage } from './PublishMcpPage';

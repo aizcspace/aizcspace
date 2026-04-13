@@ -1,5 +1,5 @@
 // Knowledge Module Index
-export { KnowledgePage } from './KnowledgePage';
+export { default as KnowledgePage } from './KnowledgePage';
 export { KnowledgeTestPage } from './TestPage';
 
 // New Pages
