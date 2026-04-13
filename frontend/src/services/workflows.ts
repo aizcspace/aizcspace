@@ -7,6 +7,7 @@ export type CronSchedule = {
 
 export type Webhook = {
   id?: string;
+  workflowId?: string;
   name?: string;
   eventKeyExpression?: string;
   authType?: string;

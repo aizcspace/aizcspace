@@ -69,7 +69,7 @@ export function useAptosAuth() {
     } finally {
       setLoading(false);
     }
-  }, [account, connected, signMessage, navigate]);
+  }, [account, connected, signMessage, navigation]);
 
   const logoutAptos = useCallback(async () => {
     try {
@@ -84,7 +84,7 @@ export function useAptosAuth() {
     } catch (error) {
       console.error('退出登录失败:', error);
     }
-  }, [disconnect, navigate]);
+  }, [disconnect, navigation]);
 
   return {
     loginWithAptos,

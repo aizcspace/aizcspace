@@ -56,9 +56,9 @@ export function useRenderTask(taskId: string | null) {
     },
     enabled: !!taskId,
     staleTime: 2000,
-    refetchInterval: (data) => {
+    refetchInterval: (query) => {
       // 如果任务还在运行中，每2秒刷新一次
-      if (data?.status === 'running' || data?.status === 'queued' || data?.status === 'pending') {
+      if (query.state.data?.status === 'running' || query.state.data?.status === 'queued' || query.state.data?.status === 'pending') {
         return 2000;
       }
       return false;

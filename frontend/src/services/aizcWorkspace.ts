@@ -6,6 +6,7 @@ export interface AizcWorkspace {
   url?: string | null;
   pvc_name?: string | null;
   updated_at?: string;
+  ready?: boolean;
 }
 
 /**

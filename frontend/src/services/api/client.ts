@@ -332,7 +332,7 @@ class ApiClient {
     suggestEmail?: string;
     code?: string;
   }> {
-    const response = await this.post('/v1/auth/wallet/login', data);
+    const response = await this.post<any>('/v1/auth/wallet/login', data);
 
     // Store tokens if login successful
     if (response.access_token) {

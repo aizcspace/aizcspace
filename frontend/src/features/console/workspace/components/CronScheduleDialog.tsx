@@ -62,7 +62,7 @@ export default function CronScheduleDialog({
         name: cronName.trim(),
         cron: cronExpression.trim(),
       };
-      await createCronSchedule(schedule);
+      await createCronSchedule(workflowName.trim(), schedule);
       if (onSuccess) {
         onSuccess();
       }

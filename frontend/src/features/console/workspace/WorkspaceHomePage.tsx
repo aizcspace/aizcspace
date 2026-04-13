@@ -128,6 +128,7 @@ interface Agent {
   config?: any;
   avatar?: string;
   color?: string;
+  capabilities: string[];
 }
 
 // 工作流类型

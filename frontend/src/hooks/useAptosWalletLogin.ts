@@ -22,7 +22,7 @@ export function useAptosWalletLogin() {
       }
 
       // 1. Get nonce from server
-      const { nonce } = await walletAuthApi.getNonce(account.address);
+      const { nonce } = await walletAuthApi.getNonce(account.address.toString());
 
       // 2. Generate message
       const message = generateLoginMessage(nonce);
@@ -35,9 +35,9 @@ export function useAptosWalletLogin() {
 
       // 4. Send login request
       const loginData: WalletLoginRequest = {
-        address: account.address,
+        address: account.address.toString(),
         message,
-        signature: signatureResult.signature,
+        signature: signatureResult.signature.toString(),
         publicKey: account.publicKey?.toString(),
       };
 
@@ -68,7 +68,7 @@ export function useLinkAptosWallet() {
         throw new Error('Wallet not connected');
       }
 
-      const { nonce } = await walletAuthApi.getNonce(account.address);
+      const { nonce } = await walletAuthApi.getNonce(account.address.toString());
       const message = generateLoginMessage(nonce);
 
       const signatureResult = await signMessage({
@@ -77,9 +77,9 @@ export function useLinkAptosWallet() {
       });
 
       return walletAuthApi.linkWallet({
-        address: account.address,
+        address: account.address.toString(),
         message,
-        signature: signatureResult.signature,
+        signature: signatureResult.signature.toString(),
         publicKey: account.publicKey?.toString(),
       });
     },

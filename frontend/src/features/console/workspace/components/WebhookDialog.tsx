@@ -82,7 +82,7 @@ export default function WebhookDialog({
       if (webhook?.id) {
         await updateWebhook(webhook.id, webhookData);
       } else {
-        await createWebhook(webhookData);
+        await createWebhook(webhook?.workflowId || '', webhookData);
       }
       
       if (onSuccess) {

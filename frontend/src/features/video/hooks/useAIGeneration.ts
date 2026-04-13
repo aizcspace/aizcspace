@@ -71,9 +71,9 @@ export function useAIGeneration(id: string | null) {
     },
     enabled: !!id,
     staleTime: 10 * 1000,
-    refetchInterval: (data) => {
+    refetchInterval: (query) => {
       // 如果还在处理中，每3秒刷新一次
-      if (data?.status === 'pending' || data?.status === 'processing') {
+      if (query.state.data?.status === 'pending' || query.state.data?.status === 'processing') {
         return 3000;
       }
       return false;

@@ -67,7 +67,7 @@ function ProfileSettings({ isZh }) {
   const [loading, setLoading] = useState(false);
   const { data: profile, isLoading } = useQuery({ queryKey: ["settings-profile"], queryFn: async () => { const res = await apiClient.get(API_BASE + "/profile"); return res.data; } });
   React.useEffect(() => { if (profile) setForm(profile); }, [profile]);
-  const updateMutation = useMutation({ mutationFn: async (data) => apiClient.put(API_BASE + "/profile", data), onSuccess: () => toast({ title: isZh ? "个人资料已更新" : "Profile updated" }), onError: () => toast({ title: isZh ? "更新失败" : "Update failed", variant: "destructive" }) });
+  const updateMutation = useMutation({ mutationFn: async (data: any) => apiClient.put(API_BASE + "/profile", data), onSuccess: () => toast({ title: isZh ? "个人资料已更新" : "Profile updated" }), onError: () => toast({ title: isZh ? "更新失败" : "Update failed", variant: "destructive" }) });
   const handleSubmit = async (e) => { e.preventDefault(); setLoading(true); try { await updateMutation.mutateAsync(form); } finally { setLoading(false); } };
   const label = (zh, en) => isZh ? zh : en;
   if (isLoading) return <Skeleton className="h-96 w-full" />;
@@ -95,9 +95,9 @@ function SecuritySettings({ isZh }) {
   const [showPasswordForm, setShowPasswordForm] = useState(false);
   const [passwordData, setPasswordData] = useState({ current: "", new_pw: "", confirm: "" });
   const { data: security, isLoading } = useQuery({ queryKey: ["settings-security"], queryFn: async () => { const res = await apiClient.get(API_BASE + "/security"); return res.data; } });
-  const changePasswordMutation = useMutation({ mutationFn: async (data) => apiClient.post(API_BASE + "/security/password", data), onSuccess: () => { toast({ title: isZh ? "密码已更新" : "Password updated" }); setShowPasswordForm(false); setPasswordData({ current: "", new_pw: "", confirm: "" }); }, onError: () => toast({ title: isZh ? "密码更新失败" : "Password update failed", variant: "destructive" }) });
-  const revokeSessionMutation = useMutation({ mutationFn: async (id) => apiClient.delete(API_BASE + "/security/sessions/" + id), onSuccess: () => toast({ title: isZh ? "会话已撤销" : "Session revoked" }) });
-  const revokeApiKeyMutation = useMutation({ mutationFn: async (id) => apiClient.delete(API_BASE + "/security/api-keys/" + id), onSuccess: () => toast({ title: isZh ? "API 密钥已撤销" : "API key revoked" }) });
+  const changePasswordMutation = useMutation({ mutationFn: async (data: any) => apiClient.post(API_BASE + "/security/password", data), onSuccess: () => { toast({ title: isZh ? "密码已更新" : "Password updated" }); setShowPasswordForm(false); setPasswordData({ current: "", new_pw: "", confirm: "" }); }, onError: () => toast({ title: isZh ? "密码更新失败" : "Password update failed", variant: "destructive" }) });
+  const revokeSessionMutation = useMutation({ mutationFn: async (id: string) => apiClient.delete(API_BASE + "/security/sessions/" + id), onSuccess: () => toast({ title: isZh ? "会话已撤销" : "Session revoked" }) });
+  const revokeApiKeyMutation = useMutation({ mutationFn: async (id: string) => apiClient.delete(API_BASE + "/security/api-keys/" + id), onSuccess: () => toast({ title: isZh ? "API 密钥已撤销" : "API key revoked" }) });
   const label = (zh, en) => isZh ? zh : en;
   if (isLoading) return <Skeleton className="h-96 w-full" />;
   return (
@@ -115,7 +115,7 @@ function SecuritySettings({ isZh }) {
 function CLISettings({ isZh }) {
   const { toast } = useToast();
   const [cliConfig, setCliConfig] = useState({ default_cli: "claude", auto_update: true, update_channel: "stable" });
-  const updateMutation = useMutation({ mutationFn: async (data) => apiClient.put(API_BASE + "/cli", data), onSuccess: () => toast({ title: isZh ? "CLI 配置已更新" : "CLI config updated" }) });
+  const updateMutation = useMutation({ mutationFn: async (data: any) => apiClient.put(API_BASE + "/cli", data), onSuccess: () => toast({ title: isZh ? "CLI 配置已更新" : "CLI config updated" }) });
   const label = (zh, en) => isZh ? zh : en;
   return (
     <div className="max-w-2xl space-y-6">
@@ -132,8 +132,8 @@ function NotificationSettings({ isZh }) {
   const [prefs, setPrefs] = useState({ email_workflow: true, email_credit: true, email_dividend: false, email_model: true, push_workflow: true, push_credit: true, push_dividend: false, push_model: false, dnd_enabled: false, dnd_start: "22:00", dnd_end: "08:00" });
   const { data, isLoading } = useQuery({ queryKey: ["settings-notifications"], queryFn: async () => { const res = await apiClient.get(API_BASE + "/notifications"); return res.data; } });
   React.useEffect(() => { if (data) setPrefs(data); }, [data]);
-  const updateMutation = useMutation({ mutationFn: async (newPrefs) => apiClient.put(API_BASE + "/notifications", newPrefs), onSuccess: () => toast({ title: isZh ? "通知设置已更新" : "Notification settings updated" }) });
-  const togglePref = (key) => { const np = { ...prefs, [key]: !prefs[key] }; setPrefs(np); updateMutation.mutate({ [key]: !prefs[key] }); };
+  const updateMutation = useMutation({ mutationFn: async (newPrefs: any) => apiClient.put(API_BASE + "/notifications", newPrefs), onSuccess: () => toast({ title: isZh ? "通知设置已更新" : "Notification settings updated" }) });
+  const togglePref = (key: string) => { const np = { ...prefs, [key]: !prefs[key] }; setPrefs(np); updateMutation.mutate({ [key]: !prefs[key] }); };
   const label = (zh, en) => isZh ? zh : en;
   if (isLoading) return <Skeleton className="h-96 w-full" />;
   const types = [
@@ -173,7 +173,7 @@ function WorkspaceSettings({ isZh }) {
   const [workspaceName, setWorkspaceName] = useState("");
   const { data: workspace, isLoading } = useQuery({ queryKey: ["settings-workspace"], queryFn: async () => { const res = await apiClient.get(API_BASE + "/workspace"); return res.data; } });
   React.useEffect(() => { if (workspace) setWorkspaceName(workspace.workspace_name); }, [workspace]);
-  const updateMutation = useMutation({ mutationFn: async (data) => apiClient.put(API_BASE + "/workspace", data), onSuccess: () => toast({ title: isZh ? "工作空间已更新" : "Workspace updated" }), onError: () => toast({ title: isZh ? "更新失败" : "Update failed", variant: "destructive" }) });
+  const updateMutation = useMutation({ mutationFn: async (data: any) => apiClient.put(API_BASE + "/workspace", data), onSuccess: () => toast({ title: isZh ? "工作空间已更新" : "Workspace updated" }), onError: () => toast({ title: isZh ? "更新失败" : "Update failed", variant: "destructive" }) });
   const label = (zh, en) => isZh ? zh : en;
   if (isLoading) return <Skeleton className="h-96 w-full" />;
   return (
