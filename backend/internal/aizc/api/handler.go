@@ -8,7 +8,11 @@ import (
 	"io"
 	"net/http"
 
+	"gaas-platform/backend/internal/aizc/daemon"
 	"gaas-platform/backend/internal/aizc/pod"
+	"gaas-platform/backend/internal/aizc/session"
+	"gaas-platform/backend/internal/aizc/stream"
+	"gaas-platform/backend/internal/aizc/task"
 	"gaas-platform/backend/internal/aizc/types"
 
 	"github.com/gin-gonic/gin"
@@ -19,6 +23,8 @@ type ModuleInterface interface {
 	ExecuteTask(ctx context.Context, userID, workspaceID string, req *types.TaskRequest) (*types.TaskResponse, error)
 	ExecuteTaskStream(ctx context.Context, userID, workspaceID string, req *types.TaskRequest) (<-chan types.StreamEvent, error)
 	GetHealthChecker() HealthCheckerInterface
+	GetTaskQueue() task.Queue
+	GetDaemonRegistry() daemon.Registry
 }
 
 // HealthCheckerInterface defines the interface for health checker
