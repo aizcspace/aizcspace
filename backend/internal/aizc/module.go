@@ -36,6 +36,7 @@ import (
 	"gaas-platform/backend/internal/aizc/model"
 	"gaas-platform/backend/internal/aizc/pod"
 	"gaas-platform/backend/internal/aizc/types"
+	"gaas-platform/backend/internal/insights"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -51,6 +52,7 @@ type Module struct {
 	feedbackCollector *learning.FeedbackCollector
 	strategyEngine    *learning.StrategyEngine
 	fineTuneService   *learning.FineTuneService
+	insightsEngine    *insights.Engine
 	monitor           *pod.Monitor
 }
 
@@ -93,6 +95,9 @@ func NewModule(db *gorm.DB) (*Module, error) {
 	// Initialize monitor
 	monitor := pod.NewMonitor(podManager, nil)
 
+	// Initialize insights engine
+	insightsEngine := insights.NewEngine(db)
+
 	module := &Module{
 		db:                db,
 		podManager:        podManager,
@@ -102,6 +107,7 @@ func NewModule(db *gorm.DB) (*Module, error) {
 		feedbackCollector: feedbackCollector,
 		strategyEngine:    strategyEngine,
 		fineTuneService:   fineTuneService,
+		insightsEngine:    insightsEngine,
 		monitor:           monitor,
 	}
 
@@ -118,6 +124,10 @@ func (m *Module) migrate() error {
 	// Auto-migrate Pod model
 	if err := m.db.AutoMigrate(&model.Pod{}, &model.PodEvent{}); err != nil {
 		return fmt.Errorf("failed to migrate database tables: %w", err)
+	}
+	// Auto-migrate insights models
+	if err := m.insightsEngine.AutoMigrate(); err != nil {
+		return fmt.Errorf("failed to migrate insights tables: %w", err)
 	}
 	return nil
 }
@@ -146,12 +156,23 @@ func (m *Module) ExecuteTask(ctx context.Context, userID, workspaceID string, re
 		req.Timeout = 30 * time.Second
 	}
 
+	// Record insights session for this task
+	sess := &insights.Session{
+		ID:            req.ID,
+		UserID:        userID,
+		Model:         req.ModelPreference,
+		StartedAt:     time.Now(),
+		WorkbenchType: req.WorkbenchType,
+	}
+	_ = m.insightsEngine.RecordSession(ctx, sess)
+
 	// Execute task
 	startTime := time.Now()
 	resp, err := m.aizcClient.ExecuteTaskWithUser(ctx, userID, workspaceID, req)
 	if err != nil {
 		// Collect failure feedback
 		m.feedbackCollector.CollectExecutionFailure(ctx, req.ID, userID, "", 0, err.Error())
+		_ = m.insightsEngine.EndSession(ctx, req.ID)
 		return nil, err
 	}
 
@@ -163,6 +184,17 @@ func (m *Module) ExecuteTask(ctx context.Context, userID, workspaceID string, re
 
 	// Collect performance feedback
 	m.feedbackCollector.CollectPerformance(ctx, req.ID, userID, resp.Duration, 0)
+
+	// Record insights turn
+	turn := &insights.Turn{
+		ID:        generateID(),
+		SessionID: req.ID,
+		UserID:    userID,
+		ModelUsed: resp.ModelUsed,
+		Timestamp: time.Now(),
+	}
+	_ = m.insightsEngine.RecordTurn(ctx, turn)
+	_ = m.insightsEngine.EndSession(ctx, req.ID)
 
 	return resp, nil
 }
@@ -214,6 +246,11 @@ func (m *Module) GetFineTuneService() *learning.FineTuneService {
 // GetMonitor returns the pod monitor
 func (m *Module) GetMonitor() *pod.Monitor {
 	return m.monitor
+}
+
+// GetInsightsEngine returns the insights engine
+func (m *Module) GetInsightsEngine() *insights.Engine {
+	return m.insightsEngine
 }
 
 // StartBackgroundTasks starts background tasks
