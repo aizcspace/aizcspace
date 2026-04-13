@@ -121,9 +121,8 @@ import { DevWorkbenchPage } from './features/console/dev-workbench';
 import { MarketingWorkbenchPage } from './features/console/marketing';
 import AdSystemPage from './features/console/ad/AdSystemPage';
 import './styles/globals.css';
-import { CoreProvider, NavigationProvider } from '@packages/core/platform';
+import { CoreProvider } from '@packages/core/platform';
 import type { NavigationAdapter } from '@packages/core/platform';
-import { QueryProvider } from './providers/QueryProvider';
 import WorkflowsHomePage from './features/console/workflows/WorkflowsHomePage';
 // 替换为 React Flow 版本
 import RfEditorPage from './features/console/workflows/RfEditorPage';
@@ -178,11 +177,9 @@ function WebNavigationAdapter({ children }: { children: React.ReactNode }) {
     back: () => navigate(-1),
   };
   return (
-    <NavigationProvider adapter={adapter}>
-      <CoreProvider navigationAdapter={adapter}>
-        {children}
-      </CoreProvider>
-    </NavigationProvider>
+    <CoreProvider navigationAdapter={adapter}>
+      {children}
+    </CoreProvider>
   );
 }
 
@@ -225,13 +222,12 @@ function App() {
   
   try {
     return (
-      <QueryProvider>
-        <WagmiProvider config={config}>
-          <LanguageProvider>
-            <Router>
-          <WebNavigationAdapter>
-          <div className="min-h-screen flex flex-col">
-            <Routes>
+      <WagmiProvider config={config}>
+        <LanguageProvider>
+          <Router>
+            <WebNavigationAdapter>
+              <div className="min-h-screen flex flex-col">
+                <Routes>
             {/* 公开路由 */}
             <Route path="/" element={
               <>
@@ -486,12 +482,11 @@ function App() {
             {/* 重定向 */}
             <Route path="/dashboard" element={<Navigate to="/console/dashboard" replace />} />
           </Routes>
-        </div>
-        </WebNavigationAdapter>
-      </Router>
-          </LanguageProvider>
-        </WagmiProvider>
-      </QueryProvider>
+              </div>
+            </WebNavigationAdapter>
+          </Router>
+        </LanguageProvider>
+      </WagmiProvider>
     );
   } catch (error) {
     console.error('❌ App组件渲染失败:', error);
