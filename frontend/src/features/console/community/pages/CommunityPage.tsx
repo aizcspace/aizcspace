@@ -409,7 +409,7 @@ export function CommunityPage() {
         <ChannelView
           channel={currentChannel}
           posts={posts}
-          currentUser={currentUser as User}
+          currentUser={currentUser as unknown as User}
           isLoading={isLoadingPosts}
           hasMore={hasNextPage}
           isLoadingMore={isFetchingNextPage}
@@ -432,7 +432,7 @@ export function CommunityPage() {
             <ThreadView
               rootPostId={activeThreadId}
               posts={posts}
-              currentUser={currentUser as User}
+              currentUser={currentUser as unknown as User}
               onClose={handleCloseThread}
               onSendReply={(message) => {
                 if (activeThreadId) {

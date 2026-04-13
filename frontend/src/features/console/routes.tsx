@@ -40,7 +40,7 @@ const BridgePage = lazy(() => import('./bridge/BridgePage'));
 const TokenEconomyPage = lazy(() => import('./token-economy/TokenEconomyPage'));
 const InvestmentPage = lazy(() => import('./investment/InvestmentPage'));
 const DEXPage = lazy(() => import('./dex/DEXPage'));
-const LaunchpadPage = lazy(() => import('./launchpad/LaunchpadPage'));
+const LaunchpadPage = lazy(() => import('../../launchpad/pages/LaunchpadWizardPage'));
 
 // 系统模块
 const WorkflowsPage = lazy(() => import('./workflows/WorkflowsPage'));

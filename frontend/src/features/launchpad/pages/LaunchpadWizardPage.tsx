@@ -14,16 +14,27 @@ import { SaleParamsStep } from '../steps/SaleParamsStep';
 import { useParams } from 'react-router-dom';
 import { getProjectDraft } from '../api/launchpad';
 import { useAutoSave } from '../hooks/useAutoSave';
+import { useState } from 'react';
 
 export const LaunchpadWizardPage: React.FC = () => {
   const { current, replaceDraft, reset } = useWizardStore();
   const { projectId = 'draft' } = useParams();
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<Error | null>(null);
 
   useEffect(() => {
     reset(projectId);
+    setIsLoading(true);
+    setError(null);
     (async () => {
-      const d = await getProjectDraft(projectId);
-      if (d) replaceDraft(d);
+      try {
+        const d = await getProjectDraft(projectId);
+        if (d) replaceDraft(d);
+      } catch (err) {
+        setError(err instanceof Error ? err : new Error(String(err)));
+      } finally {
+        setIsLoading(false);
+      }
     })();
   }, [projectId]);
 

@@ -52,7 +52,7 @@ export function AdminProjectsPage() {
   const { isZh } = useLanguage();
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [pageError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [page, setPage] = useState(1);
@@ -181,18 +181,20 @@ export function AdminProjectsPage() {
     return matchesSearch && matchesStatus && matchesCategory;
   });
 
+  if (error) {
+    return (
+      <div className="container mx-auto px-4 py-8">
+        <div className="text-center text-red-600">
+          <p>{error instanceof Error ? error.message : String(error)}</p>
+        </div>
+      </div>
+    );
+  }
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'active':
-        if (error)   return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="text-center text-red-600">
-        <p>{error}</p>
-      </div>
-    </div>
-  );
-
-  return (
+        return (
           <Badge variant="secondary" className="bg-green-100 text-green-700">
             <Play className="w-3 h-3 mr-1" />
             {isZh ? '进行中' : 'Active'}

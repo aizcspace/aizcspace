@@ -68,9 +68,12 @@ export default function AdminExternalApiPage(){
     { label: isZh ? '24h 调用' : '24h Calls', value: String(logs.length * 128) },
   ];
 
-  useEffect(() => { 
-    const t = setTimeout(() => setQDebounced((q || '').trim()), 250); 
-    if (isLoading) return <PageSkeleton />;
+  useEffect(() => {
+    const t = setTimeout(() => setQDebounced((q || '').trim()), 250);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  if (isLoading) return <PageSkeleton />;
 
   if (error) return (
     <div className="container mx-auto px-4 py-8">
@@ -79,9 +82,6 @@ export default function AdminExternalApiPage(){
       </div>
     </div>
   );
-
-  return () => clearTimeout(t); 
-  }, [q]);
 
   const connectorsFiltered = connectors
     .filter((c: any)=> status==='all' ? true : (status==='healthy'? c.status==='healthy' : c.status==='degraded'))
