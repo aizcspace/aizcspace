@@ -136,7 +136,7 @@ export const knowledgeVectorizationApi = {
    * 向量化文档
    */
   async vectorizeDocument(documentId: string) {
-    const response = await apiClient.post(`/v2/knowledge/documents/${documentId}/vectorize`);
+    const response = await apiClient.post(`/v2/knowledge/documents/${documentId}/vectorize`, {});
     return response;
   },
 
@@ -170,7 +170,7 @@ export const knowledgeVectorizationApi = {
    * 重建索引
    */
   async rebuildIndex() {
-    const response = await apiClient.post('/v2/knowledge/index/rebuild');
+    const response = await apiClient.post('/v2/knowledge/index/rebuild', {});
     return response;
   },
 
@@ -378,7 +378,7 @@ export const knowledgeManagementApi = {
   } = {}) {
     const response = await apiClient.post('/v2/knowledge/export', params, {
       responseType: 'blob',
-    });
+    } as any);
     return response;
   },
 
