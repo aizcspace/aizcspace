@@ -250,13 +250,13 @@ export async function getVolumes(params?: {
 
 // 获取卷详情
 export async function getVolumeDetail(id: string, namespace: string): Promise<HarvestVolume> {
-  const { data } = await apiClient.get(`/v2/deploy/volumes/${namespace}/${id}`);
+  const data = await apiClient.get<HarvestVolume>(`/v2/deploy/volumes/${namespace}/${id}`);
   return data;
 }
 
 // 创建卷
 export async function createVolume(volume: CreateVolumeRequest): Promise<HarvestVolume> {
-  const { data } = await apiClient.post('/v2/deploy/volumes', volume);
+  const data = await apiClient.post<HarvestVolume>('/v2/deploy/volumes', volume);
   return data;
 }
 
@@ -272,13 +272,13 @@ export async function expandVolume(id: string, namespace: string, newSize: strin
 
 // 获取节点列表
 export async function getNodes(): Promise<HarvestNode[]> {
-  const { data } = await apiClient.get('/v2/deploy/nodes');
+  const data = await apiClient.get<{ items?: HarvestNode[] }>('/v2/deploy/nodes');
   return data?.items || [];
 }
 
 // 获取节点详情
 export async function getNodeDetail(id: string): Promise<HarvestNode> {
-  const { data } = await apiClient.get(`/v2/deploy/nodes/${id}`);
+  const data = await apiClient.get<HarvestNode>(`/v2/deploy/nodes/${id}`);
   return data;
 }
 
@@ -293,19 +293,19 @@ export async function getImages(params?: {
   per_page?: number;
   namespace?: string;
 }): Promise<{ items: HarvestImage[]; total: number }> {
-  const { data } = await apiClient.get('/v2/deploy/images', params);
+  const data = await apiClient.get<{ items: HarvestImage[]; total: number }>('/v2/deploy/images', params);
   return data;
 }
 
 // 获取镜像详情
 export async function getImageDetail(id: string, namespace: string): Promise<HarvestImage> {
-  const { data } = await apiClient.get(`/v2/deploy/images/${namespace}/${id}`);
+  const data = await apiClient.get<HarvestImage>(`/v2/deploy/images/${namespace}/${id}`);
   return data;
 }
 
 // 上传镜像
 export async function uploadImage(image: Partial<HarvestImage>): Promise<HarvestImage> {
-  const { data } = await apiClient.post('/v2/deploy/images', image);
+  const data = await apiClient.post<HarvestImage>('/v2/deploy/images', image);
   return data;
 }
 
@@ -316,7 +316,7 @@ export async function deleteImage(id: string, namespace: string): Promise<void> 
 
 // 获取网络列表
 export async function getNetworks(): Promise<HarvestNetwork[]> {
-  const { data } = await apiClient.get('/v2/deploy/networks');
+  const data = await apiClient.get<{ items?: HarvestNetwork[] }>('/v2/deploy/networks');
   return data?.items || [];
 }
 
@@ -327,7 +327,7 @@ export async function getDeploymentLogs(params?: {
   resourceType?: string;
   resourceId?: string;
 }): Promise<{ items: DeploymentLog[]; total: number }> {
-  const { data } = await apiClient.get('/v2/deploy/logs', params);
+  const data = await apiClient.get<{ items: DeploymentLog[]; total: number }>('/v2/deploy/logs', params);
   return data;
 }
 
@@ -337,7 +337,11 @@ export async function getResourceUsage(timeRange?: string): Promise<{
   memory: { used: string; total: string; percentage: number };
   storage: { used: string; total: string; percentage: number };
 }> {
-  const { data } = await apiClient.get('/v2/deploy/resources/usage', { timeRange });
+  const data = await apiClient.get<{
+    cpu: { used: number; total: number; percentage: number };
+    memory: { used: string; total: string; percentage: number };
+    storage: { used: string; total: string; percentage: number };
+  }>('/v2/deploy/resources/usage', { timeRange });
   return data;
 }
 
@@ -351,7 +355,11 @@ export async function getCostTrends(params?: {
   total: number;
   period: string;
 }> {
-  const { data } = await apiClient.get('/v2/deploy/costs/trends', params);
+  const data = await apiClient.get<{
+    trends: { date: string; cost: number }[];
+    total: number;
+    period: string;
+  }>('/v2/deploy/costs/trends', params);
   return data;
 }
 
@@ -374,6 +382,6 @@ export interface VMTemplate {
 
 // 获取 VM 模板
 export async function getVMTemplates(): Promise<VMTemplate[]> {
-  const { data } = await apiClient.get('/v2/deploy/templates');
+  const data = await apiClient.get<{ items?: VMTemplate[] }>('/v2/deploy/templates');
   return data?.items || [];
 }

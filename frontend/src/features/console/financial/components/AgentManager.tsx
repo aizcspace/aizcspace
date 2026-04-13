@@ -173,7 +173,7 @@ function AgentCard({
               <div className="flex items-center gap-2 mt-1">
                 <TypeBadge type={agent.type} />
                 <StatusBadge status={agent.status} />
-                {agent.aiEnabled && (
+                {agent.config?.aiEnabled && (
                   <Badge variant="secondary" className="text-xs">AI</Badge>
                 )}
               </div>

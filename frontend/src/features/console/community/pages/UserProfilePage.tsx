@@ -251,7 +251,7 @@ export function UserProfilePage({ userId }: UserProfilePageProps) {
                       <Button
                         size="sm"
                         onClick={() => updateMutation.mutate(profile)}
-                        loading={updateMutation.isPending}
+                        disabled={updateMutation.isPending}
                       >
                         <Save className="w-4 h-4 mr-1" />
                         保存

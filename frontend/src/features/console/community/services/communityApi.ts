@@ -121,8 +121,8 @@ export const postApi = {
       data: response.posts,
       total: response.posts.length,
       page: params?.page || 1,
-      perPage: params?.perPage || 60,
-      hasMore: response.has_more,
+      per_page: params?.per_page || 60,
+      has_more: response.has_more,
     };
   },
 

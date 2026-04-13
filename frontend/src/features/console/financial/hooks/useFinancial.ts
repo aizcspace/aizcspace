@@ -47,6 +47,7 @@ import {
   type TradingAgent,
   type CreateAgentRequest,
   type UpdateAgentRequest,
+  type AgentConfig,
   type Position,
   type MarketData,
   type PortfolioSummary,
@@ -154,9 +155,9 @@ export function useBacktest(id: string) {
     queryKey: ['backtest', id],
     queryFn: () => getBacktest(id),
     enabled: !!id,
-    refetchInterval: (data) => {
+    refetchInterval: (query) => {
       // 如果回测正在运行，每5秒刷新一次
-      if (data?.status === 'running') {
+      if ((query as any).state?.data?.status === 'running') {
         return 5000;
       }
       return false;
@@ -201,9 +202,9 @@ export function useAgent(id: string) {
     queryKey: ['agent', id],
     queryFn: () => getAgent(id),
     enabled: !!id,
-    refetchInterval: (data) => {
+    refetchInterval: (query) => {
       // 如果代理正在运行，每10秒刷新一次
-      if (data?.status === 'running') {
+      if ((query as any).state?.data?.status === 'running') {
         return 10000;
       }
       return false;

@@ -5,6 +5,25 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
+// 格式化百分比
+export function formatPercent(value: string | number, decimals: number = 2): string {
+  const num = typeof value === 'string' ? parseFloat(value) : value;
+  if (isNaN(num)) return '0%';
+  return `${(num * 100).toFixed(decimals)}%`;
+}
+
+// 格式化日期时间
+export function formatDateTime(date: string | number | Date): string {
+  const d = typeof date === 'string' ? new Date(date) : typeof date === 'number' ? new Date(date) : date;
+  return d.toLocaleString('zh-CN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 // 格式化大数字
 export function formatNumber(value: string | number, decimals: number = 2): string {
   const num = typeof value === 'string' ? parseFloat(value) : value;

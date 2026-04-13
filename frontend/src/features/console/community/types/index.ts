@@ -556,6 +556,7 @@ export interface PaginationParams {
   since?: Timestamp;
   before?: string;        // Post ID
   after?: string;         // Post ID
+  [key: string]: unknown;
 }
 
 export interface PaginatedResponse<T> {

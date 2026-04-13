@@ -3,7 +3,7 @@
  */
 
 import { RouteObject } from 'react-router-dom';
-import EcommerceWorkbenchPage from '../EcommerceWorkbenchPage';
+import EcommerceWorkbenchPage from './EcommerceWorkbenchPage';
 
 export const ecommerceRoutes: RouteObject[] = [
   {

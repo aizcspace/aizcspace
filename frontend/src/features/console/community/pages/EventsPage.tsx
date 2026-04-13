@@ -100,7 +100,7 @@ export function EventsPage() {
     };
   };
 
-  const getLocationText = (location: Event['location']) => {
+  const getLocationText = (location: eventsApi.Event['location']) => {
     switch (location.type) {
       case 'online':
         return `${isZh ? '在线' : 'Online'} - ${location.platform}`;

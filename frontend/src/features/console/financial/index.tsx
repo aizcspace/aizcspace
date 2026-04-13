@@ -1,1 +1,1 @@
-export { FinancialWorkbenchPage } from './FinancialWorkbenchPage';
+export { default as FinancialWorkbenchPage } from './FinancialWorkbenchPage';
