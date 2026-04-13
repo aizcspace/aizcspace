@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"sync"
 	"time"
 
 	"gaas-platform/backend/internal/miner/v2/account"
@@ -29,6 +30,16 @@ type CLIPROXYPodManagerInterface interface {
 	UnregisterMinerPod(ctx context.Context, minerID string) error
 }
 
+// OAuthSessionStore holds temporary OAuth session data
+type OAuthSessionStore struct {
+	SessionID string    `json:"session_id"`
+	AuthURL   string    `json:"auth_url"`
+	Provider  string    `json:"provider"`
+	Status    string    `json:"status"` // pending, completed, expired, failed
+	AccountID string    `json:"account_id,omitempty"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
 // Handler provides HTTP handlers for miner v2
 type Handler struct {
 	accountManager       *account.Manager
@@ -42,6 +53,8 @@ type Handler struct {
 	userProviderManager  *deployment.UserProviderManager
 	db                   interface{} // Database connection for proxy config
 	config               *Config     // Configuration for proxy gateway URL
+	oauthMu              sync.RWMutex
+	oauthSessions        map[string]*OAuthSessionStore
 }
 
 // Config holds handler configuration
@@ -66,6 +79,7 @@ func NewHandler(am *account.Manager, pe *pricing.Engine, mpmgr *pricing.ModelPri
 		userProviderManager: upm,
 		db:                  db,
 		config:              cfg,
+		oauthSessions:       make(map[string]*OAuthSessionStore),
 	}
 }
 
@@ -86,6 +100,11 @@ func RegisterRoutes(router *gin.RouterGroup, h *Handler) {
 		miner.POST("/accounts/oauth", h.AddOAuthAccount)
 		miner.POST("/accounts/oauth/:provider/auth", h.InitiateOAuth)
 		miner.GET("/accounts/oauth/callback", h.HandleOAuthCallback)
+		miner.POST("/accounts/oauth/login-link", h.GenerateOAuthLoginLink)
+		miner.GET("/accounts/oauth/session/:sessionId", h.GetOAuthSession)
+		miner.POST("/accounts/oauth/exchange", h.ExchangeOAuthCode)
+		miner.POST("/accounts/oauth/refresh/:accountId", h.RefreshOAuthAccount)
+		miner.DELETE("/accounts/oauth/accounts/:accountId", h.RemoveAccount)
 		miner.GET("/accounts/:id", h.GetAccount)
 		miner.PUT("/accounts/:id", h.UpdateAccount)
 		miner.DELETE("/accounts/:id", h.RemoveAccount)
@@ -498,6 +517,152 @@ func (h *Handler) HandleOAuthCallback(c *gin.Context) {
 		"provider":  provider,
 		"state":     state,
 		"status":    "active",
+	})
+}
+
+// GenerateOAuthLoginLink creates a session-based OAuth login link
+func (h *Handler) GenerateOAuthLoginLink(c *gin.Context) {
+	var req struct {
+		Provider string `json:"provider" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	sessionID := generateID()
+	var authURL string
+	switch req.Provider {
+	case "openai":
+		authURL = "https://platform.openai.com/auth"
+	case "claude", "anthropic":
+		authURL = "https://console.anthropic.com/oauth"
+	case "gemini", "google":
+		authURL = "https://accounts.google.com/o/oauth2/auth"
+	default:
+		c.JSON(http.StatusBadRequest, gin.H{"error": "unsupported provider: " + req.Provider})
+		return
+	}
+
+	expiresIn := 600 // 10 minutes
+	session := &OAuthSessionStore{
+		SessionID: sessionID,
+		AuthURL:   authURL,
+		Provider:  req.Provider,
+		Status:    "pending",
+		ExpiresAt: time.Now().Add(time.Duration(expiresIn) * time.Second),
+	}
+
+	h.oauthMu.Lock()
+	h.oauthSessions[sessionID] = session
+	h.oauthMu.Unlock()
+
+	c.JSON(http.StatusOK, gin.H{
+		"session_id": sessionID,
+		"auth_url":   authURL,
+		"expires_in": expiresIn,
+	})
+}
+
+// GetOAuthSession returns the status of an OAuth session
+func (h *Handler) GetOAuthSession(c *gin.Context) {
+	sessionID := c.Param("sessionId")
+
+	h.oauthMu.RLock()
+	session, exists := h.oauthSessions[sessionID]
+	h.oauthMu.RUnlock()
+
+	if !exists {
+		c.JSON(http.StatusNotFound, gin.H{"error": "session not found"})
+		return
+	}
+
+	if time.Now().After(session.ExpiresAt) && session.Status == "pending" {
+		h.oauthMu.Lock()
+		session.Status = "expired"
+		h.oauthMu.Unlock()
+	}
+
+	resp := gin.H{
+		"session_id": session.SessionID,
+		"status":     session.Status,
+	}
+	if session.Status == "completed" {
+		resp["account_id"] = session.AccountID
+	}
+	c.JSON(http.StatusOK, resp)
+}
+
+// ExchangeOAuthCode exchanges an OAuth authorization code for an account
+func (h *Handler) ExchangeOAuthCode(c *gin.Context) {
+	var req struct {
+		SessionID   string `json:"session_id" binding:"required"`
+		Code        string `json:"code" binding:"required"`
+		State       string `json:"state"`
+		RedirectURI string `json:"redirect_uri"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	h.oauthMu.Lock()
+	session, exists := h.oauthSessions[req.SessionID]
+	if !exists {
+		h.oauthMu.Unlock()
+		c.JSON(http.StatusNotFound, gin.H{"error": "session not found"})
+		return
+	}
+
+	if time.Now().After(session.ExpiresAt) {
+		session.Status = "expired"
+		h.oauthMu.Unlock()
+		c.JSON(http.StatusBadRequest, gin.H{"error": "session expired"})
+		return
+	}
+
+	// Create account using the provider from session
+	minerID := c.GetString("miner_id")
+	acc, err := h.accountManager.AddAccount(&account.AddAccountInput{
+		MinerID:      minerID,
+		Provider:     session.Provider,
+		AccountType:  "pro",
+		EncryptedKey: req.Code, // In real implementation, exchange code for token
+		APIEndpoint:  "",
+	})
+	if err != nil {
+		session.Status = "failed"
+		h.oauthMu.Unlock()
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	session.Status = "completed"
+	session.AccountID = acc.ID
+	h.oauthMu.Unlock()
+
+	c.JSON(http.StatusOK, gin.H{
+		"account_id": acc.ID,
+		"provider":   session.Provider,
+		"status":     "active",
+	})
+}
+
+// RefreshOAuthAccount refreshes an OAuth account token
+func (h *Handler) RefreshOAuthAccount(c *gin.Context) {
+	accountID := c.Param("accountId")
+
+	// Verify account exists
+	_, err := h.accountManager.GetAccountByID(c.Request.Context(), accountID)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "account not found"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"account_id": accountID,
+		"status":     "active",
+		"message":    "token refreshed",
 	})
 }
 

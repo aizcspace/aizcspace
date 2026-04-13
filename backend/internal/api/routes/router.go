@@ -20,6 +20,7 @@ import (
 	"gaas-platform/backend/internal/forum"
 	"gaas-platform/backend/internal/gateway"
 	"gaas-platform/backend/internal/hub"
+	"gaas-platform/backend/internal/insights"
 	"gaas-platform/backend/internal/investment"
 	"gaas-platform/backend/internal/knowledge"
 	"gaas-platform/backend/internal/marketplace"
@@ -230,6 +231,11 @@ func (r *Router) RegisterRoutes() error {
 
 		// P2: Agent Evolution routes
 		if err := r.registerAgentEvolutionRoutes(v1); err != nil {
+			return err
+		}
+
+		// Insights routes
+		if err := r.registerInsightsRoutes(v1); err != nil {
 			return err
 		}
 	}
@@ -658,5 +664,13 @@ func (r *Router) registerAgentEvolutionRoutes(group *gin.RouterGroup) error {
 		return fmt.Errorf("failed to initialize agent evolution module: %w", err)
 	}
 	module.RegisterRoutes(group)
+	return nil
+}
+
+// registerInsightsRoutes registers AIZC insights routes
+func (r *Router) registerInsightsRoutes(group *gin.RouterGroup) error {
+	h := insights.NewHandler(r.db)
+	insightsGroup := group.Group("/insights")
+	h.RegisterRoutes(insightsGroup)
 	return nil
 }

@@ -61,6 +61,10 @@ type Evolver struct {
 	running     bool
 	stopCh      chan struct{}
 
+	// OpenHarness 安全机制
+	circuitBreaker *CircuitBreaker
+	stuckDetector  *StuckDetector
+
 	logger *slog.Logger
 }
 
@@ -102,9 +106,11 @@ func NewEvolver(cfg EvolveConfig, deps EvolverDeps) *Evolver {
 		outcomeRepo: deps.OutcomeRepo,
 		geneRepo:    deps.GeneRepo,
 		rlPublisher: deps.RLPublisher,
-		personality: DefaultPersonalityState(),
-		stopCh:      make(chan struct{}),
-		logger:      logger,
+		personality:    DefaultPersonalityState(),
+		stopCh:         make(chan struct{}),
+		circuitBreaker: NewCircuitBreaker(cfg.MaxConsecutiveFailures, cfg.MaxCompactionFailures),
+		stuckDetector:  NewStuckDetector(),
+		logger:         logger,
 	}
 }
 
@@ -143,6 +149,20 @@ type CycleOutput struct {
 // scoreAfter 在收到 AI 执行结果后由调用方通过 RecordOutcome 更新。
 func (e *Evolver) Cycle(ctx context.Context, input CycleInput) (*CycleOutput, error) {
 	out := &CycleOutput{}
+
+	// OpenHarness: circuit breaker check
+	if e.circuitBreaker.IsTripped() {
+		out.Skipped = true
+		out.SkipReason = "circuit breaker tripped"
+		e.logger.WarnContext(ctx, "evolver: cycle blocked by circuit breaker",
+			"agent_id", input.AgentID,
+			"state", e.circuitBreaker.State(),
+		)
+		return out, nil
+	}
+
+	// OpenHarness: checkpoint for stuck detection
+	e.stuckDetector.Checkpoint("running", "cycle")
 
 	e.logger.InfoContext(ctx, "evolver: cycle start",
 		"agent_id", input.AgentID,
@@ -340,6 +360,17 @@ func (e *Evolver) RecordOutcome(
 		e.logger.WarnContext(ctx, "evolver: solidify failed", "error", solidErr)
 	}
 
+	// OpenHarness: circuit breaker + personality tracking
+	if accepted {
+		e.circuitBreaker.RecordSuccess()
+		e.incrementConsecutiveSuccesses()
+	} else {
+		e.circuitBreaker.RecordFailure(ctx, e.logger)
+		e.incrementConsecutiveFailures()
+	}
+
+	e.stuckDetector.Checkpoint("idle", "")
+
 	return nil
 }
 
@@ -367,6 +398,20 @@ func (e *Evolver) Start(ctx context.Context, loopInput LoopInput) error {
 		ticker := time.NewTicker(time.Duration(e.cfg.LoopIntervalSec) * time.Second)
 		defer ticker.Stop()
 
+		// OpenHarness: stuck detection recovery
+		if stuck, lastStep := e.stuckDetector.Detect(); stuck {
+			e.logger.WarnContext(ctx, "evolver: stuck detected from previous execution",
+				"last_step", lastStep,
+			)
+			prevStatus, prevStep := e.stuckDetector.Recover()
+			e.circuitBreaker.RecordFailure(ctx, e.logger)
+			e.incrementConsecutiveFailures()
+			e.logger.InfoContext(ctx, "evolver: recovered from stuck state",
+				"prev_status", prevStatus,
+				"prev_step", prevStep,
+			)
+		}
+
 		e.logger.InfoContext(ctx, "evolver: loop started",
 			"interval_sec", e.cfg.LoopIntervalSec,
 			"strategy", e.cfg.Strategy,
@@ -375,15 +420,18 @@ func (e *Evolver) Start(ctx context.Context, loopInput LoopInput) error {
 		for {
 			select {
 			case <-e.stopCh:
+				e.stuckDetector.Checkpoint("idle", "")
 				e.logger.InfoContext(ctx, "evolver: loop stopped")
 				return
 			case <-ctx.Done():
+				e.stuckDetector.Checkpoint("idle", "")
 				e.logger.InfoContext(ctx, "evolver: loop context cancelled")
 				return
 			case <-ticker.C:
 				input, err := loopInput(ctx)
 				if err != nil {
 					e.logger.ErrorContext(ctx, "evolver: loop input error", "error", err)
+					e.circuitBreaker.RecordFailure(ctx, e.logger)
 					continue
 				}
 				if input == nil {
@@ -392,6 +440,8 @@ func (e *Evolver) Start(ctx context.Context, loopInput LoopInput) error {
 
 				if _, err := e.Cycle(ctx, *input); err != nil {
 					e.logger.ErrorContext(ctx, "evolver: cycle error", "error", err)
+					e.circuitBreaker.RecordFailure(ctx, e.logger)
+					e.incrementConsecutiveFailures()
 				}
 			}
 		}
@@ -491,4 +541,22 @@ func (e *Evolver) setPersonality(p PersonalityState) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.personality = p
+}
+
+// incrementConsecutiveSuccesses 增加连续成功次数并重置失败次数
+func (e *Evolver) incrementConsecutiveSuccesses() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.personality.ConsecutiveSuccesses++
+	e.personality.ConsecutiveFailures = 0
+	e.personality.UpdatedAt = time.Now()
+}
+
+// incrementConsecutiveFailures 增加连续失败次数并重置成功次数
+func (e *Evolver) incrementConsecutiveFailures() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.personality.ConsecutiveFailures++
+	e.personality.ConsecutiveSuccesses = 0
+	e.personality.UpdatedAt = time.Now()
 }

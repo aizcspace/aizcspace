@@ -5,14 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
 
 	"gaas-platform/backend/internal/miner/v2/account"
-	"gaas-platform/backend/pkg/errors"
-	"gaas-platform/backend/pkg/logger"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -51,13 +50,13 @@ func NewService(db *gorm.DB, sessionManager *SessionManager, config *Config) (*S
 func (s *Service) GenerateAuthURL(ctx context.Context, minerID, providerName string) (*AuthURLResult, error) {
 	provider, ok := s.providers[providerName]
 	if !ok {
-		return nil, errors.NewBadRequest(fmt.Sprintf("unsupported provider: %s", providerName))
+		return nil, fmt.Errorf(fmt.Sprintf("unsupported provider: %s", providerName))
 	}
 
 	// Create session
 	session, err := s.sessionManager.Create(ctx, minerID, providerName)
 	if err != nil {
-		return nil, errors.NewInternal(fmt.Sprintf("failed to create session: %v", err))
+		return nil, fmt.Errorf(fmt.Sprintf("failed to create session: %v", err))
 	}
 
 	// Generate code challenge
@@ -66,7 +65,7 @@ func (s *Service) GenerateAuthURL(ctx context.Context, minerID, providerName str
 	// Build authorization URL
 	authURL := BuildAuthorizationURL(provider, session.State, codeChallenge, "")
 
-	logger.Info(ctx, "OAuth auth URL generated",
+	slog.InfoContext(ctx, "OAuth auth URL generated",
 		"miner_id", minerID,
 		"provider", providerName,
 		"session_id", session.ID,
@@ -84,17 +83,17 @@ func (s *Service) ExchangeCode(ctx context.Context, input *ExchangeCodeInput) (*
 	// Get and validate session
 	session, err := s.sessionManager.Get(ctx, input.SessionID)
 	if err != nil {
-		return nil, errors.NewBadRequest(fmt.Sprintf("invalid or expired session: %v", err))
+		return nil, fmt.Errorf(fmt.Sprintf("invalid or expired session: %v", err))
 	}
 
 	// Verify state to prevent CSRF
 	if !VerifyState(session.State, input.State) {
-		return nil, errors.NewBadRequest("invalid OAuth state")
+		return nil, fmt.Errorf("invalid OAuth state")
 	}
 
 	provider, ok := s.providers[session.Provider]
 	if !ok {
-		return nil, errors.NewInternal(fmt.Sprintf("provider config not found: %s", session.Provider))
+		return nil, fmt.Errorf(fmt.Sprintf("provider config not found: %s", session.Provider))
 	}
 
 	// Exchange code for token
@@ -114,13 +113,13 @@ func (s *Service) ExchangeCode(ctx context.Context, input *ExchangeCodeInput) (*
 
 	// Update session status
 	if err := s.sessionManager.UpdateStatus(ctx, input.SessionID, SessionStatusCompleted, account.ID); err != nil {
-		logger.Warn(ctx, "failed to update session status", "error", err)
+		slog.WarnContext(ctx, "failed to update session status", "error", err)
 	}
 
 	// Delete session after successful exchange
 	_ = s.sessionManager.Delete(ctx, input.SessionID)
 
-	logger.Info(ctx, "OAuth account created",
+	slog.InfoContext(ctx, "OAuth account created",
 		"miner_id", session.MinerID,
 		"provider", session.Provider,
 		"account_id", account.ID,
@@ -145,7 +144,7 @@ func (s *Service) exchangeCodeWithProvider(ctx context.Context, provider *Provid
 
 	req, err := http.NewRequestWithContext(ctx, "POST", provider.TokenURL, strings.NewReader(formData.Encode()))
 	if err != nil {
-		return nil, errors.NewInternal(fmt.Sprintf("failed to create request: %v", err))
+		return nil, fmt.Errorf(fmt.Sprintf("failed to create request: %v", err))
 	}
 
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -155,17 +154,17 @@ func (s *Service) exchangeCodeWithProvider(ctx context.Context, provider *Provid
 
 	resp, err := s.httpClient.Do(req)
 	if err != nil {
-		return nil, errors.NewBadGateway(fmt.Sprintf("token exchange failed: %v", err))
+		return nil, fmt.Errorf(fmt.Sprintf("token exchange failed: %v", err))
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, errors.NewBadGateway(fmt.Sprintf("token exchange failed: status %d", resp.StatusCode))
+		return nil, fmt.Errorf(fmt.Sprintf("token exchange failed: status %d", resp.StatusCode))
 	}
 
 	var tokenResp TokenResponse
 	if err := json.NewDecoder(resp.Body).Decode(&tokenResp); err != nil {
-		return nil, errors.NewInternal(fmt.Sprintf("failed to decode token response: %v", err))
+		return nil, fmt.Errorf(fmt.Sprintf("failed to decode token response: %v", err))
 	}
 
 	return &tokenResp, nil
@@ -208,7 +207,7 @@ func (s *Service) createAccount(ctx context.Context, minerID, provider string, t
 	// Check if account already exists
 	var existing OAuthAccount
 	if err := s.db.Where("miner_id = ? AND user_id = ?", minerID, tokenInfo.UserID).First(&existing).Error; err == nil {
-		return nil, errors.NewConflict(fmt.Sprintf("OAuth account already exists for user: %s", tokenInfo.Email))
+		return nil, fmt.Errorf(fmt.Sprintf("OAuth account already exists for user: %s", tokenInfo.Email))
 	}
 
 	// Prepare credentials
@@ -228,11 +227,11 @@ func (s *Service) createAccount(ctx context.Context, minerID, provider string, t
 	// Encrypt credentials
 	encryptedCreds, err := s.encryptCredentials(&creds)
 	if err != nil {
-		return nil, errors.NewInternal(fmt.Sprintf("failed to encrypt credentials: %v", err))
+		return nil, fmt.Errorf(fmt.Sprintf("failed to encrypt credentials: %v", err))
 	}
 
 	now := time.Now()
-	account := &OAuthAccount{
+	oauthAccount := &OAuthAccount{
 		ID:              uuid.New().String(),
 		MinerID:         minerID,
 		Provider:        provider,
@@ -248,13 +247,13 @@ func (s *Service) createAccount(ctx context.Context, minerID, provider string, t
 		UpdatedAt:       now,
 	}
 
-	if err := s.db.Create(account).Error; err != nil {
-		return nil, errors.NewInternal(fmt.Sprintf("failed to create account: %v", err))
+	if err := s.db.Create(oauthAccount).Error; err != nil {
+		return nil, fmt.Errorf(fmt.Sprintf("failed to create account: %v", err))
 	}
 
 	// Also create a legacy account record for compatibility
 	legacyAccount := &account.Account{
-		ID:             account.ID,
+		ID:             oauthAccount.ID,
 		MinerID:        minerID,
 		Provider:       provider,
 		AccountType:    "oauth",
@@ -268,10 +267,10 @@ func (s *Service) createAccount(ctx context.Context, minerID, provider string, t
 	}
 
 	if err := s.db.Table("miner_accounts").Create(legacyAccount).Error; err != nil {
-		logger.Warn(ctx, "failed to create legacy account record", "error", err)
+		slog.WarnContext(ctx, "failed to create legacy account record", "error", err)
 	}
 
-	return account, nil
+	return oauthAccount, nil
 }
 
 // RefreshToken refreshes the access token for an OAuth account
@@ -279,24 +278,24 @@ func (s *Service) RefreshToken(ctx context.Context, accountID string) (*OAuthAcc
 	var oauthAcc OAuthAccount
 	if err := s.db.Where("id = ? AND account_type = ?", accountID, "oauth").First(&oauthAcc).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
-			return nil, errors.NewNotFound("OAuth account not found")
+			return nil, fmt.Errorf("OAuth account not found")
 		}
-		return nil, errors.NewInternal(fmt.Sprintf("failed to get account: %v", err))
+		return nil, fmt.Errorf(fmt.Sprintf("failed to get account: %v", err))
 	}
 
 	// Decrypt credentials
 	creds, err := s.decryptCredentials(oauthAcc.EncryptedCreds)
 	if err != nil {
-		return nil, errors.NewInternal(fmt.Sprintf("failed to decrypt credentials: %v", err))
+		return nil, fmt.Errorf(fmt.Sprintf("failed to decrypt credentials: %v", err))
 	}
 
 	if creds.RefreshToken == "" {
-		return nil, errors.NewBadRequest("no refresh token available")
+		return nil, fmt.Errorf("no refresh token available")
 	}
 
 	provider, ok := s.providers[oauthAcc.Provider]
 	if !ok {
-		return nil, errors.NewInternal(fmt.Sprintf("provider not found: %s", oauthAcc.Provider))
+		return nil, fmt.Errorf(fmt.Sprintf("provider not found: %s", oauthAcc.Provider))
 	}
 
 	// Refresh token
@@ -329,7 +328,7 @@ func (s *Service) RefreshToken(ctx context.Context, accountID string) (*OAuthAcc
 	// Encrypt and save
 	encryptedCreds, err := s.encryptCredentials(&newCreds)
 	if err != nil {
-		return nil, errors.NewInternal(fmt.Sprintf("failed to encrypt credentials: %v", err))
+		return nil, fmt.Errorf(fmt.Sprintf("failed to encrypt credentials: %v", err))
 	}
 
 	now := time.Now()
@@ -339,10 +338,10 @@ func (s *Service) RefreshToken(ctx context.Context, accountID string) (*OAuthAcc
 	oauthAcc.UpdatedAt = now
 
 	if err := s.db.Save(&oauthAcc).Error; err != nil {
-		return nil, errors.NewInternal(fmt.Sprintf("failed to update account: %v", err))
+		return nil, fmt.Errorf(fmt.Sprintf("failed to update account: %v", err))
 	}
 
-	logger.Info(ctx, "OAuth token refreshed",
+	slog.InfoContext(ctx, "OAuth token refreshed",
 		"account_id", accountID,
 		"provider", oauthAcc.Provider,
 		"email", creds.Email,
@@ -364,7 +363,7 @@ func (s *Service) refreshTokenWithProvider(ctx context.Context, provider *Provid
 
 	req, err := http.NewRequestWithContext(ctx, "POST", provider.TokenURL, strings.NewReader(formData.Encode()))
 	if err != nil {
-		return nil, errors.NewInternal(fmt.Sprintf("failed to create request: %v", err))
+		return nil, fmt.Errorf(fmt.Sprintf("failed to create request: %v", err))
 	}
 
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -374,17 +373,17 @@ func (s *Service) refreshTokenWithProvider(ctx context.Context, provider *Provid
 
 	resp, err := s.httpClient.Do(req)
 	if err != nil {
-		return nil, errors.NewBadGateway(fmt.Sprintf("token refresh failed: %v", err))
+		return nil, fmt.Errorf(fmt.Sprintf("token refresh failed: %v", err))
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, errors.NewBadGateway(fmt.Sprintf("token refresh failed: status %d", resp.StatusCode))
+		return nil, fmt.Errorf(fmt.Sprintf("token refresh failed: status %d", resp.StatusCode))
 	}
 
 	var tokenResp TokenResponse
 	if err := json.NewDecoder(resp.Body).Decode(&tokenResp); err != nil {
-		return nil, errors.NewInternal(fmt.Sprintf("failed to decode token response: %v", err))
+		return nil, fmt.Errorf(fmt.Sprintf("failed to decode token response: %v", err))
 	}
 
 	return &tokenResp, nil
@@ -395,9 +394,9 @@ func (s *Service) GetAccount(ctx context.Context, accountID string) (*OAuthAccou
 	var account OAuthAccount
 	if err := s.db.Where("id = ?", accountID).First(&account).Error; err != nil {
 		if err == gorm.ErrRecordNotFound {
-			return nil, errors.NewNotFound("OAuth account not found")
+			return nil, fmt.Errorf("OAuth account not found")
 		}
-		return nil, errors.NewInternal(fmt.Sprintf("failed to get account: %v", err))
+		return nil, fmt.Errorf(fmt.Sprintf("failed to get account: %v", err))
 	}
 
 	return &account, nil
@@ -407,7 +406,7 @@ func (s *Service) GetAccount(ctx context.Context, accountID string) (*OAuthAccou
 func (s *Service) ListAccounts(ctx context.Context, minerID string) ([]*OAuthAccount, error) {
 	var accounts []*OAuthAccount
 	if err := s.db.Where("miner_id = ?", minerID).Order("created_at DESC").Find(&accounts).Error; err != nil {
-		return nil, errors.NewInternal(fmt.Sprintf("failed to list accounts: %v", err))
+		return nil, fmt.Errorf(fmt.Sprintf("failed to list accounts: %v", err))
 	}
 
 	return accounts, nil
@@ -417,10 +416,10 @@ func (s *Service) ListAccounts(ctx context.Context, minerID string) ([]*OAuthAcc
 func (s *Service) DeleteAccount(ctx context.Context, minerID, accountID string) error {
 	result := s.db.Where("id = ? AND miner_id = ?", accountID, minerID).Delete(&OAuthAccount{})
 	if result.Error != nil {
-		return errors.NewInternal(fmt.Sprintf("failed to delete account: %v", result.Error))
+		return fmt.Errorf(fmt.Sprintf("failed to delete account: %v", result.Error))
 	}
 	if result.RowsAffected == 0 {
-		return errors.NewNotFound("OAuth account not found")
+		return fmt.Errorf("OAuth account not found")
 	}
 
 	// Also delete legacy record

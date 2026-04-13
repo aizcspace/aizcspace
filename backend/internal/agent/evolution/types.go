@@ -449,6 +449,10 @@ type EvolveConfig struct {
 	// Ratchet 评分权重
 	SuccessRateWeight float64 `json:"success_rate_weight"`
 	AvgScoreWeight    float64 `json:"avg_score_weight"`
+
+	// Circuit breaker 参数 (OpenHarness)
+	MaxConsecutiveFailures int `json:"max_consecutive_failures"` // 默认 3
+	MaxCompactionFailures  int `json:"max_compaction_failures"`  // 默认 3
 }
 
 // DefaultEvolveConfig 返回合理的默认配置
@@ -476,6 +480,8 @@ func DefaultEvolveConfig() EvolveConfig {
 		BifrostURL:               "http://gaas-bifrost:8080",
 		SuccessRateWeight:        0.6,
 		AvgScoreWeight:           0.4,
+		MaxConsecutiveFailures:   3,
+		MaxCompactionFailures:    3,
 	}
 }
 
