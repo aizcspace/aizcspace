@@ -7,7 +7,8 @@
  */
 
 import React, { useState, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { motion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -335,7 +336,7 @@ const ProjectInfo: React.FC<ProjectInfoProps> = ({ project, onEdit }) => {
 // ============================================
 const VideoDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
 
   const [activeTab, setActiveTab] = useState('preview');
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
@@ -356,7 +357,7 @@ const VideoDetail: React.FC = () => {
   const handleDelete = () => {
     if (project) {
       deleteMutation.mutate(project.id, {
-        onSuccess: () => navigate('/video'),
+        onSuccess: () => navigation.replace('/video'),
       });
     }
   };
@@ -385,7 +386,7 @@ const VideoDetail: React.FC = () => {
           <CardContent className="flex flex-col items-center justify-center py-20">
             <AlertCircle className="h-16 w-16 text-destructive mb-4" />
             <h3 className="text-xl font-semibold">项目不存在</h3>
-            <Button className="mt-4" onClick={() => navigate('/video')}>
+            <Button className="mt-4" onClick={() => navigation.replace('/video')}>
               返回列表
             </Button>
           </CardContent>
@@ -402,7 +403,7 @@ const VideoDetail: React.FC = () => {
       className="container mx-auto p-6 space-y-6"
     >
       {/* 返回按钮 */}
-      <Button variant="ghost" onClick={() => navigate('/video')} className="-ml-4">
+      <Button variant="ghost" onClick={() => navigation.push('/video')} className="-ml-4">
         <ArrowLeft className="h-4 w-4 mr-2" />
         返回列表
       </Button>

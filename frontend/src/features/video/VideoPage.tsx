@@ -7,7 +7,7 @@
  */
 
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { motion } from 'framer-motion';
 import {
   Film,
@@ -314,7 +314,7 @@ const Pagination: React.FC<PaginationProps> = ({
 // 主页面
 // ============================================
 const VideoPage: React.FC = () => {
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
 
   // 状态
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -344,11 +344,11 @@ const VideoPage: React.FC = () => {
 
   // 处理函数
   const handleCreateClick = () => {
-    navigate('/video/workbench?tab=projects&create=true');
+    navigation.push('/video/workbench?tab=projects&create=true');
   };
 
   const handleProjectClick = (project: VideoProject) => {
-    navigate(`/video/${project.id}`);
+    navigation.push(`/video/${project.id}`);
   };
 
   const toggleSortOrder = () => {

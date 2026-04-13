@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { Trophy, TrendingUp, Clock, DollarSign, Star, Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../../../../components/ui/card';
 import { Button } from '../../../../components/ui/button';
@@ -12,7 +12,7 @@ import { getMinerLeaderboard, LeaderboardEntry } from '../api/minerReputationApi
 export function MinerLeaderboardPage() {
   const { isZh } = useLanguage();
   const isVisible = usePageVisible();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [sortBy, setSortBy] = useState<'reputationScore' | 'successRate' | 'totalEarnings' | 'avgResponseTime'>('reputationScore');
@@ -69,7 +69,7 @@ export function MinerLeaderboardPage() {
 
   // 查看矿工详情
   const viewMinerDetails = (minerId: string) => {
-    navigate(`/console/miner/reputation/${minerId}`);
+    navigation.push(`/console/miner/reputation/${minerId}`);
   };
 
   if (isLoading) {

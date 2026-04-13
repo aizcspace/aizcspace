@@ -1,5 +1,5 @@
 import { ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { useAuthStore } from '../../../../stores/authStore';
 import { useLanguage } from '../../../../context/LanguageContext';
 import { MinerLayout } from './MinerLayout';
@@ -10,7 +10,7 @@ interface MinerPageWrapperProps {
 
 export function MinerPageWrapper({ children }: MinerPageWrapperProps) {
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const { user } = useAuthStore();
 
   if (!user) {
@@ -19,7 +19,7 @@ export function MinerPageWrapper({ children }: MinerPageWrapperProps) {
         <div className="text-center">
           <p className="text-slate-600 mb-4">{isZh ? '请先登录' : 'Please login first'}</p>
           <button
-            onClick={() => navigate('/login')}
+            onClick={() => navigation.replace('/login')}
             className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
           >
             {isZh ? '去登录' : 'Login'}

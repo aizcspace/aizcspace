@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { useLanguage } from '../../../context/LanguageContext';
 import { useAuthStore } from '../../../stores/authStore';
 import { MinerLayout } from './components/MinerLayout';
@@ -16,7 +16,7 @@ const GlassCard = ({ children, className = '' }: { children: React.ReactNode; cl
 
 export default function MinerConsolePage() {
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const { user } = useAuthStore();
 
   if (!user) {
@@ -38,7 +38,7 @@ export default function MinerConsolePage() {
               {isZh ? '请先登录以访问矿工控制台' : 'Please login to access the miner console'}
             </p>
             <motion.button
-              onClick={() => navigate('/login')}
+              onClick={() => navigation.replace('/login')}
               className="inline-flex items-center gap-2 px-8 py-3 rounded-xl bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 text-white font-semibold shadow-lg shadow-purple-500/25 hover:shadow-xl transition-all"
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}

@@ -7,7 +7,7 @@
  */
 
 import React, { useState, useRef, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Upload,
@@ -152,7 +152,7 @@ const UploadFileItem: React.FC<UploadFileItemProps> = ({
 // 主页面
 // ============================================
 const VideoUpload: React.FC = () => {
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // 状态
@@ -265,7 +265,7 @@ const VideoUpload: React.FC = () => {
 
       // 导航到项目详情
       setTimeout(() => {
-        navigate(`/video/${project.id}`);
+        navigation.replace(`/video/${project.id}`);
       }, 1000);
     } catch (error) {
       console.error('Failed to create project:', error);
@@ -283,7 +283,7 @@ const VideoUpload: React.FC = () => {
       className="container mx-auto p-6 max-w-4xl"
     >
       {/* 返回按钮 */}
-      <Button variant="ghost" onClick={() => navigate('/video')} className="-ml-4 mb-6">
+      <Button variant="ghost" onClick={() => navigation.push('/video')} className="-ml-4 mb-6">
         <ArrowLeft className="h-4 w-4 mr-2" />
         返回列表
       </Button>
@@ -478,7 +478,7 @@ const VideoUpload: React.FC = () => {
 
         {/* 操作按钮 */}
         <div className="flex justify-end gap-4">
-          <Button variant="outline" onClick={() => navigate('/video')}>
+          <Button variant="outline" onClick={() => navigation.push('/video')}>
             取消
           </Button>
           <Button

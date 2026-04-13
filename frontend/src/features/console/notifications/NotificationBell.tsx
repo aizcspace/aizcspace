@@ -5,7 +5,7 @@
 
 import React from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { usePageVisible } from '@/hooks/usePageVisible';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -42,7 +42,7 @@ import {
 const POLL_INTERVAL = 5000;
 
 export function NotificationBell() {
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const isVisible = usePageVisible();
   const queryClient = useQueryClient();
 
@@ -89,7 +89,7 @@ export function NotificationBell() {
       markReadMutation.mutate(n.id);
     }
     if (n.action_url) {
-      navigate(n.action_url);
+      navigation.push(n.action_url);
     }
   };
 
@@ -169,7 +169,7 @@ export function NotificationBell() {
 
         <DropdownMenuItem
           className="justify-center py-3 text-blue-400 hover:text-blue-300 focus:bg-white/5 cursor-pointer"
-          onClick={() => navigate('/console/notifications')}
+          onClick={() => navigation.push('/console/notifications')}
         >
           <ExternalLink className="h-4 w-4 mr-2" />
           查看全部通知

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useAuthStore } from '../../../../stores/authStore';
 import { useQuery } from '@tanstack/react-query';
 import { getUserInfo, getUserToken } from '../api/cliproxyApiClient';
@@ -119,7 +119,6 @@ const QuickActionCard = ({ title, description, icon, path, color }: {
 );
 
 export function MinerDashboard() {
-  const navigate = useNavigate();
   const { user } = useAuthStore();
 
   // 使用 React Query 获取用户信息

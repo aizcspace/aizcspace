@@ -5,7 +5,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import {
   MessageSquare,
   Search,
@@ -28,7 +28,7 @@ const API_BASE = '/api/v1/community';
 
 export function CommunityPage() {
   const { toast } = useToast();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const [activeTab, setActiveTab] = useState('discussions');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -83,11 +83,11 @@ export function CommunityPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => navigate('/community/search')}>
+          <Button variant="outline" onClick={() => navigation.push('/community/search')}>
             <Search className="h-4 w-4 mr-2" />
             搜索
           </Button>
-          <Button onClick={() => navigate('/community/new')}>
+          <Button onClick={() => navigation.push('/community/new')}>
             <Plus className="h-4 w-4 mr-2" />
             发起讨论
           </Button>
@@ -185,7 +185,7 @@ export function CommunityPage() {
                   <div
                     key={i}
                     className="flex items-start gap-4 p-4 border rounded-lg hover:bg-muted/50 cursor-pointer"
-                    onClick={() => navigate(`/community/discussion/${i}`)}
+                    onClick={() => navigation.push(`/community/discussion/${i}`)}
                   >
                     <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
                       <MessageSquare className="h-5 w-5 text-primary" />

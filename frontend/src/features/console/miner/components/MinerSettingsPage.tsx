@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { Plus, Settings, Trash2, RefreshCw, Power, CheckCircle, AlertCircle, XCircle, DollarSign, Sliders, ArrowLeft, Zap, Activity, Eye, EyeOff, Copy, Rocket, Shield, BarChart3, Cpu, Sparkles } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../../../components/ui/card';
 import { Button } from '../../../../components/ui/button';
@@ -57,7 +57,7 @@ const StatCard = ({ title, value, icon, accent, index }: {
 
 export function MinerSettingsPage() {
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [showAddModal, setShowAddModal] = useState(false);
@@ -202,7 +202,7 @@ export function MinerSettingsPage() {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => navigate(-1)}
+                  onClick={() => navigation.back()}
                   className="rounded-xl border-white/10 bg-white/5 hover:bg-white/10 text-gray-300"
                 >
                   <ArrowLeft className="w-4 h-4 mr-2" />

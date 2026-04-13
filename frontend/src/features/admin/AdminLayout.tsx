@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import {
   LayoutDashboard,
   Workflow,
@@ -68,7 +69,7 @@ export function AdminLayout() {
   const { isZh, setLanguage } = useLanguage();
   const { user, logout } = useAuth();
   const location = useLocation();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
@@ -81,7 +82,7 @@ export function AdminLayout() {
 
   const handleLogout = () => {
     logout();
-    navigate('/auth/login');
+    navigation.replace('/auth/login');
   };
   // 栏目标题与简介映射
   const sectionMeta: Array<{ match: (p: string) => boolean; titleZh: string; titleEn: string; descZh: string; descEn: string }> = [
@@ -111,7 +112,7 @@ export function AdminLayout() {
       <Button
         variant={isActive ? 'secondary' : 'ghost'}
         onClick={() => {
-          navigate(item.href);
+          navigation.push(item.href);
           setSidebarOpen(false);
         }}
         className={`w-full h-10 transition-all duration-200 ${
@@ -353,15 +354,15 @@ export function AdminLayout() {
                     </div>
                   </div>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => navigate('/admin/profile')}>
+                  <DropdownMenuItem onClick={() => navigation.push('/admin/profile')}>
                     <User className="mr-2 h-4 w-4" />
                     <span>{isZh ? '个人资料' : 'Personal Profile'}</span>
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => navigate('/admin/settings')}>
+                  <DropdownMenuItem onClick={() => navigation.push('/admin/settings')}>
                     <Settings className="mr-2 h-4 w-4" />
                     <span>{isZh ? '系统设置' : 'System Settings'}</span>
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => navigate('/admin/security')}>
+                  <DropdownMenuItem onClick={() => navigation.push('/admin/security')}>
                     <Shield className="mr-2 h-4 w-4" />
                     <span>{isZh ? '安全设置' : 'Security Settings'}</span>
                   </DropdownMenuItem>

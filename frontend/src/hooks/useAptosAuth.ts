@@ -1,12 +1,12 @@
 import { useState, useCallback } from 'react';
 import { useWallet } from '@aptos-labs/wallet-adapter-react';
 import { toast } from 'sonner';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 
 export function useAptosAuth() {
   const { account, signMessage, connected, connect, disconnect } = useWallet();
   const [loading, setLoading] = useState(false);
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
 
   const loginWithAptos = useCallback(async () => {
     if (!connected || !account) {
@@ -59,7 +59,7 @@ export function useAptosAuth() {
       console.log('✅ APTOS登录成功:', user);
 
       // 跳转到矿工控制台
-      navigate('/miner/dashboard');
+      navigation.push('/miner/dashboard');
       return true;
 
     } catch (error: any) {
@@ -80,7 +80,7 @@ export function useAptosAuth() {
         credentials: 'include'
       });
       toast.success('已退出登录');
-      navigate('/login');
+      navigation.replace('/login');
     } catch (error) {
       console.error('退出登录失败:', error);
     }

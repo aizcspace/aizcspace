@@ -1,12 +1,12 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { Server, ArrowRight, AlertTriangle, Container } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { MinerLayout } from '../components/MinerLayout';
 
 export default function MinerVMsPage() {
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
 
   return (
     <MinerLayout>
@@ -44,12 +44,12 @@ export default function MinerVMsPage() {
             </div>
 
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
-              <Button onClick={() => navigate('/console/miner/pods')}>
+              <Button onClick={() => navigation.push('/console/miner/pods')}>
                 <Container className="w-4 h-4 mr-2" />
                 前往 POD 管理
                 <ArrowRight className="w-4 h-4 ml-2" />
               </Button>
-              <Button variant="outline" onClick={() => navigate('/console/miner/create-pod')}>
+              <Button variant="outline" onClick={() => navigation.push('/console/miner/create-pod')}>
                 创建新 POD
               </Button>
             </div>

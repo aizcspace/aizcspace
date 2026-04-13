@@ -1,5 +1,6 @@
 import { ReactNode } from 'react';
-import { NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { motion } from 'framer-motion';
 import {
   LayoutDashboard,
@@ -48,7 +49,7 @@ const GlassCard = ({ children, className = '' }: { children: ReactNode; classNam
 );
 
 export function MinerLayout({ children }: MinerLayoutProps) {
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const location = useLocation();
   const { user } = useAuthStore();
   const { isZh } = useLanguage();
@@ -148,7 +149,7 @@ export function MinerLayout({ children }: MinerLayoutProps) {
         <div className="px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-4">
             <motion.button
-              onClick={() => navigate('/console/ai-model-market')}
+              onClick={() => navigation.push('/console/ai-model-market')}
               className="flex items-center gap-2 px-4 py-2 rounded-xl text-gray-300 hover:text-white hover:bg-white/10 transition-all"
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
