@@ -226,6 +226,133 @@ GET    /api/v1/agents/:agent_id/evolution/memory        记忆图
 
 ---
 
+## Multica 借鉴: 本地 Daemon + 云端任务队列的闭环架构
+
+> 基于 [Multica](references/multica/) 的 AI-native 任务管理平台架构，优化 GAAS 的前后端跨平台复用、实时通信和 AIZC Coder 运行时模型
+
+### 核心借鉴思路
+
+Multica 是首个将 **本地 Daemon 运行时** 与 **云端任务队列** 深度结合的 AI 任务管理平台：
+1. **Internal Packages 模式** — `packages/core/` (headless) + `packages/ui/` (纯 UI) + `packages/views/` (共享页面)，raw `.ts/.tsx` 导出，实现 Web/Desktop 零预编译复用
+2. **严格状态管理分层** — TanStack Query 独占服务端状态，Zustand 独占客户端状态，WebSocket 仅用于 query invalidation
+3. **Workspace 级 WS Hub** — `gorilla/websocket` 房间隔离，支持 cookie auth (web) + first-message token auth (desktop/CLI)
+4. **内存事件总线** — `server/internal/events/bus.go` 提供同步 pub/sub，后端模块间解耦通信
+5. **Daemon 运行时模型** — 本地 Daemon 轮询云端 `ClaimTask`，心跳保活，workdir 复用，支持 `PriorSessionID` 会话恢复
+6. **Skills 系统** — `SKILL.md` + 附属文件的标准定义，支持从 `clawhub.ai` / `skills.sh` 导入，文件浏览器式编辑器
+7. **Task Message Streaming** — Daemon 将 text/thinking/tool_use/tool_result/error 消息流批量上报，云端 WS 推送到前端
+8. **sqlc 类型安全数据库** — 从 SQL 生成 Go repository 代码，与 ORM 形成互补参考
+
+### 引入 GAAS 的五大增强
+
+#### 1. 跨平台 Internal Packages 架构
+
+将 GAAS 前端从单一的 `frontend/` 演进为 monorepo 共享包架构：
+
+```
+packages/
+├── core/          # Headless 业务逻辑 (zero react-dom, zero next/*)
+│   ├── platform/  # CoreProvider + NavigationAdapter 平台桥接
+│   ├── stores/    # Zustand stores (auth, workspace, filters)
+│   ├── queries/   # TanStack Query keys + queryOptions 工厂
+│   └── api/       # API client + types
+├── ui/            # 纯 UI 组件 (zero business logic)
+│   └── components/ui/
+└── views/         # 共享业务页面 (zero next/*, zero react-router-dom)
+    ├── console/
+    ├── skills/
+    └── workflow/
+```
+
+**平台桥接**:
+```typescript
+// packages/core/platform/core-provider.tsx
+export function CoreProvider({ children, navigationAdapter }) {
+  const queryClient = useQueryClient();
+  // 初始化 API client、auth store、workspace store、WS 连接
+  return <ProviderContext value={{ navigationAdapter, queryClient }}>{children}</ProviderContext>;
+}
+```
+
+#### 2. 强制状态管理职责分离
+
+**Hard Rules**:
+- **TanStack Query 独占服务端状态** — issues, workspaces, skills, 任何 API 数据必须进 Query Cache
+- **Zustand 独占客户端状态** — UI 选择、filters、drafts、modal 状态
+- **WebSocket 仅用于 query invalidation** — 绝不直接写入 store，保证缓存为唯一数据源
+- **Workspace-scoped queries 必须 key on `wsId`** — 切换 workspace 时缓存自动切换
+
+```typescript
+// Query Keys 工厂模式
+export const skillKeys = {
+  all: ['skills'] as const,
+  lists: (wsId: string) => [...skillKeys.all, 'list', wsId] as const,
+  detail: (wsId: string, id: string) => [...skillKeys.all, 'detail', wsId, id] as const,
+};
+```
+
+#### 3. Workspace 级 WebSocket Hub
+
+在 backend 引入 workspace 房间隔离的 WS Hub：
+
+```go
+// backend/internal/realtime/hub.go
+type Hub struct {
+    rooms      map[string]map[*Client]bool // workspaceID -> clients
+    broadcast  chan []byte
+    register   chan *Client
+    unregister chan *Client
+    mu         sync.RWMutex
+}
+```
+
+**双认证模式**:
+- Web 客户端: Cookie JWT 认证，升级前验证
+- Desktop/CLI 客户端: 先升级连接，再通过首条 WebSocket 消息携带 token 认证
+
+**应用场景**:
+- AIZC Coder 会话流实时推送
+- 工作流执行状态实时广播
+- 矿工中心任务进度推送
+
+#### 4. Daemon 运行时模型 (AIZC Coder 演进方向)
+
+将 AIZC Coder 从 "云端 K8S Pod 管理" 演进为 **"本地 Daemon + 云端任务队列"**：
+
+```
+用户请求 → 云端 Task Queue → Daemon 轮询 ClaimTask → 本地执行 → 消息流上报 → WS 推送前端
+```
+
+**关键设计**:
+- **心跳保活**: Daemon 周期性 `ReportHeartbeat`，云端标记在线状态
+- **workdir 复用**: 同一 workspace 的任务在相同工作目录执行，支持上下文连续性
+- **会话恢复**: `PriorSessionID` 机制，Daemon 重启后恢复未完成的任务会话
+- **多消息类型**: text / thinking / tool_use / tool_result / error，批量上报减少网络往返
+
+#### 5. sqlc 作为数据库层参考
+
+Multica 使用 `sqlc` 从 SQL 生成类型安全的 Go repository 代码。GAAS backend 当前以 GORM 为主，但在以下场景可引入 sqlc：
+- 复杂查询（多表 JOIN、CTE、窗口函数）
+- 性能敏感路径（任务队列、实时事件）
+- 需要精确 SQL 控制的模块（矿工中心账单、AIZC 会话日志）
+
+```bash
+# 生成 sqlc 代码
+cd backend && sqlc generate
+```
+
+### 新增参考关联
+
+| 参考项目 | 借鉴内容 | 应用位置 |
+|---------|---------|---------|
+| **Multica Internal Packages** | 跨平台包复用模式 | `frontend/` / `frontend-desktop/` / `packages/*` |
+| **Multica WS Hub** | Workspace 房间隔离 + 双认证 | `backend/internal/realtime/` |
+| **Multica Event Bus** | 内存同步 pub/sub | `backend/internal/events/` |
+| **Multica Daemon** | 本地 Daemon + 云端任务队列 | `aizc/daemon/`, `backend/internal/aizc/` |
+| **Multica Skills Editor** | 文件浏览器式技能编辑器 | `frontend/src/features/console/skills/` |
+| **Multica sqlc** | 类型安全数据库代码生成 | `backend/sqlc/` |
+
+---
+
 ## Hermes-Agent 借鉴: AIZC Coder + 云端 Agent 学习闭环
 
 > 基于 [NousResearch Hermes Agent](references/hermes-agent/) 的闭环学习思路，优化 AIZC Coder 和云端 Agent 架构

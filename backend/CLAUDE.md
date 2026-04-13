@@ -63,6 +63,65 @@
   - 核心文件: `nats.go` - NATS 客户端
   - 用途: 消息队列
 
+### Multica 架构借鉴 ⭐⭐⭐
+
+- **Multica**: `../references/multica/`
+  - 核心文件: `server/internal/realtime/hub.go` - WebSocket Hub (workspace 房间隔离)
+  - 核心文件: `server/internal/events/bus.go` - 内存同步事件总线
+  - 核心文件: `server/internal/handler/daemon.go` - Daemon 任务生命周期
+  - 核心文件: `server/internal/daemon/daemon.go` - 本地 Daemon 轮询 + 心跳
+  - 核心文件: `server/pkg/db/queries/` - sqlc 类型安全数据库代码
+  - 用途:
+    - WebSocket 实时通信与房间隔离
+    - 后端模块间解耦通信 (Event Bus)
+    - Daemon + 云端任务队列模式 (AIZC Coder 演进)
+    - sqlc 复杂查询代码生成 (与 GORM 互补)
+
+**WebSocket Hub 设计**:
+```go
+// backend/internal/realtime/hub.go (参考 Multica)
+type Hub struct {
+    rooms      map[string]map[*Client]bool // workspaceID -> clients
+    broadcast  chan []byte
+    register   chan *Client
+    unregister chan *Client
+    mu         sync.RWMutex
+}
+
+// 双认证模式
+// 1. Cookie auth (web 客户端) - 升级前验证
+// 2. First-message token auth (desktop/CLI) - 升级后首条消息验证
+```
+
+**内存事件总线**:
+```go
+// backend/internal/events/bus.go (参考 Multica)
+type Bus struct {
+    mu     sync.RWMutex
+    subs   map[string][]chan Event
+}
+
+func (b *Bus) Publish(topic string, evt Event) {
+    b.mu.RLock()
+    defer b.mu.RUnlock()
+    for _, ch := range b.subs[topic] {
+        ch <- evt
+    }
+}
+```
+
+**sqlc 代码生成**:
+```go
+// backend/sqlc/ (参考 Multica，与 GORM 互补)
+// queries/workspaces.sql
+-- name: GetWorkspaceByID :one
+SELECT * FROM workspaces WHERE id = $1 LIMIT 1;
+
+// 自动生成代码
+// workspaces.sql.go
+func (q *Queries) GetWorkspaceByID(ctx context.Context, id uuid.UUID) (Workspace, error) { ... }
+```
+
 ### 架构对比
 
 **Gin 架构**:
