@@ -103,12 +103,13 @@ export function ModelDetailPage() {
   const { data: preference } = useQuery({
     queryKey: ['model-preference'],
     queryFn: () => getModelPreference({ preference_type: 'default' }),
-    onSuccess: (data) => {
-      if (data && data.model_id === modelId) {
-        setIsModelSelected(true);
-      }
-    },
   });
+
+  useEffect(() => {
+    if (preference && preference.model_id === modelId) {
+      setIsModelSelected(true);
+    }
+  }, [preference, modelId]);
 
   // 保存模型偏好的mutation
   const savePreferenceMutation = useMutation({

@@ -36,7 +36,7 @@ export function ProjectReviewListPage() {
       // 懒加载每个项目的质押状态（不影响主列表渲染）
       try {
         const results = await Promise.allSettled(
-          list.map((p: any) => apiClient.get(`/v2/projects/${encodeURIComponent(p.id)}/staking-status`).then(r => ({ id: p.id, data: r?.data })))
+          list.map((p: any) => apiClient.get<any>(`/v2/projects/${encodeURIComponent(p.id)}/staking-status`).then(r => ({ id: p.id, data: r?.data })))
         );
         const map: Record<string, any> = {};
         for (const r of results) {

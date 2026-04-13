@@ -195,7 +195,7 @@ export interface VMActionRequest {
 
 // 获取部署概览
 export async function getDeployOverview(): Promise<DeployOverviewData> {
-  const { data } = await apiClient.get('/v2/deploy/overview');
+  const data = await apiClient.get<DeployOverviewData>('/v2/deploy/overview');
   return data;
 }
 
@@ -206,25 +206,25 @@ export async function getVMs(params?: {
   namespace?: string;
   status?: string;
 }): Promise<{ items: HarvestVM[]; total: number }> {
-  const { data } = await apiClient.get('/v2/deploy/vms', params);
+  const data = await apiClient.get<{ items: HarvestVM[]; total: number }>('/v2/deploy/vms', params);
   return data;
 }
 
 // 获取虚拟机详情
 export async function getVMDetail(id: string, namespace: string): Promise<HarvestVM> {
-  const { data } = await apiClient.get(`/v2/deploy/vms/${namespace}/${id}`);
+  const data = await apiClient.get<HarvestVM>(`/v2/deploy/vms/${namespace}/${id}`);
   return data;
 }
 
 // 创建虚拟机
 export async function createVM(vm: CreateVMRequest): Promise<HarvestVM> {
-  const { data } = await apiClient.post('/v2/deploy/vms', vm);
+  const data = await apiClient.post<HarvestVM>('/v2/deploy/vms', vm);
   return data;
 }
 
 // 更新虚拟机
 export async function updateVM(id: string, namespace: string, updates: Partial<CreateVMRequest>): Promise<HarvestVM> {
-  const { data } = await apiClient.put(`/v2/deploy/vms/${namespace}/${id}`, updates);
+  const data = await apiClient.put<HarvestVM>(`/v2/deploy/vms/${namespace}/${id}`, updates);
   return data;
 }
 
@@ -244,7 +244,7 @@ export async function getVolumes(params?: {
   per_page?: number;
   namespace?: string;
 }): Promise<{ items: HarvestVolume[]; total: number }> {
-  const { data } = await apiClient.get('/v2/deploy/volumes', params);
+  const data = await apiClient.get<{ items: HarvestVolume[]; total: number }>('/v2/deploy/volumes', params);
   return data;
 }
 

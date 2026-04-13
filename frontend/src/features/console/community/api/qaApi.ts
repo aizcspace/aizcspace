@@ -54,8 +54,8 @@ export async function getQuestions(params?: {
   page?: number;
   limit?: number;
 }): Promise<{ questions: Question[]; total: number }> {
-  const response = await apiClient.get('/v2/community/questions', { params });
-  return response.data || { questions: [], total: 0 };
+  const response = await apiClient.get<{ questions: Question[]; total: number }>('/v2/community/questions', params);
+  return response || { questions: [], total: 0 };
 }
 
 // 创建问题
@@ -66,14 +66,14 @@ export async function createQuestion(data: {
   tags: string[];
   priority?: string;
 }): Promise<{ id: string }> {
-  const response = await apiClient.post('/v2/community/questions', data);
-  return response.data;
+  const response = await apiClient.post<{ id: string }>('/v2/community/questions', data);
+  return response;
 }
 
 // 获取问题详情
 export async function getQuestion(id: string): Promise<Question> {
-  const response = await apiClient.get(`/v2/community/questions/${id}`);
-  return response.data;
+  const response = await apiClient.get<Question>(`/v2/community/questions/${id}`);
+  return response;
 }
 
 // 获取问题的答案列表
@@ -82,24 +82,24 @@ export async function getAnswers(questionId: string, params?: {
   page?: number;
   limit?: number;
 }): Promise<{ answers: Answer[]; total: number }> {
-  const response = await apiClient.get(`/v2/community/questions/${questionId}/answers`, { params });
-  return response.data || { answers: [], total: 0 };
+  const response = await apiClient.get<{ answers: Answer[]; total: number }>(`/v2/community/questions/${questionId}/answers`, params);
+  return response || { answers: [], total: 0 };
 }
 
 // 创建答案
 export async function createAnswer(questionId: string, content: string): Promise<{ id: string }> {
-  const response = await apiClient.post(`/v2/community/questions/${questionId}/answers`, { content });
-  return response.data;
+  const response = await apiClient.post<{ id: string }>(`/v2/community/questions/${questionId}/answers`, { content });
+  return response;
 }
 
 // 点赞问题
 export async function likeQuestion(id: string): Promise<void> {
-  await apiClient.post(`/v2/community/questions/${id}/like`);
+  await apiClient.post(`/v2/community/questions/${id}/like`, undefined);
 }
 
 // 点赞答案
 export async function likeAnswer(answerId: string): Promise<void> {
-  await apiClient.post(`/v2/community/answers/${answerId}/like`);
+  await apiClient.post(`/v2/community/answers/${answerId}/like`, undefined);
 }
 
 // 接受答案

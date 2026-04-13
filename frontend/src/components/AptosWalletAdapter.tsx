@@ -25,7 +25,7 @@ const AptosWalletAdapter: React.FC = () => {
       // 连接到全局状态
       connect(account.address.toString(), network.name, '0', wallet?.name);
       // 触发余额和同步
-      fetchBalanceAndSync(account.address);
+      fetchBalanceAndSync(account.address.toString());
     } else {
       console.log('❌ Aptos Wallet Disconnected');
       disconnect();

@@ -49,8 +49,8 @@ export async function getEvents(params?: {
   page?: number;
   limit?: number;
 }): Promise<{ events: Event[]; total: number }> {
-  const response = await apiClient.get('/v2/community/events', { params });
-  return response.data || { events: [], total: 0 };
+  const response = await apiClient.get<{ events: Event[]; total: number }>('/v2/community/events', params);
+  return response || { events: [], total: 0 };
 }
 
 // 创建活动
@@ -65,19 +65,19 @@ export async function createEvent(data: {
   tags?: string[];
   imageUrl?: string;
 }): Promise<{ id: string }> {
-  const response = await apiClient.post('/v2/community/events', data);
-  return response.data;
+  const response = await apiClient.post<{ id: string }>('/v2/community/events', data);
+  return response;
 }
 
 // 获取活动详情
 export async function getEvent(id: string): Promise<Event> {
-  const response = await apiClient.get(`/v2/community/events/${id}`);
-  return response.data;
+  const response = await apiClient.get<Event>(`/v2/community/events/${id}`);
+  return response;
 }
 
 // 报名活动
 export async function registerEvent(id: string): Promise<void> {
-  await apiClient.post(`/v2/community/events/${id}/register`);
+  await apiClient.post(`/v2/community/events/${id}/register`, undefined);
 }
 
 // 取消报名
@@ -87,10 +87,10 @@ export async function unregisterEvent(id: string): Promise<void> {
 
 // 点赞活动
 export async function likeEvent(id: string): Promise<void> {
-  await apiClient.post(`/v2/community/events/${id}/like`);
+  await apiClient.post(`/v2/community/events/${id}/like`, undefined);
 }
 
 // 收藏活动
 export async function bookmarkEvent(id: string): Promise<void> {
-  await apiClient.post(`/v2/community/events/${id}/bookmark`);
+  await apiClient.post(`/v2/community/events/${id}/bookmark`, undefined);
 }

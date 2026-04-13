@@ -89,7 +89,7 @@ export async function createPost(data: {
 
 // 点赞帖子
 export async function likePost(postId: string): Promise<void> {
-  await apiClient.post(`/v2/community/posts/${postId}/like`);
+  await apiClient.post(`/v2/community/posts/${postId}/like`, undefined);
 }
 
 // 取消点赞
@@ -99,7 +99,7 @@ export async function unlikePost(postId: string): Promise<void> {
 
 // 收藏帖子
 export async function bookmarkPost(postId: string): Promise<void> {
-  await apiClient.post(`/v2/community/posts/${postId}/bookmark`);
+  await apiClient.post(`/v2/community/posts/${postId}/bookmark`, undefined);
 }
 
 // 取消收藏
@@ -109,7 +109,7 @@ export async function unbookmarkPost(postId: string): Promise<void> {
 
 // 增加浏览量
 export async function incrementPostView(postId: string): Promise<void> {
-  await apiClient.post(`/v2/community/posts/${postId}/view`);
+  await apiClient.post(`/v2/community/posts/${postId}/view`, undefined);
 }
 
 // 获取项目论坛列表

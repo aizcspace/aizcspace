@@ -40,7 +40,7 @@ export interface OracleSyncRecord {
 // 获取所有模型的预言机价格
 export async function getOraclePrices(): Promise<OraclePrice[]> {
   try {
-    const { data } = await apiClient.get('/v2/oracle/prices');
+    const data = await apiClient.get<OraclePrice[]>('/v2/oracle/prices');
     return data || [];
   } catch (error) {
     console.error('[Oracle API] Error fetching prices:', error);
@@ -51,7 +51,7 @@ export async function getOraclePrices(): Promise<OraclePrice[]> {
 // 获取指定模型的预言机价格
 export async function getOraclePriceByModelId(modelId: string): Promise<OraclePrice | null> {
   try {
-    const { data } = await apiClient.get(`/v2/oracle/prices/${encodeURIComponent(modelId)}`);
+    const data = await apiClient.get<OraclePrice>(`/v2/oracle/prices/${encodeURIComponent(modelId)}`);
     return data || null;
   } catch (error) {
     console.error('[Oracle API] Error fetching price by model ID:', error);
@@ -62,7 +62,7 @@ export async function getOraclePriceByModelId(modelId: string): Promise<OraclePr
 // 获取预言机配置
 export async function getOracleConfig(): Promise<OracleConfig | null> {
   try {
-    const { data } = await apiClient.get('/v2/oracle/config');
+    const data = await apiClient.get<OracleConfig>('/v2/oracle/config');
     return data || null;
   } catch (error) {
     console.error('[Oracle API] Error fetching config:', error);
@@ -73,7 +73,7 @@ export async function getOracleConfig(): Promise<OracleConfig | null> {
 // 获取预言机数据源状态
 export async function getOracleDataSources(): Promise<OracleDataSource[]> {
   try {
-    const { data } = await apiClient.get('/v2/oracle/sources');
+    const data = await apiClient.get<OracleDataSource[]>('/v2/oracle/sources');
     return data || [];
   } catch (error) {
     console.error('[Oracle API] Error fetching data sources:', error);
@@ -92,7 +92,7 @@ export async function getOracleSyncHistory(params?: {
     if (params?.offset) queryParams.append('offset', params.offset.toString());
 
     const url = `/v2/oracle/sync-history${queryParams.toString() ? `?${queryParams.toString()}` : ''}`;
-    const { data } = await apiClient.get(url);
+    const data = await apiClient.get<OracleSyncRecord[]>(url);
     return data || [];
   } catch (error) {
     console.error('[Oracle API] Error fetching sync history:', error);

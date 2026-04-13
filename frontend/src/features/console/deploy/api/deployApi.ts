@@ -151,7 +151,7 @@ export interface CostResponse {
 
 // 获取部署概览
 export async function getDeployOverview(): Promise<OverviewData> {
-  const { data } = await apiClient.get('/v2/deploy/overview');
+  const data = await apiClient.get<OverviewData>('/v2/deploy/overview');
   return data;
 }
 
@@ -160,19 +160,19 @@ export async function getClusters(params?: {
   page?: number;
   per_page?: number;
 }): Promise<ClusterListResponse> {
-  const { data } = await apiClient.get('/v2/deploy/clusters', params);
+  const data = await apiClient.get<ClusterListResponse>('/v2/deploy/clusters', params);
   return data;
 }
 
 // 创建集群
 export async function createCluster(cluster: CreateClusterRequest): Promise<Cluster> {
-  const { data } = await apiClient.post('/v2/deploy/clusters', cluster);
+  const data = await apiClient.post<Cluster>('/v2/deploy/clusters', cluster);
   return data;
 }
 
 // 更新集群
 export async function updateCluster(id: string, updates: Partial<CreateClusterRequest>): Promise<Cluster> {
-  const { data } = await apiClient.put(`/v2/deploy/clusters/${id}`, updates);
+  const data = await apiClient.put<Cluster>(`/v2/deploy/clusters/${id}`, updates);
   return data;
 }
 
@@ -186,19 +186,19 @@ export async function getApplications(params?: {
   page?: number;
   per_page?: number;
 }): Promise<ApplicationListResponse> {
-  const { data } = await apiClient.get('/v2/deploy/applications', params);
+  const data = await apiClient.get<ApplicationListResponse>('/v2/deploy/applications', params);
   return data;
 }
 
 // 部署应用
 export async function deployApplication(app: CreateApplicationRequest): Promise<Application> {
-  const { data } = await apiClient.post('/v2/deploy/applications', app);
+  const data = await apiClient.post<Application>('/v2/deploy/applications', app);
   return data;
 }
 
 // 获取资源使用情况
 export async function getResourceUsage(): Promise<ResourceUsage> {
-  const { data } = await apiClient.get('/v2/deploy/resources');
+  const data = await apiClient.get<ResourceUsage>('/v2/deploy/resources');
   return data;
 }
 
@@ -208,7 +208,7 @@ export async function getCostTrends(params?: {
   from?: string;
   to?: string;
 }): Promise<CostResponse> {
-  const { data } = await apiClient.get('/v2/deploy/costs', params);
+  const data = await apiClient.get<CostResponse>('/v2/deploy/costs', params);
   return data;
 }
 

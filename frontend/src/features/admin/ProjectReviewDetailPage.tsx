@@ -24,10 +24,10 @@ export function ProjectReviewDetailPage() {
   useEffect(() => {
     (async () => {
       try {
-        const detail = await apiClient.get(`/v2/projects/${encodeURIComponent(id)}`);
+        const detail = await apiClient.get<any>(`/v2/projects/${encodeURIComponent(id)}`);
         setData(detail.data || detail);
         try {
-          const r = await apiClient.get(`/v2/projects/${encodeURIComponent(id)}/runtime`);
+          const r = await apiClient.get<any>(`/v2/projects/${encodeURIComponent(id)}/runtime`);
           setRuntime(r.data?.runtime || null);
         } catch {
           setRuntime(null);
@@ -106,7 +106,7 @@ export function ProjectReviewDetailPage() {
             {!!data?.openhands_runtime_id && (
               <Button size="sm" variant="outline" onClick={async()=>{
                 try {
-                  const r = await apiClient.get(`/v2/projects/${encodeURIComponent(id)}/runtime`);
+                  const r = await apiClient.get<any>(`/v2/projects/${encodeURIComponent(id)}/runtime`);
                   setRuntime(r.data?.runtime||null);
                 } catch {
                   console.error('Failed to refresh runtime');
@@ -125,7 +125,7 @@ export function ProjectReviewDetailPage() {
               <Button size="sm" onClick={async()=>{
                 try {
                   const body = { workflowName: wfName||'build-and-test', input: { repo_url: data?.gitlab_repo_url, branch: data?.default_branch||'main', project_id: data?.id } };
-                  const resp = await apiClient.post('/v2/integrations/hatchet/workflow-runs/trigger', body);
+                  const resp = await apiClient.post<any>('/v2/integrations/hatchet/workflow-runs/trigger', body);
                   alert((isZh?'已触发：':'Triggered: ')+JSON.stringify(resp.data||{},null,2));
                 } catch(e:any) {
                   alert(e?.message||'failed');

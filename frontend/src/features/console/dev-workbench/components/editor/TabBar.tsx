@@ -14,7 +14,7 @@ export function TabBar() {
 
   return (
     <div className="flex items-center border-b border-slate-800 bg-slate-900/50 overflow-x-auto">
-      <ScrollArea className="flex-1" orientation="horizontal">
+      <ScrollArea className="flex-1">
         <div className="flex">
           {openFiles.map((file) => {
             const isActive = file.id === activeFileId;

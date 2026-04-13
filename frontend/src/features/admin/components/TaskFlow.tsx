@@ -76,7 +76,7 @@ export function TaskFlow({ steps }: TaskFlowProps) {
                     </Badge>
                     {step.timestamp && (
                       <span className="text-xs text-gray-500">
-                        {formatRelativeTime(step.timestamp, isZh)}
+                        {formatRelativeTime(step.timestamp)}
                       </span>
                     )}
                   </div>

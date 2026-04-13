@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
   GitBranch,
-  GitCommit,
+  GitCommit as GitCommitIcon,
   GitCompare,
   GitPullRequest,
   GitMerge,
@@ -23,7 +23,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useDevWorkbenchStore } from '../../stores/devWorkbenchStore';
-import type { GitBranch as GitBranchType, GitCommit, GitStatus, GitFileChange } from '../../types';
+import type { GitBranch as GitBranchType, GitCommit as GitCommitType, GitStatus, GitFileChange } from '../../types';
 
 // Mock git data (will be replaced by TanStack Query hooks later)
 const mockBranches: GitBranchType[] = [
@@ -32,7 +32,7 @@ const mockBranches: GitBranchType[] = [
   { name: 'feature/auth', isCurrent: false, isRemote: true, ahead: 5, behind: 0 },
 ];
 
-const mockCommits: GitCommit[] = [
+const mockCommits: GitCommitType[] = [
   {
     hash: 'abc123def456',
     shortHash: 'abc123d',
@@ -293,7 +293,7 @@ export function GitPanel() {
                 disabled={!commitMessage.trim() || !gitStatus || gitStatus.staged.length === 0}
                 onClick={handleCommit}
               >
-                <GitCommit className="w-4 h-4 mr-2" />
+                <GitCommitIcon className="w-4 h-4 mr-2" />
                 Commit
               </Button>
             </div>
@@ -309,7 +309,7 @@ export function GitPanel() {
                   className="p-3 rounded-lg bg-slate-800/50 hover:bg-slate-800 cursor-pointer"
                 >
                   <div className="flex items-start gap-2">
-                    <GitCommit className="w-4 h-4 text-blue-400 mt-0.5" />
+                    <GitCommitIcon className="w-4 h-4 text-blue-400 mt-0.5" />
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-slate-200 truncate">
                         {commit.message}

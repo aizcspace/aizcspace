@@ -499,7 +499,7 @@ export function DashboardPage() {
     queryKey: ['user-workflows-stats'],
     queryFn: async () => {
       try {
-        const res = await apiClient.get('/v2/workflows', { page: 1, limit: 100 });
+        const res = await apiClient.get<any>('/v2/workflows', { page: 1, limit: 100 });
         const workflows = res.items || [];
         return {
           active: workflows.filter((w: any) => w.status === 'active' || w.status === 'running').length,
@@ -515,7 +515,7 @@ export function DashboardPage() {
   const { data: docsData } = useQuery({
     queryKey: ['knowledge-docs-count'],
     queryFn: async () => {
-      const res = await apiClient.get('/v2/knowledge/documents', { page: 1, limit: 1 });
+      const res = await apiClient.get<any>('/v2/knowledge/documents', { page: 1, limit: 1 });
       return res;
     },
     retry: 1,

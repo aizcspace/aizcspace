@@ -157,6 +157,7 @@ export default function RechargePage() {
     accountName: isZh ? '账户名称' : 'Account Name',
     accountNumber: isZh ? '账户号码' : 'Account Number',
     iban: isZh ? 'IBAN' : 'IBAN',
+    currency: isZh ? '货币' : 'Currency',
     reference: isZh ? '转账备注' : 'Reference',
     referenceNote: isZh ? '请务必在转账备注中填写您的用户ID，以便我们快速处理您的充值。' : 'Please include your user ID in the transfer reference for faster processing.',
     recentRecharges: isZh ? '最近充值记录' : 'Recent Recharges',

@@ -38,7 +38,7 @@ const WalletPayDialog: React.FC<Props> = ({ open, onClose, projectId, productId,
       const order = await createOrder(projectId, productId, planId);
       setOrderData({
         orderId: order.orderId,
-        costUSD: order.costUSD || 10.0, // Default or from order response
+        costUSD: (order as any).costUSD || 10.0, // Default or from order response
         description: `${isZh ? '购买 API 套餐' : 'Purchase API Plan'} - ${planId}`,
       });
     } catch (e: any) {

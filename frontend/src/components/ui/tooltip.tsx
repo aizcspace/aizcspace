@@ -21,8 +21,11 @@ const Tooltip: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
 const TooltipTrigger = React.forwardRef<
   HTMLButtonElement,
-  React.ButtonHTMLAttributes<HTMLButtonElement>
->(({ children, ...props }, ref) => {
+  React.ButtonHTMLAttributes<HTMLButtonElement> & { asChild?: boolean }
+>(({ children, asChild, ...props }, ref) => {
+  if (asChild) {
+    return <>{children}</>;
+  }
   const context = React.useContext(TooltipContext)
 
   return (
