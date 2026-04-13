@@ -64,18 +64,15 @@ export interface ServiceStatus {
 // ============================================
 
 export async function getMinerConfig(): Promise<MinerUserConfig> {
-  const response = await apiClient.get(`${API_BASE}/config`);
-  return response.data;
+  return await apiClient.get(`${API_BASE}/config`);
 }
 
 export async function updateMinerConfig(config: Partial<MinerUserConfig>): Promise<MinerUserConfig> {
-  const response = await apiClient.put(`${API_BASE}/config`, config);
-  return response.data;
+  return await apiClient.put(`${API_BASE}/config`, config);
 }
 
 export async function toggleMinerService(enabled: boolean): Promise<MinerUserConfig> {
-  const response = await apiClient.post(`${API_BASE}/config/toggle`, { enabled });
-  return response.data;
+  return await apiClient.post(`${API_BASE}/config/toggle`, { enabled });
 }
 
 // ============================================
@@ -83,16 +80,14 @@ export async function toggleMinerService(enabled: boolean): Promise<MinerUserCon
 // ============================================
 
 export async function getModelPricing(): Promise<ModelPricingConfig[]> {
-  const response = await apiClient.get(`${API_BASE}/pricing`);
-  return response.data;
+  return await apiClient.get(`${API_BASE}/pricing`);
 }
 
 export async function updateModelPricing(
   modelId: string,
   discountRate: number
 ): Promise<ModelPricingConfig> {
-  const response = await apiClient.put(`${API_BASE}/pricing`, { model_id: modelId, discount_rate: discountRate });
-  return response.data;
+  return await apiClient.put(`${API_BASE}/pricing`, { model_id: modelId, discount_rate: discountRate });
 }
 
 export async function batchUpdateDiscount(discountRate: number): Promise<void> {
@@ -104,8 +99,7 @@ export async function batchUpdateDiscount(discountRate: number): Promise<void> {
 // ============================================
 
 export async function getTimeSlots(): Promise<TimeSlotConfig[]> {
-  const response = await apiClient.get(`${API_BASE}/time-slots`);
-  return response.data;
+  return await apiClient.get(`${API_BASE}/time-slots`);
 }
 
 export async function updateTimeSlot(
@@ -113,8 +107,7 @@ export async function updateTimeSlot(
   enabled: boolean,
   discountRate?: number
 ): Promise<TimeSlotConfig> {
-  const response = await apiClient.put(`${API_BASE}/time-slots`, { slot_id: slotId, enabled, discount_rate: discountRate });
-  return response.data;
+  return await apiClient.put(`${API_BASE}/time-slots`, { slot_id: slotId, enabled, discount_rate: discountRate });
 }
 
 export async function batchUpdateTimeSlots(
@@ -128,13 +121,11 @@ export async function batchUpdateTimeSlots(
 // ============================================
 
 export async function getQuotaInfo(): Promise<QuotaInfo> {
-  const response = await apiClient.get(`${API_BASE}/quota`);
-  return response.data;
+  return await apiClient.get(`${API_BASE}/quota`);
 }
 
 export async function getQuotaUsage(days: number = 7): Promise<Array<{ date: string; used: number }>> {
-  const response = await apiClient.get(`${API_BASE}/quota/usage`, { days });
-  return response.data;
+  return await apiClient.get(`${API_BASE}/quota/usage`, { days });
 }
 
 // ============================================
@@ -142,13 +133,11 @@ export async function getQuotaUsage(days: number = 7): Promise<Array<{ date: str
 // ============================================
 
 export async function getServiceStatus(): Promise<ServiceStatus> {
-  const response = await apiClient.get(`${API_BASE}/status`);
-  return response.data;
+  return await apiClient.get(`${API_BASE}/status`);
 }
 
 export async function checkServiceAvailability(): Promise<{ available: boolean; reason?: string }> {
-  const response = await apiClient.post(`${API_BASE}/status/check`, {});
-  return response.data;
+  return await apiClient.post(`${API_BASE}/status/check`, {});
 }
 
 // ============================================

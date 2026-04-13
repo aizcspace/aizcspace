@@ -1,6 +1,6 @@
 // Miner Module Index
 // Re-export the main miner console page and sub-components
-export { default, MinerConsolePage } from './MinerConsolePage';
+export { default as MinerConsolePage } from './MinerConsolePage';
 export * from './components/MinerSettingsPage';
 export * from './components/MinerAiRouterProvidersPage';
 export * from './components/MinerAiRouterApiKeysPage';
