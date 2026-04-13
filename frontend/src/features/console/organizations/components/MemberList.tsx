@@ -37,6 +37,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import type { User as UserType, Agent } from '../types';
 import { useCollaborationStore } from '../store/collaborationStore';
+import { MOCK_USERS, MOCK_AGENTS } from '../mock/data';
 
 // 状态指示器颜色
 const statusColors = {
@@ -267,7 +268,7 @@ function MemberGroup({
 // 主组件
 export function MemberList() {
   const { isZh } = useLanguage();
-  const members = useCollaborationStore((state) => state.members);
+  const members = [...MOCK_USERS, ...MOCK_AGENTS];
 
   // 分组成员
   const agents = members.filter((m) => m.type === 'agent');

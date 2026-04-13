@@ -52,6 +52,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import type { Message, User as UserType, Agent, Reaction, Attachment } from '../types';
 import { useCollaborationStore } from '../store/collaborationStore';
+import { MOCK_MESSAGES, MOCK_CURRENT_USER, MOCK_CHANNELS } from '../mock/data';
 
 // 格式化时间
 function formatTime(timestamp: string) {
@@ -216,16 +217,18 @@ function MessageReactions({
 function MessageItem({
   message,
   isGrouped,
+  currentUserId,
+  onReact,
 }: {
   message: Message;
   isGrouped: boolean;
+  currentUserId: string;
+  onReact: (messageId: string, emoji: string) => void;
 }) {
   const { isZh } = useLanguage();
-  const addReaction = useCollaborationStore((state) => state.addReaction);
   const isAgent = message.sender.type === 'agent';
   const isSystem = message.type === 'system';
-  const currentUser = useCollaborationStore((state) => state.currentUser);
-  const isOwn = message.sender.id === currentUser?.id;
+  const isOwn = message.sender.id === currentUserId;
 
   const getMessageStyle = () => {
     if (isSystem) {
@@ -344,7 +347,7 @@ function MessageItem({
         {message.reactions && message.reactions.length > 0 && (
           <MessageReactions
             reactions={message.reactions}
-            onReact={(emoji) => addReaction(message.id, emoji)}
+            onReact={(emoji) => onReact(message.id, emoji)}
           />
         )}
       </div>
@@ -390,19 +393,21 @@ function DateDivider({ date }: { date: string }) {
 }
 
 // 消息输入组件
-function MessageInput() {
+function MessageInput({
+  currentChannel,
+  onSend,
+}: {
+  currentChannel: typeof MOCK_CHANNELS[0] | null;
+  onSend: (content: string) => void;
+}) {
   const { isZh } = useLanguage();
   const [message, setMessage] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const sendMessage = useCollaborationStore((state) => state.sendMessage);
-  const currentChannel = useCollaborationStore((state) =>
-    state.channels.find((c) => c.id === state.currentChannelId)
-  );
 
   const handleSend = () => {
     if (!message.trim()) return;
-    sendMessage(message.trim());
+    onSend(message.trim());
     setMessage('');
     setIsTyping(false);
   };
@@ -522,11 +527,17 @@ function MessageInput() {
 // 主组件
 export function MessageArea() {
   const { isZh } = useLanguage();
-  const messages = useCollaborationStore((state) => state.messages);
-  const currentChannel = useCollaborationStore((state) =>
-    state.channels.find((c) => c.id === state.currentChannelId)
-  );
+  const [messages, setMessages] = useState<Message[]>(MOCK_MESSAGES['channel-1'] || []);
+  const currentChannelId = useCollaborationStore((state) => state.currentChannelId);
+  const currentChannel = MOCK_CHANNELS.find((c) => c.id === currentChannelId) || null;
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // 当频道切换时更新消息（实际应用应使用 TanStack Query）
+  useEffect(() => {
+    if (currentChannelId) {
+      setMessages(MOCK_MESSAGES[currentChannelId] || []);
+    }
+  }, [currentChannelId]);
 
   // 滚动到底部
   useEffect(() => {
@@ -534,6 +545,52 @@ export function MessageArea() {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [messages]);
+
+  const handleSendMessage = (content: string) => {
+    if (!currentChannelId) return;
+    const newMessage: Message = {
+      id: `msg-${Date.now()}`,
+      channelId: currentChannelId,
+      type: 'user',
+      content,
+      sender: MOCK_CURRENT_USER,
+      timestamp: new Date().toISOString(),
+    };
+    setMessages((prev) => [...prev, newMessage]);
+  };
+
+  const handleAddReaction = (messageId: string, emoji: string) => {
+    setMessages((prev) =>
+      prev.map((msg) => {
+        if (msg.id !== messageId) return msg;
+        const existing = msg.reactions?.find((r) => r.emoji === emoji);
+        if (existing) {
+          const alreadyReacted = existing.users.includes(MOCK_CURRENT_USER.id);
+          return {
+            ...msg,
+            reactions: msg.reactions!.map((r) =>
+              r.emoji === emoji
+                ? {
+                    ...r,
+                    count: alreadyReacted ? r.count - 1 : r.count + 1,
+                    users: alreadyReacted
+                      ? r.users.filter((u) => u !== MOCK_CURRENT_USER.id)
+                      : [...r.users, MOCK_CURRENT_USER.id],
+                  }
+                : r
+            ),
+          };
+        }
+        return {
+          ...msg,
+          reactions: [
+            ...(msg.reactions || []),
+            { emoji, count: 1, users: [MOCK_CURRENT_USER.id] },
+          ],
+        };
+      })
+    );
+  };
 
   // 按日期分组消息
   const groupedMessages = messages.reduce((acc, message, index) => {
@@ -590,7 +647,13 @@ export function MessageArea() {
             <div key={date}>
               <DateDivider date={date} />
               {dateMessages.map(({ message, isGrouped }) => (
-                <MessageItem key={message.id} message={message} isGrouped={isGrouped} />
+                <MessageItem
+                  key={message.id}
+                  message={message}
+                  isGrouped={isGrouped}
+                  currentUserId={MOCK_CURRENT_USER.id}
+                  onReact={handleAddReaction}
+                />
               ))}
             </div>
           ))}
@@ -598,7 +661,7 @@ export function MessageArea() {
       </ScrollArea>
 
       {/* 输入区域 */}
-      <MessageInput />
+      <MessageInput currentChannel={currentChannel} onSend={handleSendMessage} />
     </div>
   );
 }

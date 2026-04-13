@@ -56,6 +56,57 @@ const PROJECT_TEMPLATES = [
   { id: 'empty', name: 'Empty Project', icon: '📁', type: 'other' as const },
 ];
 
+// Mock project data (will be replaced by TanStack Query hooks later)
+const mockCurrentProject: Project = {
+  id: '1',
+  name: 'gaas-frontend',
+  description: 'GAAS Platform Frontend Application',
+  path: '/project',
+  type: 'typescript',
+  dependencies: [
+    { name: 'react', version: '^18.2.0', isDev: false },
+    { name: 'react-dom', version: '^18.2.0', isDev: false },
+    { name: 'typescript', version: '^5.0.0', isDev: true },
+  ],
+  devDependencies: [
+    { name: '@types/react', version: '^18.2.0', isDev: true },
+    { name: 'vite', version: '^4.0.0', isDev: true },
+  ],
+  scripts: {
+    dev: 'vite',
+    build: 'tsc && vite build',
+    preview: 'vite preview',
+  },
+  createdAt: new Date('2024-01-01'),
+  lastOpened: new Date(),
+  isFavorite: true,
+};
+
+const mockRecentProjects: Project[] = [
+  mockCurrentProject,
+];
+
+const mockEnvironments: Environment[] = [
+  {
+    id: '1',
+    name: 'Development',
+    variables: [
+      { key: 'NODE_ENV', value: 'development', isSecret: false },
+      { key: 'API_URL', value: 'http://localhost:3001', isSecret: false },
+    ],
+    isActive: true,
+  },
+  {
+    id: '2',
+    name: 'Production',
+    variables: [
+      { key: 'NODE_ENV', value: 'production', isSecret: false },
+      { key: 'API_KEY', value: 'sk-***', isSecret: true },
+    ],
+    isActive: false,
+  },
+];
+
 export function ProjectPanel() {
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [searchQuery, setSearchQuery] = useState('');
@@ -64,19 +115,13 @@ export function ProjectPanel() {
   const [selectedTemplate, setSelectedTemplate] = useState(PROJECT_TEMPLATES[0]);
   const [activeTab, setActiveTab] = useState('projects');
 
+  const [currentProject] = useState<Project | null>(mockCurrentProject);
+  const [recentProjects, setRecentProjects] = useState<Project[]>(mockRecentProjects);
+  const [environments, setEnvironments] = useState<Environment[]>(mockEnvironments);
+
   const {
-    currentProject,
-    recentProjects,
-    addRecentProject,
-    removeRecentProject,
-    createProject,
-    openProject,
-    closeProject,
-    environments,
     activeEnvironmentId,
     setActiveEnvironment,
-    addEnvironmentVariable,
-    removeEnvironmentVariable,
   } = useDevWorkbenchStore();
 
   const filteredProjects = recentProjects.filter(
@@ -87,10 +132,34 @@ export function ProjectPanel() {
 
   const handleCreateProject = () => {
     if (newProjectName.trim()) {
-      createProject(newProjectName, selectedTemplate.type, selectedTemplate.id);
+      console.log('Creating project:', newProjectName, selectedTemplate.type, selectedTemplate.id);
       setNewProjectName('');
       setIsCreateDialogOpen(false);
     }
+  };
+
+  const handleRemoveRecentProject = (projectId: string) => {
+    setRecentProjects((prev) => prev.filter((p) => p.id !== projectId));
+  };
+
+  const handleAddEnvironmentVariable = (environmentId: string, key: string, value: string, isSecret = false) => {
+    setEnvironments((prev) =>
+      prev.map((env) =>
+        env.id === environmentId
+          ? { ...env, variables: [...env.variables, { key, value, isSecret }] }
+          : env
+      )
+    );
+  };
+
+  const handleRemoveEnvironmentVariable = (environmentId: string, key: string) => {
+    setEnvironments((prev) =>
+      prev.map((env) =>
+        env.id === environmentId
+          ? { ...env, variables: env.variables.filter((v) => v.key !== key) }
+          : env
+      )
+    );
   };
 
   const getProjectIcon = (type: string) => {
@@ -112,7 +181,7 @@ export function ProjectPanel() {
           ? 'bg-blue-500/10 border-blue-500/30'
           : 'bg-slate-800/50 border-slate-700 hover:border-slate-600'
       }`}
-      onClick={() => openProject(project.id)}
+      onClick={() => console.log('Opening project:', project.id)}
     >
       <div className="flex items-start justify-between">
         <div className="flex items-center gap-3">
@@ -129,7 +198,7 @@ export function ProjectPanel() {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => openProject(project.id)}>
+            <DropdownMenuItem onClick={() => console.log('Opening project:', project.id)}>
               <FolderOpen className="w-4 h-4 mr-2" />
               Open
             </DropdownMenuItem>
@@ -141,7 +210,7 @@ export function ProjectPanel() {
               <Edit className="w-4 h-4 mr-2" />
               Rename
             </DropdownMenuItem>
-            <DropdownMenuItem className="text-red-400" onClick={() => removeRecentProject(project.id)}>
+            <DropdownMenuItem className="text-red-400" onClick={() => handleRemoveRecentProject(project.id)}>
               <Trash2 className="w-4 h-4 mr-2" />
               Remove
             </DropdownMenuItem>
@@ -166,7 +235,7 @@ export function ProjectPanel() {
           ? 'bg-blue-500/10 border-blue-500/30'
           : 'bg-slate-800/50 border-slate-700 hover:border-slate-600'
       }`}
-      onClick={() => openProject(project.id)}
+      onClick={() => console.log('Opening project:', project.id)}
     >
       <span className="text-xl">{getProjectIcon(project.type)}</span>
       <div className="flex-1 min-w-0">
@@ -218,7 +287,7 @@ export function ProjectPanel() {
 
     const handleAddVariable = () => {
       if (newVarKey.trim() && activeEnvironmentId) {
-        addEnvironmentVariable(activeEnvironmentId, newVarKey, newVarValue, isSecret);
+        handleAddEnvironmentVariable(activeEnvironmentId, newVarKey, newVarValue, isSecret);
         setNewVarKey('');
         setNewVarValue('');
         setIsSecret(false);
@@ -282,7 +351,7 @@ export function ProjectPanel() {
                       variant="ghost"
                       size="sm"
                       className="h-6 w-6 p-0"
-                      onClick={() => removeEnvironmentVariable(activeEnv.id, variable.key)}
+                      onClick={() => handleRemoveEnvironmentVariable(activeEnv.id, variable.key)}
                     >
                       <X className="w-3 h-3" />
                     </Button>
@@ -389,7 +458,7 @@ export function ProjectPanel() {
                       Cancel
                     </Button>
                     <Button onClick={handleCreateProject} disabled={!newProjectName.trim()}>
-                      Create Project
+                      Create
                     </Button>
                   </DialogFooter>
                 </DialogContent>

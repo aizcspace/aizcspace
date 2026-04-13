@@ -52,6 +52,12 @@ import type {
   SharedFile,
 } from '../types';
 import { useCollaborationStore } from '../store/collaborationStore';
+import {
+  MOCK_AGENTS,
+  MOCK_AGENT_TASKS,
+  MOCK_TASK_BOARD,
+  MOCK_SHARED_FILES,
+} from '../mock/data';
 
 // 日志级别颜色
 const logLevelColors = {
@@ -391,12 +397,10 @@ export function AgentDashboard() {
     (state) => state.toggleAgentPanel
   );
 
-  const agents = useCollaborationStore((state) =>
-    state.members.filter((m) => m.type === 'agent') as Agent[]
-  );
-  const agentTasks = useCollaborationStore((state) => state.agentTasks);
-  const taskBoard = useCollaborationStore((state) => state.taskBoard);
-  const sharedFiles = useCollaborationStore((state) => state.sharedFiles);
+  const agents = MOCK_AGENTS;
+  const agentTasks = MOCK_AGENT_TASKS;
+  const taskBoard = MOCK_TASK_BOARD;
+  const sharedFiles = MOCK_SHARED_FILES;
 
   if (!agentPanelExpanded) {
     return (

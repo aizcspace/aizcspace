@@ -183,29 +183,10 @@ export interface SystemNotification {
   read: boolean;
 }
 
-// 协作状态
+// 协作 UI 状态（仅客户端状态，服务端数据请使用 TanStack Query 或 mock/data）
 export interface CollaborationState {
   // 当前选中的频道
   currentChannelId: string | null;
-  // 频道列表
-  channels: Channel[];
-  // 当前频道消息
-  messages: Message[];
-  // 成员列表
-  members: (User | Agent)[];
-  // 当前用户信息
-  currentUser: User | null;
-  // Agent 工作数据
-  agentTasks: AgentTask[];
-  // 任务看板
-  taskBoard: TaskBoard | null;
-  // 共享文件
-  sharedFiles: SharedFile[];
-  // 系统通知
-  notifications: SystemNotification[];
-  // UI 状态
-  isLoading: boolean;
-  error: string | null;
   // 侧边栏展开状态
   sidebarExpanded: boolean;
   // Agent 面板展开状态

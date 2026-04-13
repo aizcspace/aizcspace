@@ -30,6 +30,7 @@ import {
 } from '@/components/ui/tooltip';
 import type { Channel } from '../types';
 import { useCollaborationStore } from '../store/collaborationStore';
+import { MOCK_CHANNELS } from '../mock/data';
 
 // 频道项组件
 function ChannelItem({
@@ -184,7 +185,7 @@ function ChannelGroup({
 export function ChannelList() {
   const { isZh } = useLanguage();
   const [searchQuery, setSearchQuery] = useState('');
-  const channels = useCollaborationStore((state) => state.channels);
+  const channels = MOCK_CHANNELS;
   const sidebarExpanded = useCollaborationStore(
     (state) => state.sidebarExpanded
   );
