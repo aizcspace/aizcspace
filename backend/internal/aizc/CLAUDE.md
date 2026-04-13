@@ -208,6 +208,133 @@ AIZC Python Pod → RAG检索请求 → RAG模块 → 返回检索结果
 
 ---
 
-**版本**: v2.0.0
-**更新**: 2026-03-29
+## Multica 借鉴: 从 K8S Pod 管理向 Daemon + 任务队列演进
+
+> 基于 [Multica](../../../references/multica/) 的本地 Daemon + 云端任务队列架构，优化 AIZC 的运行时模型
+
+### 演进方向
+
+当前 AIZC 模块以 **K8S Pod 生命周期管理** 为核心，但面对以下挑战：
+- 用户本地开发环境无法保证 K8S 集群可用
+- Edge-Host 场景需要离线/弱网执行能力
+- 长任务会话中断后难以恢复
+- 云端 Pod 成本较高，不适合高频短任务
+
+Multica 的 **Daemon 运行时模型** 提供了更优的解决方案：
+
+```
+旧模式: 用户请求 → AIZC(Pod管理) → 创建K8S Pod → 在Pod内执行 → 销毁Pod
+新模式: 用户请求 → 云端Task Queue → Daemon ClaimTask → 本地执行 → 消息流上报
+```
+
+### 关键设计借鉴
+
+#### 1. 云端任务队列 (Task Queue)
+
+取代部分 Pod 管理职责，作为 AIZC 任务调度中心：
+
+```go
+// backend/internal/aizc/task/queue.go
+type TaskQueue interface {
+    Enqueue(ctx context.Context, task *Task) error
+    ClaimTask(ctx context.Context, daemonID string) (*Task, error)
+    CompleteTask(ctx context.Context, taskID string, result *TaskResult) error
+    FailTask(ctx context.Context, taskID string, errMsg string) error
+}
+
+type Task struct {
+    ID            string
+    UserID        string
+    WorkspaceID   string
+    SessionID     string
+    Type          string   // chat / skill / workflow
+    Payload       []byte
+    Status        string   // pending / claimed / running / completed / failed
+    DaemonID      string
+    CreatedAt     time.Time
+    ClaimedAt     *time.Time
+    CompletedAt   *time.Time
+}
+```
+
+#### 2. Daemon 连接管理
+
+在 backend 中增加 Daemon 注册与心跳管理，与 Pod 管理共存（渐进迁移）：
+
+```go
+// backend/internal/aizc/daemon/registry.go
+type DaemonRegistry interface {
+    Register(ctx context.Context, daemon *DaemonInfo) error
+    Heartbeat(ctx context.Context, daemonID string) error
+    ListOnlineDaemons(ctx context.Context, userID string) ([]*DaemonInfo, error)
+    GetDaemon(ctx context.Context, daemonID string) (*DaemonInfo, error)
+}
+
+type DaemonInfo struct {
+    ID          string
+    UserID      string
+    Hostname    string
+    OS          string
+    Version     string
+    LastHeartbeat time.Time
+    Capabilities []string  // e.g. "bash", "docker", "python"
+}
+```
+
+#### 3. 会话恢复 (PriorSessionID)
+
+支持 Daemon 断线重连后恢复未完成的会话：
+
+```go
+// backend/internal/aizc/session/resume.go
+func (s *SessionManager) ResumeSession(ctx context.Context, sessionID string, daemonID string) (*SessionState, error) {
+    // 查询会话历史
+    // 恢复上下文到新的 Daemon
+    // 继续执行未完成的任务
+}
+```
+
+#### 4. 消息流上报与 WS 推送
+
+Daemon 执行过程中将消息流批量上报，backend 通过 WebSocket Hub 推送到前端：
+
+```go
+// backend/internal/aizc/stream/reporter.go
+type MessageType string
+const (
+    MsgText       MessageType = "text"
+    MsgThinking   MessageType = "thinking"
+    MsgToolUse    MessageType = "tool_use"
+    MsgToolResult MessageType = "tool_result"
+    MsgError      MessageType = "error"
+)
+
+type TaskMessage struct {
+    TaskID    string      `json:"task_id"`
+    Type      MessageType `json:"type"`
+    Content   string      `json:"content"`
+    Metadata  map[string]any `json:"metadata,omitempty"`
+    Timestamp time.Time   `json:"timestamp"`
+}
+```
+
+### 渐进迁移策略
+
+| 阶段 | 目标 | 行动 |
+|------|------|------|
+| 阶段 1 | 共存 | 保留 PodManager，新增 TaskQueue + DaemonRegistry |
+| 阶段 2 | 分流 | 本地/边缘请求路由到 Daemon，云端无 GPU 请求路由到 Pod |
+| 阶段 3 | 主导 | Daemon 成为 AIZC Coder 主要运行时，Pod 退化为云端 GPU 专属 |
+
+### 参考文件
+
+- `references/multica/server/internal/handler/daemon.go` - 任务生命周期
+- `references/multica/server/internal/daemon/daemon.go` - Daemon 轮询与心跳
+- `references/multica/server/internal/realtime/hub.go` - WS 推送
+- `references/multica/server/internal/events/bus.go` - 后端事件总线
+
+---
+
+**版本**: v2.1.0
+**更新**: 2026-04-13
 **维护者**: GAAS Platform Team

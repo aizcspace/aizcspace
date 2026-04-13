@@ -443,6 +443,60 @@ export default defineConfig({
 6. **类型安全**: 完整的 TypeScript 类型定义，减少运行时错误
 7. **性能优化**: Vite 快速开发、代码分割、懒加载
 
+### Multica 借鉴: Internal Packages + 严格状态管理 ⭐⭐⭐
+
+参考 [Multica](../../references/multica/) 的前端 monorepo 架构，GAAS Frontend 应逐步演进为跨平台共享包模式：
+
+**Internal Packages 架构**:
+```
+packages/
+├── core/          # Headless 业务逻辑 (zero react-dom, zero next/*)
+│   ├── platform/  # CoreProvider + NavigationAdapter
+│   ├── stores/    # Zustand stores
+│   ├── queries/   # TanStack Query keys + queryOptions
+│   └── api/       # API client + types
+├── ui/            # 纯 UI 组件 (zero business logic)
+│   └── components/ui/
+└── views/         # 共享业务页面 (zero next/*, zero react-router-dom)
+    ├── console/
+    ├── skills/
+    └── workflow/
+```
+
+**依赖方向**: `views → core + ui`，core 和 ui 互不依赖。
+
+**严格状态管理 Hard Rules**:
+- **TanStack Query 独占服务端状态** — API 数据必须进 Query Cache
+- **Zustand 独占客户端状态** — UI 状态、filters、drafts
+- **WebSocket 仅用于 query invalidation** — 绝不直接写入 store
+- **Workspace-scoped queries 必须 key on `wsId`**
+
+```typescript
+// packages/core/queries/skillKeys.ts (参考 Multica)
+export const skillKeys = {
+  all: ['skills'] as const,
+  lists: (wsId: string) => [...skillKeys.all, 'list', wsId] as const,
+  detail: (wsId: string, id: string) => [...skillKeys.all, 'detail', wsId, id] as const,
+};
+```
+
+**NavigationAdapter 跨平台路由桥接**:
+```typescript
+// packages/core/platform/navigation-adapter.ts
+export interface NavigationAdapter {
+  push(path: string): void;
+  replace(path: string): void;
+  back(): void;
+}
+
+// apps/web/platform/web-navigation.tsx
+import { useRouter } from 'next/navigation';
+export const useWebNavigation = (): NavigationAdapter => {
+  const router = useRouter();
+  return { push: router.push, replace: router.replace, back: router.back };
+};
+```
+
 ## 项目概述
 
 这是 GAAS 平台的前端应用，使用最新的 React 技术栈开发。

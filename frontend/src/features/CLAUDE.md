@@ -51,4 +51,89 @@ features/
 3. API 服务统一在 services/
 4. 组件使用 shadcn/ui
 
-**最后更新**: 2026-03-29
+## Multica 借鉴: Console Skills 页面与 Query Keys 模式
+
+> 参考 [Multica](../../../../references/multica/) 的 `packages/views/skills/` 和 `packages/core/issues/queries.ts`
+
+### 1. 文件浏览器式 Skills 编辑器
+
+Console 的 Skill 市场/编辑器应参考 Multica 的 Skills 页面，采用 **Resizable 文件浏览器 + Monaco 编辑器** 布局：
+
+```
+┌─────────────────────────────────────────────────┐
+│ Skills 编辑器                                    │
+├────────────────┬────────────────────────────────┤
+│ 📁 skill-name  │  ┌────────────────────────────┐│
+│    SKILL.md    │  │  Monaco Editor             ││
+│    utils.py    │  │  (Markdown / Code)         ││
+│    tests/      │  └────────────────────────────┘│
+│    assets/     │                                │
+├────────────────┴────────────────────────────────┤
+│ [保存] [导入] [导出] [发布到市场]                │
+└─────────────────────────────────────────────────┘
+```
+
+**规范**:
+- 每个 Skill 是一个目录，包含 `SKILL.md` + 附属文件
+- 左侧文件树支持右键新建/重命名/删除
+- 编辑器基于 Monaco 或 CodeMirror，支持 YAML frontmatter 高亮
+- 支持从外部 URL (`clawhub.ai` / `skills.sh`) 导入
+
+```typescript
+// features/console/skills/components/skills-editor.tsx
+import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from '@/components/ui/resizable';
+
+export function SkillsEditor({ skillPath }: { skillPath: string }) {
+  const { files, selectedFile, setSelectedFile } = useSkillFiles(skillPath);
+
+  return (
+    <ResizablePanelGroup direction="horizontal">
+      <ResizablePanel defaultSize={25}>
+        <SkillFileTree files={files} onSelect={setSelectedFile} />
+      </ResizablePanel>
+      <ResizableHandle />
+      <ResizablePanel defaultSize={75}>
+        <MonacoEditor path={selectedFile.path} content={selectedFile.content} />
+      </ResizablePanel>
+    </ResizablePanelGroup>
+  );
+}
+```
+
+### 2. Query Keys 工厂模式
+
+参考 Multica 的 `issueKeys` / `workspaceKeys` 工厂，所有 console 模块必须定义统一的 Query Keys：
+
+```typescript
+// features/console/skills/queries/skillKeys.ts
+export const skillKeys = {
+  all: ['skills'] as const,
+  lists: (wsId: string) => [...skillKeys.all, 'list', wsId] as const,
+  detail: (wsId: string, id: string) => [...skillKeys.all, 'detail', wsId, id] as const,
+  content: (wsId: string, id: string, path: string) =>
+    [...skillKeys.all, 'content', wsId, id, path] as const,
+};
+
+// 配合 queryOptions 使用
+export const skillListOptions = (wsId: string) => ({
+  queryKey: skillKeys.lists(wsId),
+  queryFn: () => api.skills.list(wsId),
+  staleTime: 5 * 60 * 1000,
+});
+```
+
+**Hard Rules**:
+- **任何服务端数据必须进 TanStack Query Cache**，禁止复制到 Zustand
+- **Workspace-scoped queries 必须 key on `wsId`**
+- **WebSocket 事件仅用于 invalidateQueries**，绝不直接写入 store
+- **Optimistic Updates 默认启用**
+
+### 3. 参考关联
+
+| Multica 参考文件 | GAAS 应用位置 | 说明 |
+|------------------|---------------|------|
+| `packages/views/skills/components/skills-page.tsx` | `features/console/skills/components/skills-editor.tsx` | 文件浏览器式编辑器 |
+| `packages/core/issues/queries.ts` | `features/console/skills/queries/skillKeys.ts` | Query Keys 工厂 |
+| `packages/core/platform/core-provider.tsx` | `features/console/providers/console-provider.tsx` | 平台桥接 |
+
+**最后更新**: 2026-04-13

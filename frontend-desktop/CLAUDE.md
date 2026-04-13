@@ -774,6 +774,77 @@ pub async fn is_autostart_enabled(app: tauri::AppHandle) -> Result<bool> {
 }
 ```
 
+## Multica 借鉴: 跨平台 Internal Packages 复用
+
+> 参考 [Multica](../../references/multica/) 的 monorepo 架构，优化 Desktop 与 Web 前端的代码复用模式
+
+### 当前复用模式的问题
+
+当前 Desktop 通过相对路径直接引用 Web 前端代码：
+```typescript
+// 当前方式
+import { Button } from '../../../frontend/src/components/ui/button';
+```
+
+这种方式存在以下问题：
+- 路径脆弱，重构时容易断裂
+- 无法享受 monorepo 工具链（Turborepo、pnpm workspace）
+- 难以引入独立的 `packages/core/` 和 `packages/views/` 分层
+
+### 目标架构: Internal Packages
+
+```
+gaas-platform/
+├── packages/
+│   ├── core/          # Headless 逻辑 (Zustand stores, Query keys, API client)
+│   ├── ui/            # 纯 UI 组件 (shadcn/ui)
+│   └── views/         # 共享业务页面 (Console, Skills, Workflow)
+├── apps/
+│   ├── web/           # Web 前端 (Next.js / Vite)
+│   └── desktop/       # Desktop 前端 (Tauri + React)
+```
+
+**平台桥接**:
+```typescript
+// packages/core/platform/core-provider.tsx
+export function CoreProvider({ children, navigationAdapter }) {
+  const queryClient = useQueryClient();
+  return <ProviderContext value={{ navigationAdapter, queryClient }}>{children}</ProviderContext>;
+}
+
+// apps/desktop/src/platform/desktop-navigation.tsx
+export const desktopNavigationAdapter: NavigationAdapter = {
+  push: (path) => router.navigate(path),
+  replace: (path) => router.navigate(path, { replace: true }),
+  back: () => router.back(),
+};
+```
+
+### 严格状态管理职责分离
+
+参考 Multica 的硬规则：
+- **TanStack Query 独占服务端状态** — 任何 API 数据进 Query Cache
+- **Zustand 独占客户端状态** — UI 选择、filters、drafts
+- **WebSocket 仅用于 query invalidation** — 绝不直接写入 store
+- **Hooks 接受 `wsId` 参数** — 不内部调用 `useWorkspaceId()`，保证在 Provider 外可用
+
+### 迁移路径
+
+| 阶段 | 行动 |
+|------|------|
+| 1 | 在 `frontend-desktop/` 内创建 `packages/core/` 和 `packages/views/` 原型 |
+| 2 | 将 `frontend/src/stores/` 中纯逻辑部分迁移到 `packages/core/stores/` |
+| 3 | 将 Console / Skills 页面迁移到 `packages/views/` |
+| 4 | Web 和 Desktop 同时通过 `packages/*` 引入共享代码 |
+
+### 参考关联
+
+- `references/multica/packages/core/platform/core-provider.tsx` - 平台桥接
+- `references/multica/packages/core/issues/queries.ts` - Query Keys 工厂
+- `references/multica/packages/views/skills/components/skills-page.tsx` - 共享页面示例
+
+---
+
 ## 与参考项目的架构对比
 
 ### Antigravity-Manager vs Frontend Desktop
