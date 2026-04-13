@@ -263,7 +263,7 @@ func (r *BifrostRegistry) buildRegistration(config *MinerPodConfig) *ProviderReg
 
 // RegisterMinerPod creates a miner pod and registers USER (not pod) as a provider with Bifrost
 // Flow: User (as Provider) -> POD -> AI accounts -> Bifrost routes to user's models
-func (m *MinerPodManager) RegisterMinerPod(ctx context.Context, userID, userName string, config *MinerPodConfig) (*UserProviderRegistration, error) {
+func (m *CLIPROXYPodManager) RegisterMinerPod(ctx context.Context, userID, userName string, config *MinerPodConfig) (*UserProviderRegistration, error) {
 	// 1. Create the pod infrastructure
 	if err := m.CreateMinerPod(ctx, config); err != nil {
 		return nil, fmt.Errorf("create miner pod: %w", err)
@@ -301,7 +301,7 @@ func (m *MinerPodManager) RegisterMinerPod(ctx context.Context, userID, userName
 }
 
 // waitForPodReady waits for a pod to be ready
-func (m *MinerPodManager) waitForPodReady(ctx context.Context, minerID string, timeout time.Duration) error {
+func (m *CLIPROXYPodManager) waitForPodReady(ctx context.Context, minerID string, timeout time.Duration) error {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
@@ -325,7 +325,7 @@ func (m *MinerPodManager) waitForPodReady(ctx context.Context, minerID string, t
 }
 
 // UnregisterMinerPod unregisters a miner from Bifrost and deletes the pod
-func (m *MinerPodManager) UnregisterMinerPod(ctx context.Context, minerID string) error {
+func (m *CLIPROXYPodManager) UnregisterMinerPod(ctx context.Context, minerID string) error {
 	// 1. Unregister from Bifrost
 	registry := NewBifrostRegistry(m.bifrostURL, "", nil)
 	if err := registry.UnregisterMiner(ctx, minerID); err != nil {

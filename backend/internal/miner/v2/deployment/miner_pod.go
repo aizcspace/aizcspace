@@ -18,8 +18,8 @@ import (
 	"k8s.io/client-go/kubernetes"
 )
 
-// MinerPodManager manages miner pods for CLIPROXY mode
-type MinerPodManager struct {
+// CLIPROXYPodManager manages miner pods for CLIPROXY mode
+type CLIPROXYPodManager struct {
 	client    kubernetes.Interface
 	namespace string
 	bifrostURL string
@@ -56,15 +56,15 @@ type PodResources struct {
 	MemoryLimit   string `json:"memory_limit"`
 }
 
-// NewMinerPodManager creates a new miner pod manager
-func NewMinerPodManager(client kubernetes.Interface, namespace, bifrostURL string) *MinerPodManager {
+// NewCLIPROXYPodManager creates a new CLIPROXY pod manager
+func NewCLIPROXYPodManager(client kubernetes.Interface, namespace, bifrostURL string) *CLIPROXYPodManager {
 	if namespace == "" {
 		namespace = "gaas-miners"
 	}
 	if bifrostURL == "" {
 		bifrostURL = "http://gaas-bifrost-gateway.gaas-platform.svc.cluster.local:8080"
 	}
-	return &MinerPodManager{
+	return &CLIPROXYPodManager{
 		client:     client,
 		namespace:  namespace,
 		bifrostURL: bifrostURL,
@@ -72,7 +72,7 @@ func NewMinerPodManager(client kubernetes.Interface, namespace, bifrostURL strin
 }
 
 // CreateMinerPod creates a complete miner pod with ConfigMap, Secret and Deployment
-func (m *MinerPodManager) CreateMinerPod(ctx context.Context, config *MinerPodConfig) error {
+func (m *CLIPROXYPodManager) CreateMinerPod(ctx context.Context, config *MinerPodConfig) error {
 	// 1. Create namespace if not exists
 	if err := m.ensureNamespace(ctx); err != nil {
 		return fmt.Errorf("failed to ensure namespace: %w", err)
@@ -109,7 +109,7 @@ func (m *MinerPodManager) CreateMinerPod(ctx context.Context, config *MinerPodCo
 }
 
 // ensureNamespace ensures the namespace exists
-func (m *MinerPodManager) ensureNamespace(ctx context.Context) error {
+func (m *CLIPROXYPodManager) ensureNamespace(ctx context.Context) error {
 	ns := &corev1.Namespace{
 		ObjectMeta: metav1.ObjectMeta{
 			Name: m.namespace,
@@ -129,7 +129,7 @@ func (m *MinerPodManager) ensureNamespace(ctx context.Context) error {
 }
 
 // createConfigMap creates ConfigMap with provider configuration
-func (m *MinerPodManager) createConfigMap(ctx context.Context, config *MinerPodConfig) error {
+func (m *CLIPROXYPodManager) createConfigMap(ctx context.Context, config *MinerPodConfig) error {
 	// Build provider config
 	providersConfig := m.buildProvidersConfig(config.Providers)
 
@@ -156,7 +156,7 @@ func (m *MinerPodManager) createConfigMap(ctx context.Context, config *MinerPodC
 }
 
 // buildProvidersConfig builds the YAML configuration for providers
-func (m *MinerPodManager) buildProvidersConfig(providers []ProviderConfig) string {
+func (m *CLIPROXYPodManager) buildProvidersConfig(providers []ProviderConfig) string {
 	config := fmt.Sprintf(`server:
   port: 8080
   host: "0.0.0.0"
@@ -216,7 +216,7 @@ metrics:
 }
 
 // createSecret creates Secret with API keys
-func (m *MinerPodManager) createSecret(ctx context.Context, config *MinerPodConfig) error {
+func (m *CLIPROXYPodManager) createSecret(ctx context.Context, config *MinerPodConfig) error {
 	stringData := make(map[string]string)
 
 	// Add provider API keys
@@ -252,7 +252,7 @@ func (m *MinerPodManager) createSecret(ctx context.Context, config *MinerPodConf
 }
 
 // createDeployment creates the miner pod deployment
-func (m *MinerPodManager) createDeployment(ctx context.Context, config *MinerPodConfig) error {
+func (m *CLIPROXYPodManager) createDeployment(ctx context.Context, config *MinerPodConfig) error {
 	replicas := int32(1)
 	if config.MinReplicas > 0 {
 		replicas = config.MinReplicas
@@ -455,7 +455,7 @@ func (m *MinerPodManager) createDeployment(ctx context.Context, config *MinerPod
 }
 
 // createService creates the service for the miner pod
-func (m *MinerPodManager) createService(ctx context.Context, config *MinerPodConfig) error {
+func (m *CLIPROXYPodManager) createService(ctx context.Context, config *MinerPodConfig) error {
 	service := &corev1.Service{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      fmt.Sprintf("miner-pod-%s-service", config.MinerID),
@@ -493,7 +493,7 @@ func (m *MinerPodManager) createService(ctx context.Context, config *MinerPodCon
 }
 
 // createHPA creates HorizontalPodAutoscaler for auto-scaling
-func (m *MinerPodManager) createHPA(ctx context.Context, config *MinerPodConfig) error {
+func (m *CLIPROXYPodManager) createHPA(ctx context.Context, config *MinerPodConfig) error {
 	minReplicas := config.MinReplicas
 	maxReplicas := config.MaxReplicas
 
@@ -551,7 +551,7 @@ func (m *MinerPodManager) createHPA(ctx context.Context, config *MinerPodConfig)
 }
 
 // DeleteMinerPod deletes a miner pod and all associated resources
-func (m *MinerPodManager) DeleteMinerPod(ctx context.Context, minerID string) error {
+func (m *CLIPROXYPodManager) DeleteMinerPod(ctx context.Context, minerID string) error {
 	// Delete HPA
 	m.client.AutoscalingV2().HorizontalPodAutoscalers(m.namespace).Delete(ctx, fmt.Sprintf("miner-pod-%s-hpa", minerID), metav1.DeleteOptions{})
 
@@ -571,7 +571,7 @@ func (m *MinerPodManager) DeleteMinerPod(ctx context.Context, minerID string) er
 }
 
 // GetMinerPodStatus returns the status of a miner pod
-func (m *MinerPodManager) GetMinerPodStatus(ctx context.Context, minerID string) (*MinerPodStatus, error) {
+func (m *CLIPROXYPodManager) GetMinerPodStatus(ctx context.Context, minerID string) (*MinerPodStatus, error) {
 	deployment, err := m.client.AppsV1().Deployments(m.namespace).Get(ctx, fmt.Sprintf("miner-pod-%s", minerID), metav1.GetOptions{})
 	if err != nil {
 		return nil, err
@@ -611,7 +611,7 @@ type MinerPodStatus struct {
 }
 
 // generateBifrostKey generates a unique Bifrost API key for the miner
-func (m *MinerPodManager) generateBifrostKey(minerID string) string {
+func (m *CLIPROXYPodManager) generateBifrostKey(minerID string) string {
 	data := fmt.Sprintf("%s:%s:%d", minerID, m.bifrostURL, time.Now().Unix())
 	hash := sha256.Sum256([]byte(data))
 	return base64.URLEncoding.EncodeToString(hash[:])[:32]

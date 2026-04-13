@@ -47,6 +47,12 @@ const MinerProxiesPage = lazy(() => import('./miner/pages/MinerProxiesPage'));
 const MinerSubscriptionPage = lazy(() => import('./miner/pages/MinerSubscriptionPage'));
 const MinerGatewayPage = lazy(() => import('./miner/pages/MinerGatewayPage'));
 const MinerModelMappingPage = lazy(() => import('./miner/pages/MinerModelMappingPage'));
+// POD管理新页面
+const MinerOnboardingPage = lazy(() => import('./miner/pages/MinerOnboardingPage'));
+const MinerSubscribePage = lazy(() => import('./miner/pages/MinerSubscribePage'));
+const MinerCreatePodPage = lazy(() => import('./miner/pages/MinerCreatePodPage'));
+const MinerPodsPage = lazy(() => import('./miner/pages/MinerPodsPage'));
+const MinerEntryGuard = lazy(() => import('./miner/components/MinerEntryGuard'));
 const DEXPage = lazy(() => import('./dex/DEXPage'));
 const LaunchpadPage = lazy(() => import('./launchpad/LaunchpadPage'));
 
@@ -116,7 +122,19 @@ export const consoleRoutes: RouteObject[] = [
       { path: 'miner-subscription', element: withSuspense(MinerSubscriptionPage) },
       { path: 'miner-gateway', element: withSuspense(MinerGatewayPage) },
       { path: 'miner-models', element: withSuspense(MinerModelMappingPage) },
-      { path: 'miner/*', element: withSuspense(MinerPage) },
+      // POD管理流程路由（不受入口守卫保护）
+      { path: 'miner/onboarding', element: withSuspense(MinerOnboardingPage) },
+      { path: 'miner/subscription-required', element: withSuspense(MinerSubscribePage) },
+      { path: 'miner/create-pod', element: withSuspense(MinerCreatePodPage) },
+      { path: 'miner/pods', element: withSuspense(MinerPodsPage) },
+      // 受MinerEntryGuard保护的矿工中心主页
+      {
+        path: 'miner',
+        element: withSuspense(MinerEntryGuard),
+        children: [
+          { path: '*', element: withSuspense(MinerPage) },
+        ],
+      },
       { path: 'dex/*', element: withSuspense(DEXPage) },
       { path: 'launchpad/*', element: withSuspense(LaunchpadPage) },
 

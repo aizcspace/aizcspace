@@ -3,6 +3,8 @@
  * 支持定价策略、配额管理、时间段控制
  */
 
+import apiClient from '@/services/api/client';
+
 const API_BASE = '/api/v2/miner';
 
 // ============================================
@@ -62,36 +64,18 @@ export interface ServiceStatus {
 // ============================================
 
 export async function getMinerConfig(): Promise<MinerUserConfig> {
-  const response = await fetch(`${API_BASE}/config`, {
-    credentials: 'include',
-  });
-  if (!response.ok) throw new Error('Failed to get miner config');
-  const result = await response.json();
-  return result.data;
+  const response = await apiClient.get(`${API_BASE}/config`);
+  return response.data;
 }
 
 export async function updateMinerConfig(config: Partial<MinerUserConfig>): Promise<MinerUserConfig> {
-  const response = await fetch(`${API_BASE}/config`, {
-    method: 'PUT',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(config),
-  });
-  if (!response.ok) throw new Error('Failed to update miner config');
-  const result = await response.json();
-  return result.data;
+  const response = await apiClient.put(`${API_BASE}/config`, config);
+  return response.data;
 }
 
 export async function toggleMinerService(enabled: boolean): Promise<MinerUserConfig> {
-  const response = await fetch(`${API_BASE}/config/toggle`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ enabled }),
-  });
-  if (!response.ok) throw new Error('Failed to toggle miner service');
-  const result = await response.json();
-  return result.data;
+  const response = await apiClient.post(`${API_BASE}/config/toggle`, { enabled });
+  return response.data;
 }
 
 // ============================================
@@ -99,37 +83,20 @@ export async function toggleMinerService(enabled: boolean): Promise<MinerUserCon
 // ============================================
 
 export async function getModelPricing(): Promise<ModelPricingConfig[]> {
-  const response = await fetch(`${API_BASE}/pricing`, {
-    credentials: 'include',
-  });
-  if (!response.ok) throw new Error('Failed to get model pricing');
-  const result = await response.json();
-  return result.data;
+  const response = await apiClient.get(`${API_BASE}/pricing`);
+  return response.data;
 }
 
 export async function updateModelPricing(
   modelId: string,
   discountRate: number
 ): Promise<ModelPricingConfig> {
-  const response = await fetch(`${API_BASE}/pricing`, {
-    method: 'PUT',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model_id: modelId, discount_rate: discountRate }),
-  });
-  if (!response.ok) throw new Error('Failed to update model pricing');
-  const result = await response.json();
-  return result.data;
+  const response = await apiClient.put(`${API_BASE}/pricing`, { model_id: modelId, discount_rate: discountRate });
+  return response.data;
 }
 
 export async function batchUpdateDiscount(discountRate: number): Promise<void> {
-  const response = await fetch(`${API_BASE}/pricing/discount`, {
-    method: 'PUT',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ discount_rate: discountRate }),
-  });
-  if (!response.ok) throw new Error('Failed to batch update discount');
+  await apiClient.put(`${API_BASE}/pricing/discount`, { discount_rate: discountRate });
 }
 
 // ============================================
@@ -137,12 +104,8 @@ export async function batchUpdateDiscount(discountRate: number): Promise<void> {
 // ============================================
 
 export async function getTimeSlots(): Promise<TimeSlotConfig[]> {
-  const response = await fetch(`${API_BASE}/time-slots`, {
-    credentials: 'include',
-  });
-  if (!response.ok) throw new Error('Failed to get time slots');
-  const result = await response.json();
-  return result.data;
+  const response = await apiClient.get(`${API_BASE}/time-slots`);
+  return response.data;
 }
 
 export async function updateTimeSlot(
@@ -150,27 +113,14 @@ export async function updateTimeSlot(
   enabled: boolean,
   discountRate?: number
 ): Promise<TimeSlotConfig> {
-  const response = await fetch(`${API_BASE}/time-slots`, {
-    method: 'PUT',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ slot_id: slotId, enabled, discount_rate: discountRate }),
-  });
-  if (!response.ok) throw new Error('Failed to update time slot');
-  const result = await response.json();
-  return result.data;
+  const response = await apiClient.put(`${API_BASE}/time-slots`, { slot_id: slotId, enabled, discount_rate: discountRate });
+  return response.data;
 }
 
 export async function batchUpdateTimeSlots(
   slots: Array<{ slot_id: number; enabled: boolean; discount_rate?: number }>
 ): Promise<void> {
-  const response = await fetch(`${API_BASE}/time-slots/batch`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ slots }),
-  });
-  if (!response.ok) throw new Error('Failed to batch update time slots');
+  await apiClient.post(`${API_BASE}/time-slots/batch`, { slots });
 }
 
 // ============================================
@@ -178,21 +128,13 @@ export async function batchUpdateTimeSlots(
 // ============================================
 
 export async function getQuotaInfo(): Promise<QuotaInfo> {
-  const response = await fetch(`${API_BASE}/quota`, {
-    credentials: 'include',
-  });
-  if (!response.ok) throw new Error('Failed to get quota info');
-  const result = await response.json();
-  return result.data;
+  const response = await apiClient.get(`${API_BASE}/quota`);
+  return response.data;
 }
 
 export async function getQuotaUsage(days: number = 7): Promise<Array<{ date: string; used: number }>> {
-  const response = await fetch(`${API_BASE}/quota/usage?days=${days}`, {
-    credentials: 'include',
-  });
-  if (!response.ok) throw new Error('Failed to get quota usage');
-  const result = await response.json();
-  return result.data;
+  const response = await apiClient.get(`${API_BASE}/quota/usage`, { days });
+  return response.data;
 }
 
 // ============================================
@@ -200,22 +142,13 @@ export async function getQuotaUsage(days: number = 7): Promise<Array<{ date: str
 // ============================================
 
 export async function getServiceStatus(): Promise<ServiceStatus> {
-  const response = await fetch(`${API_BASE}/status`, {
-    credentials: 'include',
-  });
-  if (!response.ok) throw new Error('Failed to get service status');
-  const result = await response.json();
-  return result.data;
+  const response = await apiClient.get(`${API_BASE}/status`);
+  return response.data;
 }
 
 export async function checkServiceAvailability(): Promise<{ available: boolean; reason?: string }> {
-  const response = await fetch(`${API_BASE}/status/check`, {
-    method: 'POST',
-    credentials: 'include',
-  });
-  if (!response.ok) throw new Error('Failed to check service availability');
-  const result = await response.json();
-  return result.data;
+  const response = await apiClient.post(`${API_BASE}/status/check`, {});
+  return response.data;
 }
 
 // ============================================

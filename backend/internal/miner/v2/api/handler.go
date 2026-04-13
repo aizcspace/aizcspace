@@ -19,8 +19,8 @@ import (
 	"gorm.io/gorm"
 )
 
-// MinerPodManagerInterface defines the interface for miner pod management
-type MinerPodManagerInterface interface {
+// CLIPROXYPodManagerInterface defines the interface for CLIPROXY pod management
+type CLIPROXYPodManagerInterface interface {
 	CreateMinerPod(ctx context.Context, config *deployment.MinerPodConfig) error
 	DeleteMinerPod(ctx context.Context, minerID string) error
 	GetMinerPodStatus(ctx context.Context, minerID string) (*deployment.MinerPodStatus, error)
@@ -35,7 +35,7 @@ type Handler struct {
 	modelPricingManager  *pricing.ModelPricingManager
 	proxyPool            *proxy.Pool
 	rewardService        *reward.Service
-	minerPodMgr          MinerPodManagerInterface
+	cliproxyPodMgr       CLIPROXYPodManagerInterface
 	registryManager      *registry.Manager
 	billingScheduler     *billing.Scheduler
 	userProviderManager  *deployment.UserProviderManager
@@ -49,7 +49,7 @@ type Config struct {
 }
 
 // NewHandler creates a new handler
-func NewHandler(am *account.Manager, pe *pricing.Engine, mpmgr *pricing.ModelPricingManager, pp *proxy.Pool, rs *reward.Service, mpm MinerPodManagerInterface, rm *registry.Manager, bs *billing.Scheduler, upm *deployment.UserProviderManager, db interface{}, cfg *Config) *Handler {
+func NewHandler(am *account.Manager, pe *pricing.Engine, mpmgr *pricing.ModelPricingManager, pp *proxy.Pool, rs *reward.Service, cpm CLIPROXYPodManagerInterface, rm *registry.Manager, bs *billing.Scheduler, upm *deployment.UserProviderManager, db interface{}, cfg *Config) *Handler {
 	if cfg == nil {
 		cfg = &Config{}
 	}
@@ -59,7 +59,7 @@ func NewHandler(am *account.Manager, pe *pricing.Engine, mpmgr *pricing.ModelPri
 		modelPricingManager: mpmgr,
 		proxyPool:           pp,
 		rewardService:       rs,
-		minerPodMgr:         mpm,
+		cliproxyPodMgr:      cpm,
 		registryManager:     rm,
 		billingScheduler:    bs,
 		userProviderManager: upm,
@@ -814,7 +814,7 @@ func (h *Handler) CreateMinerPod(c *gin.Context) {
 		return
 	}
 
-	if h.minerPodMgr == nil {
+	if h.cliproxyPodMgr == nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "miner pod manager not initialized"})
 		return
 	}
@@ -874,7 +874,7 @@ func (h *Handler) CreateMinerPod(c *gin.Context) {
 	}
 
 	// Use RegisterMinerPod to create pod AND register user as provider with Bifrost
-	reg, err := h.minerPodMgr.RegisterMinerPod(c.Request.Context(), userID, userName, config)
+	reg, err := h.cliproxyPodMgr.RegisterMinerPod(c.Request.Context(), userID, userName, config)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -908,12 +908,12 @@ func (h *Handler) GetMinerPod(c *gin.Context) {
 func (h *Handler) GetMinerPodStatus(c *gin.Context) {
 	podID := c.Param("id")
 
-	if h.minerPodMgr == nil {
+	if h.cliproxyPodMgr == nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "miner pod manager not initialized"})
 		return
 	}
 
-	status, err := h.minerPodMgr.GetMinerPodStatus(c.Request.Context(), podID)
+	status, err := h.cliproxyPodMgr.GetMinerPodStatus(c.Request.Context(), podID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -926,13 +926,13 @@ func (h *Handler) GetMinerPodStatus(c *gin.Context) {
 func (h *Handler) DeleteMinerPod(c *gin.Context) {
 	podID := c.Param("id")
 
-	if h.minerPodMgr == nil {
+	if h.cliproxyPodMgr == nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "miner pod manager not initialized"})
 		return
 	}
 
 	// Use UnregisterMinerPod to unregister from Bifrost AND delete the pod
-	if err := h.minerPodMgr.UnregisterMinerPod(c.Request.Context(), podID); err != nil {
+	if err := h.cliproxyPodMgr.UnregisterMinerPod(c.Request.Context(), podID); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}

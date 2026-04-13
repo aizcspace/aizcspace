@@ -98,24 +98,33 @@ func main() {
 	// API routes
 	v1 := router.Group("/api/v1")
 	v2 := router.Group("/api/v2")
-	{
-		// Miner module v1
-		minerModule := miner.NewModule(db)
-		minerModule.RegisterRoutes(v1)
 
-		// Miner v2 module (AI TOKEN arbitrage + POD management)
-		minerv2Module, err := minerv2.NewModule(&minerv2.Config{
-			DB:     db,
-			Logger: logger,
-		})
-		if err != nil {
-			logger.Error("failed to initialize miner v2 module", "error", err)
-		} else {
-			minerv2Module.RegisterRoutes(v2)
-		}
+	// Miner module v1
+	minerModule := miner.NewModule(db)
+	minerModule.RegisterRoutes(v1)
+
+	// Miner v2 module (AI TOKEN arbitrage + POD management)
+	var minerv2Module *minerv2.Module
+	minerv2Module, err = minerv2.NewModule(&minerv2.Config{
+		DB:     db,
+		Logger: logger,
+	})
+	if err != nil {
+		logger.Error("failed to initialize miner v2 module", "error", err)
+	} else {
+		minerv2Module.RegisterRoutes(v2)
 	}
 
 	httpPort := getEnv("PORT", "8080")
+
+	// Start v2 background services
+	if minerv2Module != nil {
+		if err := minerv2Module.Start(); err != nil {
+			logger.Error("failed to start miner v2 services", "error", err)
+		}
+		defer minerv2Module.Stop()
+	}
+
 	logger.Info("Miner service starting", "http_port", httpPort, "grpc_port", grpcPort)
 	if err := router.Run(":" + httpPort); err != nil {
 		log.Fatalf("Failed to start miner-svc: %v", err)
