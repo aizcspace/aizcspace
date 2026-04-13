@@ -31,8 +31,8 @@ export function MinerTimeSlotControlPage() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ slotId, enabled }: { slotId: number; enabled: boolean }) =>
-      updateTimeSlot(slotId, enabled),
+    mutationFn: ({ slotId, enabled, discountRate }: { slotId: number; enabled: boolean; discountRate?: number }) =>
+      updateTimeSlot(slotId, enabled, discountRate),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['miner-time-slots'] });
       toast({
