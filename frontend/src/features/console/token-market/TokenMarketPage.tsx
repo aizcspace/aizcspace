@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   TrendingUp, TrendingDown, BarChart3, ArrowUpRight, ArrowDownRight,
@@ -61,7 +61,6 @@ const formatPrice = (price: number, decimals = 4) => {
 
 export const TokenMarketPage: React.FC = () => {
   const { toast } = useToast();
-  const navigate = useNavigate();
   const { tokenId } = useParams<{ tokenId: string }>();
 
   const [activeTab, setActiveTab] = useState('market');

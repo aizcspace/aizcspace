@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Star, Download, Play, Eye } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import type { Skill } from '../adapters/skillApi';
 
 interface SkillCardProps {
@@ -14,10 +14,10 @@ interface SkillCardProps {
 }
 
 export function SkillCard({ skill, onExecute }: SkillCardProps) {
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
 
   const handleViewDetails = () => {
-    navigate(`/console/skill-market/${skill.id}`);
+    navigation.push(`/console/skill-market/${skill.id}`);
   };
 
   const handleExecute = (e: React.MouseEvent) => {

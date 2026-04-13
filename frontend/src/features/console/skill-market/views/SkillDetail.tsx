@@ -3,7 +3,8 @@
  */
 
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -15,7 +16,7 @@ import ReactMarkdown from 'react-markdown';
 
 export function SkillDetailView() {
   const { skillId } = useParams<{ skillId: string }>();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const [skill, setSkill] = useState<SkillDetail | null>(null);
   const [reviews, setReviews] = useState<SkillReview[]>([]);
   const [loading, setLoading] = useState(true);
@@ -64,7 +65,7 @@ export function SkillDetailView() {
     return (
       <div className="text-center py-12">
         <p className="text-muted-foreground">Skill 不存在</p>
-        <Button className="mt-4" onClick={() => navigate('/console/skill-market')}>
+        <Button className="mt-4" onClick={() => navigation.back()}>
           返回市场
         </Button>
       </div>
@@ -74,7 +75,7 @@ export function SkillDetailView() {
   return (
     <div className="space-y-6">
       {/* 返回按钮 */}
-      <Button variant="ghost" onClick={() => navigate('/console/skill-market')}>
+      <Button variant="ghost" onClick={() => navigation.back()}>
         <ArrowLeft className="w-4 h-4 mr-2" />
         返回市场
       </Button>

@@ -3,7 +3,7 @@ import { apiClient } from '@/services/api';
 import { useToast } from '@/components/ui/use-toast';
 import { Skeleton } from "@/components/ui/skeleton";
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import {
   ArrowLeft,
   Edit,
@@ -39,7 +39,7 @@ export function TalentProfilePage() {
   });
 
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const { updateTalentProfile } = useTalentMarket();
   
   const [isEditing, setIsEditing] = useState(false);
@@ -148,7 +148,7 @@ export function TalentProfilePage() {
         <div className="flex items-center gap-4 mb-8">
           <Button
             variant="outline"
-            onClick={() => navigate('/console/talent-market')}
+            onClick={() => navigation.back()}
           >
             <ArrowLeft className="w-4 h-4 mr-2" />
             {isZh ? '返回' : 'Back'}

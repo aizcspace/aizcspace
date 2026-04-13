@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { motion } from 'framer-motion';
 import {
   TrendingUp, TrendingDown, ChevronLeft, BarChart3, Activity,
@@ -52,7 +53,7 @@ const formatPrice = (price: number, decimals = 4) => {
 
 export const TradingPage: React.FC = () => {
   const { toast } = useToast();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const { pairSymbol } = useParams<{ pairSymbol: string }>();
 
   const [activeTab, setActiveTab] = useState('chart');
@@ -100,7 +101,7 @@ export const TradingPage: React.FC = () => {
           <div className="flex items-center gap-3">
             <Button
               variant="outline"
-              onClick={() => navigate('/console/token-market')}
+              onClick={() => navigation.back()}
               className="rounded-xl border-white/10 bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white"
             >
               <ChevronLeft className="w-4 h-4 mr-2" />

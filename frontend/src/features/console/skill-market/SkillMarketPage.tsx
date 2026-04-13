@@ -7,7 +7,7 @@ import { apiClient } from '@/services/api';
 import { useToast } from '@/components/ui/use-toast';
 import { Skeleton } from "@/components/ui/skeleton";
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { Store, Package, ShoppingBag, Activity, Plus } from 'lucide-react';
 import { MarketHome } from './views/MarketHome';
 import { MySkills } from './views/MySkills';
@@ -27,7 +27,7 @@ export function SkillMarketPage() {
   });
 
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const [tab, setTab] = useState<TabKey>('home');
 
   const tabConfig = [
@@ -71,7 +71,7 @@ export function SkillMarketPage() {
           </div>
           <button
             className="bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white shadow-lg hover:shadow-xl transition-all duration-300 h-12 px-6 rounded-lg flex items-center gap-2"
-            onClick={() => navigate('/console/skill-market/publish')}
+            onClick={() => navigation.push('/console/skill-market/publish')}
           >
             <Plus className="w-5 h-5" />
             {isZh ? '发布 Skill' : 'Publish Skill'}

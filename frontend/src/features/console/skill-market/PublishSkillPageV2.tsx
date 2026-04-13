@@ -9,7 +9,7 @@
  */
 
 import { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -66,7 +66,7 @@ interface SkillGenerationData {
 
 export function PublishSkillPageV2() {
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const [activeMode, setActiveMode] = useState<'ai' | 'manual'>('ai');
 
   // AI 对话状态
@@ -248,7 +248,7 @@ For example: "Create a SKILL that converts text to uppercase"`,
                 ? '你的 SKILL 正在审核中，审核通过后将自动发布到市场'
                 : 'Your SKILL is under review and will be published to the market automatically after approval'}
             </p>
-            <Button onClick={() => navigate('/console/skill-market')}>
+            <Button onClick={() => navigation.replace('/console/skill-market')}>
               {isZh ? '返回市场' : 'Back to Market'}
             </Button>
           </CardContent>
@@ -266,7 +266,7 @@ For example: "Create a SKILL that converts text to uppercase"`,
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => navigate('/console/skill-market')}
+            onClick={() => navigation.back()}
             className="gap-2"
           >
             <ArrowLeft className="w-4 h-4" />

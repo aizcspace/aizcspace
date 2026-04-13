@@ -5,7 +5,7 @@
 import { useToast } from '@/components/ui/use-toast';
 import { Skeleton } from "@/components/ui/skeleton";
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -18,7 +18,7 @@ import { Loader2, CheckCircle } from 'lucide-react';
 import { createSkill } from './adapters/skillApi';
 
 export function PublishSkillPage() {
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,7 +78,7 @@ export function PublishSkillPage() {
 
       setSuccess(true);
       setTimeout(() => {
-        navigate('/console/skill-market');
+        navigation.replace('/console/skill-market');
       }, 2000);
     } catch (err: any) {
       setError(err.message || '发布失败');
@@ -93,7 +93,7 @@ export function PublishSkillPage() {
           <CheckCircle className="w-16 h-16 text-green-500 mb-4" />
           <h3 className="text-lg font-medium mb-2">Skill 已提交审核</h3>
           <p className="text-muted-foreground mb-4">审核通过后将在市场中显示</p>
-          <Button onClick={() => navigate('/console/skill-market')}>
+          <Button onClick={() => navigation.replace('/console/skill-market')}>
             返回市场
           </Button>
         </CardContent>
@@ -311,7 +311,7 @@ export function PublishSkillPage() {
       <div className="flex justify-end gap-4">
         <Button
           variant="outline"
-          onClick={() => navigate('/console/skill-market')}
+          onClick={() => navigation.replace('/console/skill-market')}
           disabled={loading}
         >
           取消
