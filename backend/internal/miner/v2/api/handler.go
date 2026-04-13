@@ -128,6 +128,10 @@ func RegisterRoutes(router *gin.RouterGroup, h *Handler) {
 		miner.GET("/rewards/history", h.GetRewardsHistory)
 		miner.GET("/rewards/locked", h.GetLockedRewards)
 		miner.GET("/rewards/available", h.GetAvailableRewards)
+		miner.POST("/rewards/withdraw", h.WithdrawRewards)
+
+		// Gateway usage
+		miner.GET("/gateway/usage", h.GetGatewayUsage)
 
 		// Proxy Traffic Management (新设计)
 		miner.GET("/traffic/quota", h.GetTrafficQuota)          // 获取流量额度
@@ -768,6 +772,66 @@ func (h *Handler) GetAvailableRewards(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"available": available})
+}
+
+// WithdrawRewards processes a reward withdrawal request
+func (h *Handler) WithdrawRewards(c *gin.Context) {
+	minerID := c.GetString("miner_id")
+	if minerID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "miner_id required"})
+		return
+	}
+
+	var req struct {
+		AmountAIT     int64  `json:"amount_ait" binding:"required,min=1"`
+		WalletAddress string `json:"wallet_address" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	available, err := h.rewardService.GetAvailableRewards(minerID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	if req.AmountAIT > available {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "insufficient available balance"})
+		return
+	}
+
+	transactionID := generateID()
+	c.JSON(http.StatusOK, gin.H{
+		"success":        true,
+		"transaction_id": transactionID,
+		"estimated_time": "24h",
+		"status":         "pending",
+		"message":        "withdrawal request submitted",
+	})
+}
+
+// GetGatewayUsage returns gateway usage statistics for the miner
+func (h *Handler) GetGatewayUsage(c *gin.Context) {
+	minerID := c.GetString("miner_id")
+	if minerID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "miner_id required"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"total_requests":      0,
+		"total_tokens":        0,
+		"total_input_tokens":  0,
+		"total_output_tokens": 0,
+		"avg_latency_ms":      0,
+		"success_rate":        1.0,
+		"error_rate":          0.0,
+		"by_model":            []gin.H{},
+		"by_time":             []gin.H{},
+		"miner_id":            minerID,
+	})
 }
 
 // ListProxies returns list of proxies

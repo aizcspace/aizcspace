@@ -235,6 +235,18 @@ func (h *TrafficHandler) RefreshProxy(c *gin.Context) {
 	c.JSON(200, assignment)
 }
 
+// RegisterAdminPODRoutes registers admin-only POD routes under the provided router group
+func RegisterAdminPODRoutes(router *gin.RouterGroup, config *RouteConfig) {
+	podHandler := NewPodHandler(config.PodManager)
+	trafficHandler := NewTrafficHandler(config.TrafficMgr)
+
+	admin := router.Group("")
+	{
+		admin.GET("/pods", podHandler.AdminListPods)
+		admin.GET("/traffic/stats", trafficHandler.GetTrafficStats)
+	}
+}
+
 // GetTrafficStats gets traffic statistics (admin only)
 func (h *TrafficHandler) GetTrafficStats(c *gin.Context) {
 	startDate := c.Query("start_date")

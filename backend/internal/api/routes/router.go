@@ -645,6 +645,9 @@ func (r *Router) registerMinerV2Routes(group *gin.RouterGroup) error {
 	}
 	minerV2Group := group.Group("/v2/miner")
 	module.RegisterRoutes(minerV2Group)
+
+	adminMinerV2Group := group.Group("/admin/miner")
+	module.RegisterAdminRoutes(adminMinerV2Group)
 	return nil
 }
 

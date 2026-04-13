@@ -589,7 +589,7 @@ export async function fetchProxies(): Promise<MinerProxy[]> {
   }
 
   const result = await response.json();
-  return result.data || [];
+  return result.proxies || [];
 }
 
 /**
@@ -609,7 +609,7 @@ export async function createProxy(data: CreateProxyRequest): Promise<MinerProxy>
   }
 
   const result = await response.json();
-  return result.data;
+  return result as unknown as MinerProxy;
 }
 
 /**
@@ -645,7 +645,7 @@ export async function fetchSubscription(): Promise<MinerSubscription> {
   }
 
   const result = await response.json();
-  return result.data;
+  return result as unknown as MinerSubscription;
 }
 
 /**
@@ -663,7 +663,7 @@ export async function fetchSubscriptionPlans(): Promise<SubscriptionPlan[]> {
   }
 
   const result = await response.json();
-  return result.data || [];
+  return result.plans || [];
 }
 
 /**
@@ -697,7 +697,7 @@ export async function subscribe(
   }
 
   const result = await response.json();
-  return result.data;
+  return result as unknown as MinerSubscription;
 }
 
 /**
@@ -719,11 +719,67 @@ export async function cancelSubscription(): Promise<void> {
 // API函数 - 收益管理
 // ============================================
 
+interface RewardOverviewBackend {
+  total_rewards: number;
+  locked_rewards: number;
+  available_rewards: number;
+  pending_rewards: number;
+}
+
+interface RewardRecordBackend {
+  id: string;
+  miner_id: string;
+  amount: number;
+  type: string;
+  status: string;
+  model?: string;
+  tokens_used?: number;
+  platform_fee?: number;
+  created_at: string;
+}
+
+function mapRewardOverviewToEarnings(data: RewardOverviewBackend): MinerEarnings {
+  return {
+    total_earnings_ait: data.total_rewards || 0,
+    total_earnings_usd: 0,
+    pending_ait: data.pending_rewards || 0,
+    locked_ait: data.locked_rewards || 0,
+    available_ait: data.available_rewards || 0,
+    withdrawn_ait: 0,
+    today_earnings_ait: 0,
+    today_earnings_usd: 0,
+    last_updated: new Date().toISOString(),
+  };
+}
+
+function mapRewardRecordToEarningRecord(r: RewardRecordBackend): EarningRecord {
+  const statusMap: Record<string, EarningRecord['status']> = {
+    pending: 'pending',
+    locked: 'settled',
+    unlocked: 'settled',
+    withdrawn: 'withdrawn',
+  };
+  return {
+    id: r.id,
+    miner_id: r.miner_id,
+    earning_type: (['gpu', 'cliproxy', 'edge_server'].includes(r.type) ? r.type : 'gpu') as EarningRecord['earning_type'],
+    source_id: r.id,
+    source_name: r.model || r.type,
+    amount_usd: 0,
+    amount_ait: r.amount || 0,
+    metric: (r.tokens_used || 0) > 0 ? 'tokens' : 'amount',
+    metric_value: r.tokens_used || 0,
+    rate: r.amount > 0 && (r.platform_fee || 0) >= 0 ? 1 - (r.platform_fee / r.amount) : 0.8,
+    status: statusMap[r.status] || 'pending',
+    earned_at: r.created_at,
+  };
+}
+
 /**
  * 获取收益概览
  */
 export async function fetchEarnings(): Promise<MinerEarnings> {
-  const response = await fetch(`${API_V2_BASE}/earnings`, {
+  const response = await fetch(`${API_V2_BASE}/rewards`, {
     method: 'GET',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -734,7 +790,7 @@ export async function fetchEarnings(): Promise<MinerEarnings> {
   }
 
   const result = await response.json();
-  return result.data;
+  return mapRewardOverviewToEarnings(result as unknown as RewardOverviewBackend);
 }
 
 /**
@@ -752,7 +808,7 @@ export async function fetchEarningsHistory(
   if (startDate) params.append('startDate', startDate);
   if (endDate) params.append('endDate', endDate);
 
-  const response = await fetch(`${API_V2_BASE}/earnings/history?${params}`, {
+  const response = await fetch(`${API_V2_BASE}/rewards/history?${params}`, {
     method: 'GET',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -763,14 +819,18 @@ export async function fetchEarningsHistory(
   }
 
   const result = await response.json();
-  return result.data;
+  const history = (result.history || []) as RewardRecordBackend[];
+  return {
+    records: history.map(mapRewardRecordToEarningRecord),
+    total: history.length,
+  };
 }
 
 /**
  * 申请提现
  */
 export async function withdrawEarnings(data: WithdrawRequest): Promise<WithdrawResponse> {
-  const response = await fetch(`${API_V2_BASE}/earnings/withdraw`, {
+  const response = await fetch(`${API_V2_BASE}/rewards/withdraw`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -783,12 +843,39 @@ export async function withdrawEarnings(data: WithdrawRequest): Promise<WithdrawR
   }
 
   const result = await response.json();
-  return result.data;
+  return result as unknown as WithdrawResponse;
 }
 
 // ============================================
 // API函数 - 网关统计
 // ============================================
+
+interface BackendModelPricing {
+  model_id: string;
+  provider: string;
+  input_price: number;
+  output_price: number;
+  miner_discount: number;
+  status: string;
+  is_default: boolean;
+}
+
+function mapBackendModelToGatewayModel(m: BackendModelPricing): GatewayModel {
+  return {
+    model_id: m.model_id,
+    model_name: m.model_id,
+    provider: m.provider,
+    status: m.status === 'active' ? 'available' : 'unavailable',
+    capabilities: ['chat', 'completion'],
+    pricing: {
+      input_price: m.input_price,
+      output_price: m.output_price,
+    },
+    total_calls: 0,
+    avg_latency: 0,
+    success_rate: 0,
+  };
+}
 
 /**
  * 获取网关使用量统计
@@ -805,14 +892,14 @@ export async function fetchGatewayUsage(days: number = 7): Promise<GatewayUsage>
   }
 
   const result = await response.json();
-  return result.data;
+  return result as unknown as GatewayUsage;
 }
 
 /**
- * 获取网关模型列表
+ * 获取网关模型列表 (对接后端的模型定价可用模型接口)
  */
 export async function fetchGatewayModels(): Promise<GatewayModel[]> {
-  const response = await fetch(`${API_V2_BASE}/gateway/models`, {
+  const response = await fetch(`${API_V2_BASE}/model-pricing/available/models`, {
     method: 'GET',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -823,7 +910,8 @@ export async function fetchGatewayModels(): Promise<GatewayModel[]> {
   }
 
   const result = await response.json();
-  return result.data || [];
+  const models = (result.models || []) as BackendModelPricing[];
+  return models.map(mapBackendModelToGatewayModel);
 }
 
 // ============================================
@@ -840,8 +928,8 @@ import type {
 /**
  * 获取POD列表
  */
-export async function fetchPods(): Promise<MinerPod[]> {
-  const response = await fetch(`${API_V2_BASE}/pods`, {
+export async function fetchPods(minerId: string): Promise<MinerPod[]> {
+  const response = await fetch(`${API_V2_BASE}/${minerId}/pods`, {
     method: 'GET',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -852,14 +940,14 @@ export async function fetchPods(): Promise<MinerPod[]> {
   }
 
   const result = await response.json();
-  return result.data || [];
+  return (result.pods || []) as MinerPod[];
 }
 
 /**
  * 创建POD
  */
-export async function createPod(data: CreatePodRequest): Promise<MinerPod> {
-  const response = await fetch(`${API_V2_BASE}/pods`, {
+export async function createPod(minerId: string, data: CreatePodRequest): Promise<MinerPod> {
+  const response = await fetch(`${API_V2_BASE}/${minerId}/pods`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -872,7 +960,7 @@ export async function createPod(data: CreatePodRequest): Promise<MinerPod> {
   }
 
   const result = await response.json();
-  return result.data;
+  return result.pod as MinerPod;
 }
 
 /**
@@ -890,7 +978,7 @@ export async function fetchPod(podId: string): Promise<MinerPod> {
   }
 
   const result = await response.json();
-  return result.data;
+  return result as unknown as MinerPod;
 }
 
 /**
@@ -908,7 +996,7 @@ export async function fetchPodStatus(podId: string): Promise<PodStatusInfo> {
   }
 
   const result = await response.json();
-  return result.data;
+  return result as unknown as PodStatusInfo;
 }
 
 /**
@@ -926,7 +1014,7 @@ export async function fetchPodCost(podId: string): Promise<PodCostInfo> {
   }
 
   const result = await response.json();
-  return result.data;
+  return result as unknown as PodCostInfo;
 }
 
 /**
@@ -944,7 +1032,7 @@ export async function startPod(podId: string): Promise<MinerPod> {
   }
 
   const result = await response.json();
-  return result.data;
+  return result as unknown as MinerPod;
 }
 
 /**
@@ -962,7 +1050,7 @@ export async function stopPod(podId: string): Promise<MinerPod> {
   }
 
   const result = await response.json();
-  return result.data;
+  return result as unknown as MinerPod;
 }
 
 /**
@@ -1000,7 +1088,7 @@ export async function fetchPodLogs(
   }
 
   const result = await response.json();
-  return result.data?.logs || [];
+  return (result.logs || []) as string[];
 }
 
 // ============================================
@@ -1030,7 +1118,7 @@ export async function fetchEntryStatus(): Promise<EntryStatusResponse> {
   }
 
   const result = await response.json();
-  return result.data;
+  return result as unknown as EntryStatusResponse;
 }
 
 /**
@@ -1051,7 +1139,7 @@ export async function checkEntry(
   }
 
   const result = await response.json();
-  return result.data;
+  return result as unknown as CheckEntryResponse;
 }
 
 /**
@@ -1073,7 +1161,7 @@ export async function createOnboarding(
   }
 
   const result = await response.json();
-  return result.data;
+  return result as unknown as CreateOnboardingResponse;
 }
 
 /**
@@ -1101,5 +1189,5 @@ export async function subscribePlan(
   }
 
   const result = await response.json();
-  return result.data;
+  return result as unknown as SubscribeResponse;
 }

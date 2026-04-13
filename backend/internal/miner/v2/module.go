@@ -152,6 +152,13 @@ func (m *Module) RegisterRoutes(router *gin.RouterGroup) {
 	}
 }
 
+// RegisterAdminRoutes registers admin-only routes for miner v2
+func (m *Module) RegisterAdminRoutes(router *gin.RouterGroup) {
+	if m.RouteConfig != nil {
+		api.RegisterAdminPODRoutes(router, m.RouteConfig)
+	}
+}
+
 // Start starts the miner v2 background services
 func (m *Module) Start() error {
 	// OpenHarness: bootstrap safety check
