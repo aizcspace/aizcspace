@@ -57,7 +57,7 @@ const AgentEvolutionPage = lazy(() => import('./agent-evolution/pages/AgentEvolu
 const VPhoneStreamingPage = lazy(() => import('./vphone/pages/VPhoneStreamingPage'));
 
 // 协作模块
-const CommunityPage = lazy(() => import('./community/CommunityPage'));
+const CommunityPage = lazy(() => import('./community/CommunityPage').then(m => ({ default: m.CommunityPage })));
 const ForumPage = lazy(() => import('./forum/ForumPage'));
 const NotificationsPage = lazy(() => import('./notifications/NotificationsPage'));
 

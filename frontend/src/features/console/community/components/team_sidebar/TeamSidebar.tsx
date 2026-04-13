@@ -15,6 +15,7 @@ interface TeamSidebarProps {
   currentTeamId?: string;
   onSelectTeam: (teamId: string) => void;
   onCreateTeam?: () => void;
+  isLoading?: boolean;
   className?: string;
 }
 
@@ -23,6 +24,7 @@ export function TeamSidebar({
   currentTeamId,
   onSelectTeam,
   onCreateTeam,
+  isLoading,
   className,
 }: TeamSidebarProps) {
   return (

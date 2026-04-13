@@ -73,15 +73,12 @@ export function CommunityPage() {
     data: postsData,
     isLoading: isLoadingPosts,
     error: postsError,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
   } = useQuery({
     queryKey: ['community', 'channels', currentChannel?.id, 'posts'],
     queryFn: () =>
       communityApi.post.getPosts(currentChannel!.id, {
         page: 1,
-        perPage: 60,
+        per_page: 60,
       }),
     enabled: !!currentChannel?.id,
     staleTime: 30 * 1000, // 30秒缓存
@@ -371,12 +368,6 @@ export function CommunityPage() {
     setThreadPanelOpen(false);
   }, [setStoreActiveThreadId, setThreadPanelOpen]);
 
-  // 加载更多消息
-  const handleLoadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) {
-      fetchNextPage();
-    }
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   // ==================== 渲染 ====================
 
@@ -411,9 +402,6 @@ export function CommunityPage() {
           posts={posts}
           currentUser={currentUser as unknown as User}
           isLoading={isLoadingPosts}
-          hasMore={hasNextPage}
-          isLoadingMore={isFetchingNextPage}
-          onLoadMore={handleLoadMore}
           onSendMessage={handleSendMessage}
           onReply={handleReply}
           onReact={handleReact}
@@ -422,7 +410,6 @@ export function CommunityPage() {
           onThreadClick={handleReply}
           onToggleFavorite={handleToggleFavorite}
           onOpenChannelInfo={handleOpenChannelInfo}
-          wsConnected={wsConnected}
           className="flex-1"
         />
 

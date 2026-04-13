@@ -30,6 +30,7 @@ interface ChannelSidebarProps {
   currentChannelId?: string;
   onSelectChannel: (channelId: string) => void;
   onCreateChannel?: () => void;
+  isLoading?: boolean;
   className?: string;
 }
 
@@ -38,6 +39,7 @@ export function ChannelSidebar({
   categories,
   channels,
   currentChannelId,
+  isLoading,
   onSelectChannel,
   onCreateChannel,
   className,
