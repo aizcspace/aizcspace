@@ -1,6 +1,5 @@
 import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { WagmiProvider } from 'wagmi';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LanguageProvider } from './context/LanguageContext';
 import { config } from './lib/wagmi';
 import { Navigation } from './components/Navigation';
@@ -122,8 +121,9 @@ import { DevWorkbenchPage } from './features/console/dev-workbench';
 import { MarketingWorkbenchPage } from './features/console/marketing';
 import AdSystemPage from './features/console/ad/AdSystemPage';
 import './styles/globals.css';
-import { NavigationProvider } from '@packages/core/platform';
+import { CoreProvider, NavigationProvider } from '@packages/core/platform';
 import type { NavigationAdapter } from '@packages/core/platform';
+import { QueryProvider } from './providers/QueryProvider';
 import WorkflowsHomePage from './features/console/workflows/WorkflowsHomePage';
 // 替换为 React Flow 版本
 import RfEditorPage from './features/console/workflows/RfEditorPage';
@@ -169,9 +169,6 @@ import {
   EditAgentPage,
 } from './features/console/ai-agents';
 
-// 创建QueryClient实例 - 必须在所有imports之后
-const queryClient = new QueryClient();
-
 // Web 端 NavigationAdapter 实现
 function WebNavigationAdapter({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
@@ -180,7 +177,13 @@ function WebNavigationAdapter({ children }: { children: React.ReactNode }) {
     replace: (path, options) => navigate(path, { replace: true, state: options?.state }),
     back: () => navigate(-1),
   };
-  return <NavigationProvider adapter={adapter}>{children}</NavigationProvider>;
+  return (
+    <NavigationProvider adapter={adapter}>
+      <CoreProvider navigationAdapter={adapter}>
+        {children}
+      </CoreProvider>
+    </NavigationProvider>
+  );
 }
 
 function App() {
@@ -222,7 +225,7 @@ function App() {
   
   try {
     return (
-      <QueryClientProvider client={queryClient}>
+      <QueryProvider>
         <WagmiProvider config={config}>
           <LanguageProvider>
             <Router>
@@ -488,7 +491,7 @@ function App() {
       </Router>
           </LanguageProvider>
         </WagmiProvider>
-      </QueryClientProvider>
+      </QueryProvider>
     );
   } catch (error) {
     console.error('❌ App组件渲染失败:', error);

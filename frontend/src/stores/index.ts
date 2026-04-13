@@ -18,3 +18,7 @@ export type { WorkflowState, Workflow } from './workflowStore';
 // Project Store
 export { useProjectStore } from './projectStore';
 export type { ProjectState, Project } from './projectStore';
+
+// UI Store
+export { useUIStore } from './uiStore';
+export type { UIState } from './uiStore';
