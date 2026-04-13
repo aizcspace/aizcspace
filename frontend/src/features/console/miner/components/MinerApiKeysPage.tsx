@@ -10,7 +10,7 @@ import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
 import { maskApiKey } from '@/utils/format';
 
 export default function MinerApiKeysPage() {
-  const [copy, copied] = useCopyToClipboard();
+  const [copied, copy] = useCopyToClipboard();
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);

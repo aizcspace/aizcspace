@@ -4,14 +4,6 @@ import { useQuery } from '@tanstack/react-query';
 import { getLogs, LogEntry } from '../api/cliproxyApiClient';
 import { RefreshCw, Download, Trash2, Search, X, Filter, AlertCircle } from 'lucide-react';
 
-interface LogEntry {
-  timestamp: string;
-  level: 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal';
-  message: string;
-  source?: string;
-  requestId?: string;
-}
-
 const formatTimestamp = (timestamp: string): string => {
   try {
     return new Date(timestamp).toLocaleTimeString('zh-CN', { hour12: false });

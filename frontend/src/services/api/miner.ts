@@ -52,13 +52,13 @@ export interface MinerSettings {
 export const minerApi = {
   // 矿工注册
   register: async (data: RegisterMinerRequest): Promise<MinerProfile> => {
-    const response = await apiClient.post('/api/v1/miner/register', data);
+    const response = await apiClient.post<{ data: MinerProfile }>('/api/v1/miner/register', data);
     return response.data;
   },
 
   // 获取矿工信息
   getProfile: async (): Promise<MinerProfile> => {
-    const response = await apiClient.get('/api/v1/miner/profile');
+    const response = await apiClient.get<{ data: MinerProfile }>('/api/v1/miner/profile');
     return response.data;
   },
 
@@ -69,28 +69,28 @@ export const minerApi = {
 
   // 账号管理
   getAccounts: async (): Promise<MinerAccount[]> => {
-    const response = await apiClient.get('/api/v1/miner/accounts');
+    const response = await apiClient.get<{ data: MinerAccount[] }>('/api/v1/miner/accounts');
     return response.data;
   },
 
   addAccount: async (account: { provider: string; credentials: Record<string, string> }): Promise<MinerAccount> => {
-    const response = await apiClient.post('/api/v1/miner/accounts', account);
+    const response = await apiClient.post<{ data: MinerAccount }>('/api/v1/miner/accounts', account);
     return response.data;
   },
 
   getAccountHealth: async (accountId: string): Promise<{ status: string; details: any }> => {
-    const response = await apiClient.get(`/api/v1/miner/accounts/${accountId}/health`);
+    const response = await apiClient.get<{ data: { status: string; details: any } }>(`/api/v1/miner/accounts/${accountId}/health`);
     return response.data;
   },
 
   // 收益管理
   getRewards: async (): Promise<MinerReward[]> => {
-    const response = await apiClient.get('/api/v1/miner/rewards');
+    const response = await apiClient.get<{ data: MinerReward[] }>('/api/v1/miner/rewards');
     return response.data;
   },
 
   getLockedRewards: async (): Promise<MinerReward[]> => {
-    const response = await apiClient.get('/api/v1/miner/rewards/locked');
+    const response = await apiClient.get<{ data: MinerReward[] }>('/api/v1/miner/rewards/locked');
     return response.data;
   },
 
@@ -100,17 +100,17 @@ export const minerApi = {
 
   // VM 管理
   getVMs: async (): Promise<MinerVM[]> => {
-    const response = await apiClient.get('/api/v1/miner/vms');
+    const response = await apiClient.get<{ data: MinerVM[] }>('/api/v1/miner/vms');
     return response.data;
   },
 
   createVM: async (config: { name: string; cpu: number; memory: number; storage: number }): Promise<MinerVM> => {
-    const response = await apiClient.post('/api/v1/miner/vms', config);
+    const response = await apiClient.post<{ data: MinerVM }>('/api/v1/miner/vms', config);
     return response.data;
   },
 
   scaleVM: async (vmId: string, config: { cpu?: number; memory?: number; storage?: number }): Promise<MinerVM> => {
-    const response = await apiClient.post(`/api/v1/miner/vms/${vmId}/scale`, config);
+    const response = await apiClient.post<{ data: MinerVM }>(`/api/v1/miner/vms/${vmId}/scale`, config);
     return response.data;
   },
 
@@ -125,7 +125,7 @@ export const minerApi = {
     avgLatency: number;
     topModels: { modelId: string; requests: number }[];
   }> => {
-    const response = await apiClient.get('/api/v1/miner/gateway/stats');
+    const response = await apiClient.get<{ data: { totalRequests: number; successRate: number; avgLatency: number; topModels: { modelId: string; requests: number }[] } }>('/api/v1/miner/gateway/stats');
     return response.data;
   },
 };

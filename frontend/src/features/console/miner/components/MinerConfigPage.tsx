@@ -160,7 +160,7 @@ export function MinerConfigPage() {
           <div className="flex-1">
             <h3 className="text-sm font-semibold text-red-800">{isZh ? '错误' : 'Error'}</h3>
             <p className="text-sm text-red-700 mt-1">
-              {error instanceof Error ? error.message : queryError instanceof Error ? queryError.message : saveMutation.error instanceof Error ? saveMutation.error.message : String(error || queryError || saveMutation.error)}
+              {typeof error === 'string' && error ? error : queryError instanceof Error ? queryError.message : saveMutation.error instanceof Error ? saveMutation.error.message : String(error || queryError || saveMutation.error)}
             </p>
           </div>
         </div>

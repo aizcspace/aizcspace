@@ -16,6 +16,7 @@ export interface MinerAPIConfig {
   miner_id: string;
   user_id: string;
   provider: string;
+  api_key?: string;
   enabled: boolean;
   status: 'active' | 'error' | 'disabled' | 'validating' | 'syncing';
   error_message?: string;

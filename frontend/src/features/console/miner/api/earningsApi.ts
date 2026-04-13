@@ -40,7 +40,7 @@ export interface PayoutItem {
   id: string;
   tx_hash?: string;
   amount_ait: number;
-  status: 'pending' | 'paid' | 'failed';
+  status: 'pending' | 'paid' | 'failed' | 'completed';
   created_at: string;
 }
 
