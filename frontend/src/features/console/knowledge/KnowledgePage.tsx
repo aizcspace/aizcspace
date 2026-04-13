@@ -10,7 +10,7 @@ import KnowledgeList from './views/KnowledgeList';
 import AIKnowledgeAcquisition from './components/AIKnowledgeAcquisition';
 import WorkbenchMemories from './components/WorkbenchMemories';
 import { BookOpen, Sparkles, Plus, Brain, Database, Layers, FileText } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { motion } from 'framer-motion';
 
 // TODO: 后端完成后移除模拟数据导入
@@ -60,7 +60,7 @@ export default function KnowledgePage() {
   const [search, setSearch] = useState('');
   const [projectId, setProjectId] = useState<string>('');
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
 
   const getViewTitle = () => {
     switch (active) {
@@ -179,7 +179,7 @@ export default function KnowledgePage() {
               )}
               {active === 'knowledge' && (
                 <Button
-                  onClick={() => navigate('/console/projects/new')}
+                  onClick={() => navigation.push('/console/projects/new')}
                   className="rounded-xl bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 hover:from-blue-600 hover:via-purple-600 hover:to-pink-600 text-white shadow-lg shadow-purple-500/25 h-12 px-6 flex items-center gap-2"
                 >
                   <Plus className="w-5 h-5" />

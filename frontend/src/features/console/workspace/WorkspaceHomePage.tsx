@@ -8,7 +8,7 @@ import { apiClient } from '@/services/api';
 import { useToast } from '@/components/ui/use-toast';
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import {
   Code,
   Globe,
@@ -169,7 +169,7 @@ export default function WorkspaceHomePage() {
   });
 
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
 
   const [currentProject, setCurrentProject] = useState<Project | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -409,7 +409,7 @@ export default function WorkspaceHomePage() {
 
   const handleStartAizcWorkspace = async () => {
     if (!currentProject?.id) {
-      navigate('/console/projects?from=workspace');
+      navigation.push('/console/projects?from=workspace');
       return;
     }
     try {
@@ -494,11 +494,11 @@ export default function WorkspaceHomePage() {
 
   // ===== 工作流功能 =====
   const handleCreateWorkflow = () => {
-    navigate('/console/workflows');
+    navigation.push('/console/workflows');
   };
 
   const handleEditWorkflow = (workflowId: string) => {
-    navigate(`/console/workflows?id=${workflowId}`);
+    navigation.push(`/console/workflows?id=${workflowId}`);
   };
 
   const handleDeleteWorkflow = (workflowId: string) => {
@@ -1497,7 +1497,7 @@ export default function WorkspaceHomePage() {
             <div className="p-4 border-t border-white/10">
               <Button
                 className="w-full bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600"
-                onClick={() => { navigate('/console/projects/create'); setProjectSelectorOpen(false); }}
+                onClick={() => { navigation.push('/console/projects/create'); setProjectSelectorOpen(false); }}
               >
                 <Plus className="w-4 h-4 mr-2" />
                 {isZh ? '新建项目' : 'New Project'}

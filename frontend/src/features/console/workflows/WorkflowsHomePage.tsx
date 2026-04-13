@@ -7,7 +7,7 @@ import { Badge } from '../../../components/ui/badge';
 import { useToast } from '../../../hooks/use-toast';
 import { motion } from 'framer-motion';
 import { Plus, Search, Rocket, Users, Bookmark, ExternalLink, Star, Workflow as WorkflowIcon, Play, Heart, ShoppingCart, TrendingUp, Clock, CheckCircle, Filter, Grid, Zap, Brain, Database, BarChart3, Target, Edit, RefreshCw, Download, Sparkles } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { useLanguage } from '../../../context/LanguageContext';
 import { PLATFORM_TOKEN_SYMBOL } from '../../../config/platform';
 import { apiClient } from '../../../services/api-simple';
@@ -110,10 +110,10 @@ export default function WorkflowsHomePage() {
   const [marketSort, setMarketSort] = useState<'hot'|'latest'|'rate'>('hot');
   const [guideCollapsed, setGuideCollapsed] = useState<boolean>(false);
   const { favorites, toggleFavorite: toggleFav } = useWorkflowStore();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
 
   useKeyboardShortcuts([
-    { key: 'n', ctrl: true, handler: () => navigate('/console/workflows/edit/new?fs=1'), description: 'New workflow' },
+    { key: 'n', ctrl: true, handler: () => navigation.push('/console/workflows/edit/new?fs=1'), description: 'New workflow' },
     { key: 'r', ctrl: true, handler: () => refetchWorkflows(), description: 'Refresh' },
     { key: 'f', ctrl: true, handler: () => document.querySelector<HTMLInputElement>('input[type="text"]')?.focus(), description: 'Focus search' },
   ]);
@@ -289,7 +289,7 @@ export default function WorkflowsHomePage() {
           title: isZh ? '安装成功' : 'Installed Successfully',
           description: isZh ? '工作流已添加到您的工作区' : 'Workflow added to your workspace',
         });
-        navigate(`/console/workflows/edit/${encodeURIComponent(String(newWfId))}`);
+        navigation.push(`/console/workflows/edit/${encodeURIComponent(String(newWfId))}`);
       } else {
         console.error('[WorkflowsHomePage] Install succeeded but no workflow ID returned:', r);
         toast({
@@ -391,7 +391,7 @@ export default function WorkflowsHomePage() {
         <Button
           size="sm"
           variant="outline"
-          onClick={()=>navigate(`/console/workflows/edit/${w.id}?fs=1`)}
+          onClick={()=>navigation.push(`/console/workflows/edit/${w.id}?fs=1`)}
           className="flex-1 h-9 border-white/10 text-gray-300 hover:bg-white/10 hover:text-white hover:border-white/20"
         >
           <Edit className="w-4 h-4 mr-2" />
@@ -534,7 +534,7 @@ export default function WorkflowsHomePage() {
               </Button>
               <Button
                 className="h-12 px-6 flex items-center gap-2 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 hover:from-blue-600 hover:via-purple-600 hover:to-pink-600 text-white shadow-lg hover:shadow-xl transition-all duration-300"
-                onClick={()=>navigate('/console/workflows/edit/new?fs=1')}
+                onClick={()=>navigation.push('/console/workflows/edit/new?fs=1')}
               >
                 <Plus className="w-5 h-5" />
                 {isZh ? '新建工作流' : 'New Workflow'}
