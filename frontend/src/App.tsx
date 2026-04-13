@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { WagmiProvider } from 'wagmi';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LanguageProvider } from './context/LanguageContext';
@@ -122,6 +122,8 @@ import { DevWorkbenchPage } from './features/console/dev-workbench';
 import { MarketingWorkbenchPage } from './features/console/marketing';
 import AdSystemPage from './features/console/ad/AdSystemPage';
 import './styles/globals.css';
+import { NavigationProvider } from '@packages/core/platform';
+import type { NavigationAdapter } from '@packages/core/platform';
 import WorkflowsHomePage from './features/console/workflows/WorkflowsHomePage';
 // 替换为 React Flow 版本
 import RfEditorPage from './features/console/workflows/RfEditorPage';
@@ -170,6 +172,17 @@ import {
 // 创建QueryClient实例 - 必须在所有imports之后
 const queryClient = new QueryClient();
 
+// Web 端 NavigationAdapter 实现
+function WebNavigationAdapter({ children }: { children: React.ReactNode }) {
+  const navigate = useNavigate();
+  const adapter: NavigationAdapter = {
+    push: (path) => navigate(path),
+    replace: (path) => navigate(path, { replace: true }),
+    back: () => navigate(-1),
+  };
+  return <NavigationProvider adapter={adapter}>{children}</NavigationProvider>;
+}
+
 function App() {
   console.log('🚀 App组件开始渲染...');
   
@@ -213,6 +226,7 @@ function App() {
         <WagmiProvider config={config}>
           <LanguageProvider>
             <Router>
+          <WebNavigationAdapter>
           <div className="min-h-screen flex flex-col">
             <Routes>
             {/* 公开路由 */}
@@ -470,6 +484,7 @@ function App() {
             <Route path="/dashboard" element={<Navigate to="/console/dashboard" replace />} />
           </Routes>
         </div>
+        </WebNavigationAdapter>
       </Router>
           </LanguageProvider>
         </WagmiProvider>

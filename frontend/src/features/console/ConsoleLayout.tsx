@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { LogOut, Menu, X, Bell, Search, User, ChevronLeft, ChevronRight, Wifi, WifiOff, Sparkles, CreditCard, Wallet, Settings } from 'lucide-react';
 
@@ -16,7 +16,8 @@ import {
 } from '../../components/ui/dropdown-menu';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../hooks/useAuth';
-import { useCommunityStore } from './community/store/communityStore';
+import { useNavigationAdapter } from '@packages/core/platform';
+import { useCommunityTotalUnreadCount } from './community/hooks/useCommunityUnreadCount';
 import { consoleNavigation, getNavItemByPath, type NavItem } from './config/navigation';
 
 const TEXT = {
@@ -124,7 +125,7 @@ export function ConsoleLayout() {
   const { isZh, setLanguage } = useLanguage();
   const { user, logout } = useAuth();
   const location = useLocation();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     try {
@@ -135,12 +136,8 @@ export function ConsoleLayout() {
   });
   const [isConnected, setIsConnected] = useState(true);
 
-  // 获取社区消息未读数
-  const channels = useCommunityStore((state) => state.channels);
-  const totalUnreadCount = channels.reduce(
-    (sum, ch) => sum + (ch.unread_count || 0) + (ch.mention_count || 0),
-    0
-  );
+  // 获取社区消息未读数 - TanStack Query 独占服务端状态
+  const { totalUnreadCount } = useCommunityTotalUnreadCount();
 
   useEffect(() => {
     try {
@@ -160,7 +157,7 @@ export function ConsoleLayout() {
 
   const handleLogout = () => {
     logout();
-    navigate('/auth/login');
+    navigation.push('/auth/login');
   };
 
   const currentPath = location.pathname;
@@ -233,7 +230,7 @@ export function ConsoleLayout() {
                     isCollapsed={false}
                     unreadCount={item.href === '/console/community' ? totalUnreadCount : 0}
                     onClick={() => {
-                      navigate(item.href);
+                      navigation.push(item.href);
                       setSidebarOpen(false);
                     }}
                   />
@@ -300,7 +297,7 @@ export function ConsoleLayout() {
                   isActive={isActive}
                   isCollapsed={sidebarCollapsed}
                   unreadCount={item.href === '/console/community' ? totalUnreadCount : 0}
-                  onClick={() => navigate(item.href)}
+                  onClick={() => navigation.push(item.href)}
                 />
               );
             })}
@@ -335,15 +332,15 @@ export function ConsoleLayout() {
                 </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator className="bg-white/10" />
-              <DropdownMenuItem onClick={() => navigate('/console/personal-settings')} className="text-gray-300 focus:bg-white/10 focus:text-white">
+              <DropdownMenuItem onClick={() => navigation.push('/console/personal-settings')} className="text-gray-300 focus:bg-white/10 focus:text-white">
                 <User className="mr-2 h-4 w-4" />
                 <span>{isZh ? '个人设置' : 'Personal Settings'}</span>
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => navigate('/console/billing')} className="text-gray-300 focus:bg-white/10 focus:text-white">
+              <DropdownMenuItem onClick={() => navigation.push('/console/billing')} className="text-gray-300 focus:bg-white/10 focus:text-white">
                 <CreditCard className="mr-2 h-4 w-4" />
                 <span>{isZh ? '费用/账单' : 'Billing'}</span>
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => navigate('/console/wallet')} className="text-gray-300 focus:bg-white/10 focus:text-white">
+              <DropdownMenuItem onClick={() => navigation.push('/console/wallet')} className="text-gray-300 focus:bg-white/10 focus:text-white">
                 <Wallet className="mr-2 h-4 w-4" />
                 <span>{isZh ? '钱包' : 'Wallet'}</span>
               </DropdownMenuItem>
@@ -423,7 +420,7 @@ export function ConsoleLayout() {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => navigate('/console/community')}
+                onClick={() => navigation.push('/console/community')}
                 className="relative text-gray-400 hover:text-white hover:bg-white/5"
               >
                 <Bell className="h-5 w-5" />
@@ -438,7 +435,7 @@ export function ConsoleLayout() {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => navigate('/console/settings')}
+                onClick={() => navigation.push('/console/settings')}
                 className="text-gray-400 hover:text-white hover:bg-white/5"
               >
                 <Settings className="h-5 w-5" />

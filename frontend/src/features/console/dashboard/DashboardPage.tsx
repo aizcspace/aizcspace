@@ -58,7 +58,7 @@ import { Badge } from '../../../components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '../../../components/ui/avatar';
 import { Progress } from '../../../components/ui/progress';
 import { useLanguage } from '../../../hooks/useLanguage';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@packages/core/platform';
 import CreateProjectWizard from '../projects/CreateProjectWizard';
 import { apiClient } from '../../../services/api-simple';
 import { listMyProjects } from '../../../services/projects';
@@ -476,7 +476,7 @@ const quickActions = [
 
 export function DashboardPage() {
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const { toast } = useToast();
 
   const [showCreate, setShowCreate] = React.useState(false);
@@ -661,7 +661,7 @@ export function DashboardPage() {
         className="group"
       >
         <Card className="bg-slate-900/50 backdrop-blur-xl border-white/10 overflow-hidden hover:border-white/20 transition-all duration-300 cursor-pointer h-full"
-          onClick={() => navigate(`/console/projects/${project.id}`)}>
+          onClick={() => navigation.push(`/console/projects/${project.id}`)}>
           <CardContent className="p-0">
             {/* 头部渐变区域 */}
             <div className={`h-20 bg-gradient-to-r ${workbench.gradient} relative overflow-hidden`}>
@@ -790,7 +790,7 @@ export function DashboardPage() {
           </div>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={()=>navigate('/console/billing')} className="border-white/10 bg-white/5 hover:bg-white/10 text-gray-300">
+          <Button variant="outline" onClick={()=>navigation.push('/console/billing')} className="border-white/10 bg-white/5 hover:bg-white/10 text-gray-300">
             <Wallet className="w-4 h-4 mr-2" />
             {isZh ? '余额' : 'Balance'}
           </Button>
@@ -1010,11 +1010,11 @@ export function DashboardPage() {
                   variant="outline"
                   className="w-full justify-start h-auto py-3 px-4 border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/20 text-gray-300 transition-all group"
                   onClick={() => {
-                    if (action.id === 'workspace') navigate('/console/workspace');
-                    if (action.id === 'workflow') navigate('/console/workflows');
-                    if (action.id === 'knowledge') navigate('/console/knowledge');
-                    if (action.id === 'billing') navigate('/console/billing');
-                    if (action.id === 'settings') navigate('/console/settings');
+                    if (action.id === 'workspace') navigation.push('/console/workspace');
+                    if (action.id === 'workflow') navigation.push('/console/workflows');
+                    if (action.id === 'knowledge') navigation.push('/console/knowledge');
+                    if (action.id === 'billing') navigation.push('/console/billing');
+                    if (action.id === 'settings') navigation.push('/console/settings');
                   }}
                 >
                   <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${action.color} flex items-center justify-center mr-3 group-hover:scale-110 transition-transform`}>
