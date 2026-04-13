@@ -59,6 +59,7 @@ import {
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
+import { DateRange } from 'react-day-picker';
 
 const API_BASE = '/api/v1/billing';
 
@@ -81,7 +82,7 @@ export function WalletTransactionsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState('all');
   const [filterStatus, setFilterStatus] = useState('all');
-  const [dateRange, setDateRange] = useState<{ from?: Date; to?: Date }>({});
+  const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
   const [page, setPage] = useState(1);
   const [limit] = useState(20);
@@ -333,7 +334,7 @@ export function WalletTransactionsPage() {
                 <Calendar
                   mode="range"
                   selected={dateRange}
-                  onSelect={(range) => setDateRange(range || {})}
+                  onSelect={(range) => setDateRange(range)}
                   locale={zhCN}
                 />
               </PopoverContent>

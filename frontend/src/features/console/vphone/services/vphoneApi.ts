@@ -41,6 +41,14 @@ export const vphoneApi = {
   deleteDevice: (id: string) =>
     apiClient.delete(`${API_BASE}/devices/${id}`),
 
+  /** 连接设备 */
+  connectDevice: (id: string) =>
+    apiClient.post<VirtualPhone>(`${API_BASE}/devices/${id}/connect`, {}),
+
+  /** 断开设备 */
+  disconnectDevice: (id: string) =>
+    apiClient.post<VirtualPhone>(`${API_BASE}/devices/${id}/disconnect`, {}),
+
   /** 更新设备状态 */
   updateDeviceStatus: (id: string, status: DeviceStatus) =>
     apiClient.put<VirtualPhone>(`${API_BASE}/devices/${id}/status`, { status }),
@@ -146,6 +154,12 @@ export const vphoneApi = {
     return deviceId
       ? `${baseUrl}/ws/v1/vphone/devices/${deviceId}/events`
       : `${baseUrl}/ws/v1/vphone/events`;
+  },
+
+  /** 获取WebSocket URL（兼容别名） */
+  getWebSocketUrl: (deviceId: string, quality: 'high' | 'medium' | 'low' = 'medium', fps: number = 30) => {
+    const baseUrl = import.meta.env.VITE_GATEWAY_URL?.replace('https://', 'wss://').replace('http://', 'ws://') || 'wss://gateway.aizcspace.com';
+    return `${baseUrl}/ws/v1/vphone/devices/${deviceId}/stream?quality=${quality}&fps=${fps}`;
   },
 
   // ========== 工作台特定接口 ==========

@@ -3,15 +3,15 @@
  */
 
 import { RouteObject } from 'react-router-dom';
-import { VideoWorkbenchPage } from '../VideoWorkbenchPage';
-import VideoProjectList from '../pages/VideoProjectList';
-import VideoProjectDetail from '../pages/VideoProjectDetail';
-import VideoProjectCreate from '../pages/VideoProjectCreate';
-import TextToVideo from '../pages/TextToVideo';
-import ImageToVideo from '../pages/ImageToVideo';
-import VideoStyleTransfer from '../pages/VideoStyleTransfer';
-import AssetLibrary from '../pages/AssetLibrary';
-import RenderQueue from '../pages/RenderQueue';
+import { VideoWorkbenchPage } from './VideoWorkbenchPage';
+import VideoProjectList from './pages/VideoProjectList';
+import VideoProjectDetail from './pages/VideoProjectDetail';
+import VideoProjectCreate from './pages/VideoProjectCreate';
+import TextToVideo from './pages/TextToVideo';
+import ImageToVideo from './pages/ImageToVideo';
+import VideoStyleTransfer from './pages/VideoStyleTransfer';
+import AssetLibrary from './pages/AssetLibrary';
+import RenderQueue from './pages/RenderQueue';
 
 export const videoRoutes: RouteObject[] = [
   {

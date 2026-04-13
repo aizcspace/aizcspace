@@ -27,7 +27,7 @@ export function VPhoneTaskPanel({ deviceId }: VPhoneTaskPanelProps) {
     setIsLoading(true);
     try {
       const data = await vphoneApi.getTasks({ device_id: deviceId });
-      setTasks(data);
+      setTasks(data.tasks);
     } catch (error) {
       console.error('Failed to load tasks:', error);
     } finally {

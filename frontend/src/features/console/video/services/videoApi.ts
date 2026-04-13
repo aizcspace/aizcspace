@@ -93,11 +93,6 @@ export const videoUploadApi = {
 
     await apiClient.post('/video/upload/chunk', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
-      onUploadProgress: (progressEvent) => {
-        if (progressEvent.total && onProgress) {
-          onProgress((progressEvent.loaded / progressEvent.total) * 100);
-        }
-      },
     });
   },
 
@@ -223,7 +218,7 @@ export const aiVideoApi = {
 
   // 取消AI任务
   cancelJob: async (jobId: string): Promise<void> => {
-    await apiClient.post(`/ai/video/jobs/${jobId}/cancel`);
+    await apiClient.post(`/ai/video/jobs/${jobId}/cancel`, {});
   },
 
   // 优化提示词
@@ -362,7 +357,7 @@ export const videoPublishApi = {
   // 获取发布状态
   getStatus: async (publishId: string): Promise<{
     status: string;
-    platforms: { platform: string; status: string; url?: string }[];
+    platforms: import('../types').PublishPlatform[];
   }> => {
     const response = await apiClient.get(`/video/publish/${publishId}`);
     return response.data;
@@ -415,9 +410,7 @@ export const videoAgentApi = {
 
   // 获取聊天记录
   getChatHistory: async (agentId: string, projectId?: string): Promise<VideoMessage[]> => {
-    const response = await apiClient.get('/video/agents/chat', {
-      params: { agentId, projectId },
-    });
+    const response = await apiClient.get('/video/agents/chat', { agentId, projectId });
     return response.data;
   },
 
@@ -498,9 +491,7 @@ export const videoKnowledgeApi = {
 
   // 搜索知识库
   search: async (query: string): Promise<{ results: { fileId: string; content: string; score: number }[] }> => {
-    const response = await apiClient.get('/video/knowledge/search', {
-      params: { q: query },
-    });
+    const response = await apiClient.get('/video/knowledge/search', { q: query });
     return response.data;
   },
 };
