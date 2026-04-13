@@ -3,7 +3,7 @@
  */
 
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/context/LanguageContext';
 import {
@@ -75,11 +75,11 @@ interface ProjectCardProps {
 
 function ProjectCard({ project, viewMode, onEdit, onDelete, onDuplicate }: ProjectCardProps) {
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const status = statusConfig[project.status];
 
   const handleClick = () => {
-    navigate(`/console/video/projects/${project.id}`);
+    navigation.push(`/console/video/projects/${project.id}`);
   };
 
   if (viewMode === 'list') {
@@ -263,7 +263,7 @@ function ProjectCard({ project, viewMode, onEdit, onDelete, onDuplicate }: Proje
 export default function VideoProjectList() {
   const { isZh } = useLanguage();
   const { toast } = useToast();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const { projects, isLoading, createProject, deleteProject } = useVideoProjects();
 
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -285,14 +285,14 @@ export default function VideoProjectList() {
         name: isZh ? '未命名项目' : 'Untitled Project',
         status: 'editing',
       });
-      navigate(`/console/video/projects/${newProject.id}`);
+      navigation.push(`/console/video/projects/${newProject.id}`);
     } catch (error) {
       // Error handled by hook
     }
   };
 
   const handleEdit = (project: VideoProject) => {
-    navigate(`/console/video/projects/${project.id}`);
+    navigation.push(`/console/video/projects/${project.id}`);
   };
 
   const handleDelete = (project: VideoProject) => {

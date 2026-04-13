@@ -3,7 +3,6 @@
  */
 
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/context/LanguageContext';
 import {
@@ -155,7 +154,6 @@ const mockTasks: RenderTask[] = [
 export default function RenderQueue() {
   const { isZh } = useLanguage();
   const { toast } = useToast();
-  const navigate = useNavigate();
 
   const [tasks, setTasks] = useState<RenderTask[]>(mockTasks);
   const [statusFilter, setStatusFilter] = useState<RenderStatus | 'all'>('all');

@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowLeft,
@@ -79,7 +80,7 @@ const LANGUAGES = [
 
 export default function AgentCompilePage() {
   const { id } = useParams<{ id: string }>()
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const { isZh } = useLanguage();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [agent, setAgent] = useState<AIAgent | null>(null);
@@ -207,7 +208,7 @@ export default function AgentCompilePage() {
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => navigate(`/console/ai-agents/${id}`)}
+              onClick={() => navigation.replace(`/console/ai-agents/${id}`)}
               className="text-gray-400 hover:text-white"
             >
               <ArrowLeft className="w-5 h-5" />
@@ -437,7 +438,7 @@ export default function AgentCompilePage() {
                           </div>
                           <Button
                             className="w-full mt-3 bg-emerald-500 hover:bg-emerald-600 text-white"
-                            onClick={() => navigate(`/console/ai-agents/${id}`)}
+                            onClick={() => navigation.replace(`/console/ai-agents/${id}`)}
                           >
                             <Zap className="w-4 h-4 mr-2" />
                             {isZh ? TEXT.deploy.zh : TEXT.deploy.en}

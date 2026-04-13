@@ -3,7 +3,6 @@
  */
 
 import { useState, useRef, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/context/LanguageContext';
 import {
@@ -141,7 +140,6 @@ const folders = ['All', 'Backgrounds', 'Animations', 'Audio', 'Images', 'Templat
 export default function AssetLibrary() {
   const { isZh } = useLanguage();
   const { toast } = useToast();
-  const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [assets, setAssets] = useState<Asset[]>(mockAssets);

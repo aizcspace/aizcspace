@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { useProjectStakingStatus, useStakingConfig } from '../../../hooks/useStaking';
 import { motion } from 'framer-motion';
 import {
@@ -86,7 +87,7 @@ const AlertBanner = ({ type, children, action }: { type: 'warning' | 'error' | '
 export function ProjectDetailPage() {
   const { isZh } = useLanguage();
   const { id = '' } = useParams();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const { data: stakingCfg } = useStakingConfig();
   const { data: stakingStatus, refresh: refreshStaking } = useProjectStakingStatus(id);
   const [runtimeInfo, setRuntimeInfo] = useState<any>(null);
@@ -197,7 +198,7 @@ export function ProjectDetailPage() {
   }, [autoRefreshing, id, data?.openhands_runtime_id]);
 
   const handleEnterForum = (projectId: string) => {
-    navigate(`/console/community/project/${projectId}`);
+    navigation.push(`/console/community/project/${projectId}`);
   };
 
   useEffect(() => {
@@ -263,7 +264,7 @@ export function ProjectDetailPage() {
       {/* Review Status Banner */}
       {data && data.status !== 'approved' && (
         <AlertBanner type="warning" action={
-          <Button size="sm" variant="outline" onClick={() => navigate('/console/projects')} className="border-amber-500/30 text-amber-400 hover:bg-amber-500/10">
+          <Button size="sm" variant="outline" onClick={() => navigation.replace('/console/projects')} className="border-amber-500/30 text-amber-400 hover:bg-amber-500/10">
             {isZh ? '返回列表' : 'Back to List'}
           </Button>
         }>
@@ -313,11 +314,11 @@ export function ProjectDetailPage() {
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-2 mr-4">
-              <Button size="sm" variant="outline" onClick={() => navigate(`/console/projects/${id}/participation`)} className="rounded-full border-white/10 bg-white/5 hover:bg-white/10 text-gray-300">
+              <Button size="sm" variant="outline" onClick={() => navigation.push(`/console/projects/${id}/participation`)} className="rounded-full border-white/10 bg-white/5 hover:bg-white/10 text-gray-300">
                 <Activity className="w-3 h-3 mr-1" />
                 {isZh ? '参与者' : 'Devs'}: {data?.contributors?.length || 0}
               </Button>
-              <Button size="sm" variant="outline" onClick={() => navigate(`/console/projects/${id}/investment`)} className="rounded-full border-white/10 bg-white/5 hover:bg-white/10 text-gray-300">
+              <Button size="sm" variant="outline" onClick={() => navigation.push(`/console/projects/${id}/investment`)} className="rounded-full border-white/10 bg-white/5 hover:bg-white/10 text-gray-300">
                 <Coins className="w-3 h-3 mr-1" />
                 {isZh ? '投资人' : 'Investors'}: {data?.investors?.length || 0}
               </Button>
@@ -385,11 +386,11 @@ export function ProjectDetailPage() {
             </>
           )}
 
-          <Button variant="outline" onClick={() => navigate(`/console/projects/${id}/upload-docs`)} className="rounded-xl border-white/10 bg-white/5 hover:bg-white/10 text-gray-300">
+          <Button variant="outline" onClick={() => navigation.push(`/console/projects/${id}/upload-docs`)} className="rounded-xl border-white/10 bg-white/5 hover:bg-white/10 text-gray-300">
             <UploadCloud className="w-4 h-4 mr-2" />
             {isZh ? '上传文档' : 'Docs'}
           </Button>
-          <Button variant="outline" onClick={() => navigate(`/console/projects/${id}/upload-video`)} className="rounded-xl border-white/10 bg-white/5 hover:bg-white/10 text-gray-300">
+          <Button variant="outline" onClick={() => navigation.push(`/console/projects/${id}/upload-video`)} className="rounded-xl border-white/10 bg-white/5 hover:bg-white/10 text-gray-300">
             <Film className="w-4 h-4 mr-2" />
             {isZh ? '上传视频' : 'Video'}
           </Button>
@@ -458,11 +459,11 @@ export function ProjectDetailPage() {
             </DialogContent>
           </Dialog>
 
-          <Button variant="outline" onClick={() => navigate('/console/projects')} className="rounded-xl border-white/10 bg-white/5 hover:bg-white/10 text-gray-300">
+          <Button variant="outline" onClick={() => navigation.replace('/console/projects')} className="rounded-xl border-white/10 bg-white/5 hover:bg-white/10 text-gray-300">
             <ChevronRight className="w-4 h-4 mr-2 rotate-180" />
             {isZh ? '返回' : 'Back'}
           </Button>
-          <Button onClick={() => navigate(`/console/projects/${id}/repo`)} className="rounded-xl bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 hover:from-blue-600 hover:via-purple-600 hover:to-pink-600 text-white">
+          <Button onClick={() => navigation.push(`/console/projects/${id}/repo`)} className="rounded-xl bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 hover:from-blue-600 hover:via-purple-600 hover:to-pink-600 text-white">
             <Pencil className="w-4 h-4 mr-2" />
             {isZh ? '编辑' : 'Edit'}
           </Button>
@@ -473,7 +474,7 @@ export function ProjectDetailPage() {
               if (!confirm(isZh ? '确定要删除此项目吗？此操作不可恢复。' : 'Delete this project? This cannot be undone.')) return;
               try {
                 await apiClient.delete(`/v2/projects/${encodeURIComponent(id)}`);
-                navigate('/console/projects');
+                navigation.replace('/console/projects');
               } catch (e: any) {
                 alert(e?.message || 'Delete failed');
               }
@@ -615,7 +616,7 @@ export function ProjectDetailPage() {
           agentsDemo={agentsDemo}
           flowsDemo={flowsDemo}
           data={data}
-          navigate={navigate}
+          navigation={navigation}
           id={id}
         />
       </FadeIn>

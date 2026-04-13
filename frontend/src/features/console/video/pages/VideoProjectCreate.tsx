@@ -3,7 +3,7 @@
  */
 
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/context/LanguageContext';
 import {
@@ -90,7 +90,7 @@ interface CreationOption {
 export default function VideoProjectCreate() {
   const { isZh } = useLanguage();
   const { toast } = useToast();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const { createProject } = useVideoProjects();
   const { uploadFile } = useVideoUpload();
 
@@ -182,13 +182,13 @@ export default function VideoProjectCreate() {
       // Navigate based on creation method
       switch (selectedMethod) {
         case 'ai-generate':
-          navigate(`/console/video/projects/${newProject.id}/ai-generate`);
+          navigation.push(`/console/video/projects/${newProject.id}/ai-generate`);
           break;
         case 'upload':
-          navigate(`/console/video/projects/${newProject.id}/upload`);
+          navigation.push(`/console/video/projects/${newProject.id}/upload`);
           break;
         default:
-          navigate(`/console/video/projects/${newProject.id}`);
+          navigation.push(`/console/video/projects/${newProject.id}`);
       }
     } catch (error) {
       // Error handled by hook
@@ -432,7 +432,7 @@ export default function VideoProjectCreate() {
     <div className="h-full flex flex-col">
       {/* Header */}
       <div className="flex items-center gap-4 p-6 border-b">
-        <Button variant="ghost" size="icon" onClick={() => navigate('/console/video/projects')}>
+        <Button variant="ghost" size="icon" onClick={() => navigation.replace('/console/video/projects')}>
           <ArrowLeft className="w-5 h-5" />
         </Button>
         <div>

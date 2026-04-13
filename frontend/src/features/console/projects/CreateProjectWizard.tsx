@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { ChevronLeft, ChevronRight, CheckCircle2, Wallet, AlertCircle, Link as LinkIcon, Image as ImageIcon, Globe, GitBranch, Users, Layers, Bot, Workflow, BookOpen, ShieldCheck } from 'lucide-react';
 
 import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui/card';
@@ -14,7 +14,7 @@ import { useStakeLock } from './hooks';
 
 export function CreateProjectWizard() {
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const [step, setStep] = useState(1);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -126,7 +126,7 @@ export function CreateProjectWizard() {
     setErrMsg(undefined);
     try {
       await apiClient.post(`/v2/projects/${projectId}/submit`);
-      navigate(`/console/projects/${projectId}`);
+      navigation.replace(`/console/projects/${projectId}`);
     } catch (error: any) {
       setErrMsg(error?.response?.data?.detail || error?.message || (isZh ? '提交审核失败' : 'Submit failed'));
     } finally {
@@ -137,7 +137,7 @@ export function CreateProjectWizard() {
   return (
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between">
-        <Button variant="ghost" onClick={() => (step === 1 ? navigate('/console/projects') : prev())}>
+        <Button variant="ghost" onClick={() => (step === 1 ? navigation.replace('/console/projects') : prev())}>
           <ChevronLeft className="w-4 h-4 mr-1" />{isZh ? '返回' : 'Back'}
         </Button>
         <div className="text-sm text-gray-500">{isZh ? '创建项目向导' : 'Create Project Wizard'} · {step}/3</div>

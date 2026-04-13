@@ -3,7 +3,8 @@
  */
 
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/context/LanguageContext';
 import {
@@ -83,7 +84,7 @@ export default function VideoProjectDetail() {
   const { id } = useParams<{ id: string }>();
   const { isZh } = useLanguage();
   const { toast } = useToast();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const { deleteProject } = useVideoProjects();
 
   const [project, setProject] = useState<VideoProject | null>(null);
@@ -147,7 +148,7 @@ export default function VideoProjectDetail() {
     if (!project) return;
     try {
       await deleteProject(project.id);
-      navigate('/console/video/projects');
+      navigation.replace('/console/video/projects');
     } catch (error) {
       // Error handled by hook
     }
@@ -161,7 +162,7 @@ export default function VideoProjectDetail() {
   };
 
   const handlePublish = () => {
-    navigate(`/console/video/projects/${id}/publish`);
+    navigation.push(`/console/video/projects/${id}/publish`);
   };
 
   if (isLoading) {
@@ -179,7 +180,7 @@ export default function VideoProjectDetail() {
         <h3 className="text-lg font-medium">
           {isZh ? '项目不存在' : 'Project not found'}
         </h3>
-        <Button className="mt-4" onClick={() => navigate('/console/video/projects')}>
+        <Button className="mt-4" onClick={() => navigation.replace('/console/video/projects')}>
           {isZh ? '返回项目列表' : 'Back to projects'}
         </Button>
       </div>
@@ -193,7 +194,7 @@ export default function VideoProjectDetail() {
       {/* Header */}
       <div className="flex items-center justify-between p-6 border-b">
         <div className="flex items-center gap-4">
-          <Button variant="ghost" size="icon" onClick={() => navigate('/console/video/projects')}>
+          <Button variant="ghost" size="icon" onClick={() => navigation.replace('/console/video/projects')}>
             <ArrowLeft className="w-5 h-5" />
           </Button>
           <div>
@@ -217,7 +218,7 @@ export default function VideoProjectDetail() {
             <Share2 className="w-4 h-4 mr-2" />
             {isZh ? '发布' : 'Publish'}
           </Button>
-          <Button onClick={() => navigate(`/console/video/projects/${id}/edit`)}>
+          <Button onClick={() => navigation.push(`/console/video/projects/${id}/edit`)}>
             <Edit className="w-4 h-4 mr-2" />
             {isZh ? '编辑' : 'Edit'}
           </Button>
@@ -228,7 +229,7 @@ export default function VideoProjectDetail() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => navigate(`/console/video/projects/${id}/settings`)}>
+              <DropdownMenuItem onClick={() => navigation.push(`/console/video/projects/${id}/settings`)}>
                 <Settings className="w-4 h-4 mr-2" />
                 {isZh ? '设置' : 'Settings'}
               </DropdownMenuItem>
@@ -306,7 +307,7 @@ export default function VideoProjectDetail() {
 
                 {/* Quick Actions */}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  <Card className="cursor-pointer hover:shadow-md transition-all" onClick={() => navigate('ai-generate')}>
+                  <Card className="cursor-pointer hover:shadow-md transition-all" onClick={() => navigation.push('ai-generate')}>
                     <CardContent className="p-4 flex flex-col items-center text-center">
                       <div className="w-12 h-12 rounded-full bg-purple-100 flex items-center justify-center mb-2">
                         <Wand2 className="w-6 h-6 text-purple-600" />
@@ -318,7 +319,7 @@ export default function VideoProjectDetail() {
                     </CardContent>
                   </Card>
 
-                  <Card className="cursor-pointer hover:shadow-md transition-all" onClick={() => navigate('upload')}>
+                  <Card className="cursor-pointer hover:shadow-md transition-all" onClick={() => navigation.push('upload')}>
                     <CardContent className="p-4 flex flex-col items-center text-center">
                       <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center mb-2">
                         <Upload className="w-6 h-6 text-blue-600" />
@@ -423,7 +424,7 @@ export default function VideoProjectDetail() {
                 <p className="text-muted-foreground mb-4">
                   {isZh ? '打开完整的视频编辑界面' : 'Open the full video editing interface'}
                 </p>
-                <Button onClick={() => navigate(`/console/video/projects/${id}/edit`)}>
+                <Button onClick={() => navigation.push(`/console/video/projects/${id}/edit`)}>
                   {isZh ? '打开编辑器' : 'Open Editor'}
                   <ChevronRight className="w-4 h-4 ml-2" />
                 </Button>

@@ -3,7 +3,7 @@ import { apiClient } from '@/services/api';
 import { useToast } from '@/components/ui/use-toast';
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { motion } from 'framer-motion';
 import {
   Plus, FolderPlus, ShieldCheck, Coins, Sparkles, Bot, Workflow as WorkflowIcon,
@@ -95,7 +95,7 @@ const ProcessStep = ({ step, index, total, isZh }: { step: any; index: number; t
 );
 
 // Project Card Component
-const ProjectCard = ({ project, isZh, navigate }: { project: any; isZh: boolean; navigate: any }) => (
+const ProjectCard = ({ project, isZh, navigation }: { project: any; isZh: boolean; navigation: ReturnType<typeof useNavigationAdapter> }) => (
   <motion.div
     initial={{ opacity: 0, y: 20 }}
     animate={{ opacity: 1, y: 0 }}
@@ -103,7 +103,7 @@ const ProjectCard = ({ project, isZh, navigate }: { project: any; isZh: boolean;
   >
     <GlassCard
       className="cursor-pointer h-full"
-      onClick={() => navigate(`/console/projects/${project.id}`)}
+      onClick={() => navigation.push(`/console/projects/${project.id}`)}
     >
       <div className="p-5">
         {/* Header */}
@@ -195,7 +195,7 @@ export function ProjectsListPage() {
   });
 
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<Array<any>>([]);
@@ -477,7 +477,7 @@ export function ProjectsListPage() {
       ) : (
         <div className={`grid gap-5 ${view === 'grid' ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3' : 'grid-cols-1'}`}>
           {filtered.map((project) => (
-            <ProjectCard key={project.id} project={project} isZh={isZh} navigate={navigate} />
+            <ProjectCard key={project.id} project={project} isZh={isZh} navigation={navigation} />
           ))}
         </div>
       )}

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { motion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -83,7 +84,7 @@ const logLevelConfig = {
 
 export default function AgentDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const { isZh } = useLanguage();
   const [agent, setAgent] = useState<AIAgent | null>(null);
   const [logs, setLogs] = useState<AgentLog[]>([]);
@@ -150,7 +151,7 @@ export default function AgentDetailPage() {
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={() => navigate('/console/ai-agents')}
+                onClick={() => navigation.replace('/console/ai-agents')}
                 className="text-gray-400 hover:text-white"
               >
                 <ArrowLeft className="w-5 h-5" />
@@ -177,7 +178,7 @@ export default function AgentDetailPage() {
               </Button>
               <Button
                 variant="outline"
-                onClick={() => navigate(`/console/ai-agents/${agent.id}/compile`)}
+                onClick={() => navigation.push(`/console/ai-agents/${agent.id}/compile`)}
                 className="bg-slate-800/50 border-white/10 text-gray-300 hover:bg-white/5"
               >
                 <Code2 className="w-4 h-4 mr-2" />
@@ -185,7 +186,7 @@ export default function AgentDetailPage() {
               </Button>
               <Button
                 variant="outline"
-                onClick={() => navigate(`/console/ai-agents/${agent.id}/edit`)}
+                onClick={() => navigation.push(`/console/ai-agents/${agent.id}/edit`)}
                 className="bg-slate-800/50 border-white/10 text-gray-300 hover:bg-white/5"
               >
                 <Settings className="w-4 h-4 mr-2" />
@@ -494,7 +495,7 @@ export default function AgentDetailPage() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => navigate(`/console/ai-agents/${agent.id}/compile`)}
+                    onClick={() => navigation.push(`/console/ai-agents/${agent.id}/compile`)}
                     className="bg-slate-800/50 border-white/10"
                   >
                     <Code2 className="w-4 h-4 mr-2" />
@@ -503,7 +504,7 @@ export default function AgentDetailPage() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => navigate(`/console/ai-agents/${agent.id}/edit`)}
+                    onClick={() => navigation.push(`/console/ai-agents/${agent.id}/edit`)}
                     className="bg-slate-800/50 border-white/10"
                   >
                     <Settings className="w-4 h-4 mr-2" />
@@ -524,7 +525,7 @@ export default function AgentDetailPage() {
                     <p className="text-gray-400">{isZh ? TEXT.noCode.zh : TEXT.noCode.en}</p>
                     <Button
                       className="mt-4 bg-gradient-to-r from-blue-500 to-purple-500"
-                      onClick={() => navigate(`/console/ai-agents/${agent.id}/edit`)}
+                      onClick={() => navigation.push(`/console/ai-agents/${agent.id}/edit`)}
                     >
                       <Code2 className="w-4 h-4 mr-2" />
                       {isZh ? '添加代码' : 'Add Code'}

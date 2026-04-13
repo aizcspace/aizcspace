@@ -3,7 +3,8 @@
  */
 
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/context/LanguageContext';
 import {
@@ -86,7 +87,7 @@ export default function TextToVideo() {
   const { id } = useParams<{ id: string }>();
   const { isZh } = useLanguage();
   const { toast } = useToast();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const { generateTextToVideo, isGenerating, currentJob } = useAIVideoGeneration();
 
   const [prompt, setPrompt] = useState('');
@@ -164,7 +165,7 @@ export default function TextToVideo() {
     <div className="h-full flex flex-col">
       {/* Header */}
       <div className="flex items-center gap-4 p-6 border-b">
-        <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
+        <Button variant="ghost" size="icon" onClick={() => navigation.back()}>
           <ArrowLeft className="w-5 h-5" />
         </Button>
         <div>

@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Plus,
@@ -95,7 +95,7 @@ const itemVariants = {
 
 export default function AIAgentsPage() {
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const [agents, setAgents] = useState<AIAgent[]>(mockAgents);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -168,7 +168,7 @@ export default function AIAgentsPage() {
             </p>
           </div>
           <Button
-            onClick={() => navigate('/console/ai-agents/create')}
+            onClick={() => navigation.push('/console/ai-agents/create')}
             className="bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 hover:opacity-90 text-white"
           >
             <Plus className="w-4 h-4 mr-2" />
@@ -264,7 +264,7 @@ export default function AIAgentsPage() {
               {isZh ? TEXT.createFirst.zh : TEXT.createFirst.en}
             </p>
             <Button
-              onClick={() => navigate('/console/ai-agents/create')}
+              onClick={() => navigation.push('/console/ai-agents/create')}
               className="bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500"
             >
               <Plus className="w-4 h-4 mr-2" />
@@ -287,7 +287,7 @@ export default function AIAgentsPage() {
                   layout
                 >
                   <Card className="group bg-slate-900/50 backdrop-blur-xl border-white/10 hover:border-white/20 transition-all duration-300 cursor-pointer"
-                    onClick={() => navigate(`/console/ai-agents/${agent.id}`)}
+                    onClick={() => navigation.push(`/console/ai-agents/${agent.id}`)}
                   >
                     <CardContent className="p-5">
                       {/* Header */}
@@ -318,7 +318,7 @@ export default function AIAgentsPage() {
                                 className="text-gray-300 focus:bg-white/10 focus:text-white"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  navigate(`/console/ai-agents/${agent.id}`);
+                                  navigation.push(`/console/ai-agents/${agent.id}`);
                                 }}
                               >
                                 <ArrowRight className="w-4 h-4 mr-2" />
@@ -328,7 +328,7 @@ export default function AIAgentsPage() {
                                 className="text-gray-300 focus:bg-white/10 focus:text-white"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  navigate(`/console/ai-agents/${agent.id}/edit`);
+                                  navigation.push(`/console/ai-agents/${agent.id}/edit`);
                                 }}
                               >
                                 <Settings className="w-4 h-4 mr-2" />
@@ -425,7 +425,7 @@ export default function AIAgentsPage() {
                           className="flex-1 bg-slate-800/50 border-white/10 text-gray-300 hover:bg-white/5 hover:text-white"
                           onClick={(e) => {
                             e.stopPropagation();
-                            navigate(`/console/ai-agents/${agent.id}/compile`);
+                            navigation.push(`/console/ai-agents/${agent.id}/compile`);
                           }}
                         >
                           <Code2 className="w-4 h-4 mr-2" />

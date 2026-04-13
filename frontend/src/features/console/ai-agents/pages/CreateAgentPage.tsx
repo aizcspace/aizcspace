@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { motion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -193,7 +193,7 @@ class CodeGeneratorAgent {
 ];
 
 export default function CreateAgentPage() {
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const { isZh } = useLanguage();
   const [isCreating, setIsCreating] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState('blank');
@@ -254,7 +254,7 @@ export default function CreateAgentPage() {
     setIsCreating(false);
 
     // Navigate to the new agent
-    navigate('/console/ai-agents');
+    navigation.replace('/console/ai-agents');
   };
 
   return (
@@ -269,7 +269,7 @@ export default function CreateAgentPage() {
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => navigate('/console/ai-agents')}
+            onClick={() => navigation.replace('/console/ai-agents')}
             className="text-gray-400 hover:text-white"
           >
             <ArrowLeft className="w-5 h-5" />
@@ -451,7 +451,7 @@ export default function CreateAgentPage() {
         >
           <Button
             variant="outline"
-            onClick={() => navigate('/console/ai-agents')}
+            onClick={() => navigation.replace('/console/ai-agents')}
             className="bg-slate-800/50 border-white/10 text-gray-300 hover:bg-white/5 hover:text-white px-6"
           >
             {isZh ? TEXT.cancel.zh : TEXT.cancel.en}
