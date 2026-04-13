@@ -62,7 +62,7 @@ export interface AIZCTask {
   task_id: string;
   status: 'pending' | 'running' | 'completed' | 'failed';
   description: string;
-  strategy: string;
+  strategy: 'auto' | 'parallel' | 'pipeline' | 'competitive';
   assigned_model?: string;
   created_at: number;
   completed_at?: number;

@@ -222,7 +222,7 @@ export function ModelDetailPage() {
         <div className="mb-6">
           <Button
             variant="outline"
-            onClick={() => navigate('/console/ai-model-market')}
+            onClick={() => navigation.push('/console/ai-model-market')}
             className="mb-4"
           >
             <ArrowLeft className="w-4 h-4 mr-2" />

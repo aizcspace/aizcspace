@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 interface SkeletonProps {
   className?: string;
   variant?: 'default' | 'card' | 'text' | 'avatar' | 'button' | 'circle';
+  children?: React.ReactNode;
 }
 
 export function Skeleton({ className = '', variant = 'default' }: SkeletonProps) {

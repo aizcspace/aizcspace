@@ -56,7 +56,7 @@ class ApiClient {
     const response = await fetch(`${this.baseUrl}${path}${url.search}`, {
       method,
       headers,
-      body: options?.body,
+      body: options?.body as BodyInit | null | undefined,
     });
 
     if (!response.ok) {

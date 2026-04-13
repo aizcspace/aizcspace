@@ -309,7 +309,7 @@ export function SocialBindingPage() {
                       <div className="flex items-center gap-2">
                         <h3 className="font-medium">{provider.name}</h3>
                         {linked && (
-                          <Badge variant="success" className="bg-green-100 text-green-700">
+                          <Badge className="bg-green-100 text-green-700 border-transparent hover:bg-green-100">
                             <CheckCircle2 className="w-3 h-3 mr-1" />
                             {isZh ? '已绑定' : 'Linked'}
                           </Badge>

@@ -32,6 +32,8 @@ const PublishApiPage: React.FC = () => {
     docsNotes: ''
   });
   const [logoFileName, setLogoFileName] = React.useState<string>('');
+  const [isLoading, setIsLoading] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {

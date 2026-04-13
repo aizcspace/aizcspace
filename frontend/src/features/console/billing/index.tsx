@@ -1,7 +1,7 @@
 // Billing Module Index
-export { BillingPage } from './BillingPage';
-export { RechargePage } from './RechargePage';
-export { EnhancedBillingPage } from './EnhancedBillingPage';
+export { default as BillingPage } from './BillingPage';
+export { default as RechargePage } from './RechargePage';
+export { default as EnhancedBillingPage } from './EnhancedBillingPage';
 
 // New Pages
 export { BillingOverview } from './pages/BillingOverview';

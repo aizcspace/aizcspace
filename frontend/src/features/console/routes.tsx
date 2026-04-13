@@ -15,51 +15,61 @@ const PageLoader = () => (
   </div>
 );
 
+// 占位页面（用于尚未完成的功能模块）
+const PlaceholderPage: React.FC<{ title: string }> = ({ title }) => (
+  <div className="flex items-center justify-center h-[calc(100vh-4rem)]">
+    <div className="text-center">
+      <h1 className="text-2xl font-bold mb-2">{title}</h1>
+      <p className="text-gray-500">功能开发中，敬请期待</p>
+    </div>
+  </div>
+);
+
 // 懒加载页面组件
-const ConsoleLayout = lazy(() => import('./ConsoleLayout'));
-const DashboardPage = lazy(() => import('./dashboard/DashboardPage'));
+const ConsoleLayout = lazy(() => import('./ConsoleLayout').then(m => ({ default: m.ConsoleLayout })));
+const DashboardPage = lazy(() => import('./dashboard/DashboardPage').then(m => ({ default: m.DashboardPage })));
 
 // 工作台模块
 const FinancialWorkbenchPage = lazy(() => import('./financial/pages/FinancialWorkbenchPage'));
-const VideoWorkbenchPage = lazy(() => import('./video/VideoWorkbenchPage'));
+const VideoWorkbenchPage = lazy(() => import('./video/VideoWorkbenchPage').then(m => ({ default: m.VideoWorkbenchPage })));
 const EcommerceWorkbenchPage = lazy(() => import('./ecommerce/EcommerceWorkbenchPage'));
 const DevWorkbenchPage = lazy(() => import('./dev-workbench/DevWorkbenchPage'));
-const MarketingWorkbenchPage = lazy(() => import('./marketing/MarketingWorkbenchPage'));
+const MarketingWorkbenchPage = lazy(() => import('./marketing/MarketingWorkbenchPage').then(m => ({ default: m.MarketingWorkbenchPage })));
 
 // 市场模块
 const AIModelMarketPage = lazy(() => import('./ai-models/pages/AIModelMarketPage'));
-const APIMarketPage = lazy(() => import('./api-market/APIMarketPage'));
-const SkillMarketPage = lazy(() => import('./skill-market/SkillMarketPage'));
-const TalentMarketPage = lazy(() => import('./talent-market/TalentMarketPage'));
-const MCPMarketPage = lazy(() => import('./mcp-market/MCPMarketPage'));
+const APIMarketPage = lazy(() => import('./api-market/ApiMarketPage'));
+const SkillMarketPage = lazy(() => import('./skill-market/SkillMarketPage').then(m => ({ default: m.SkillMarketPage })));
+const TalentMarketPage = lazy(() => import('./talent-market/TalentMarketPage').then(m => ({ default: m.TalentMarketPage })));
+const MCPMarketPage = lazy(() => import('./mcp-market/McpMarketPage'));
 const AgentMarketPage = lazy(() => import('./agent-market/AgentMarketPage'));
 
 // 区块链模块
 const WalletPage = lazy(() => import('./wallet/WalletPage'));
-const BridgePage = lazy(() => import('./bridge/BridgePage'));
+const BridgePage = lazy(() => import('./bridge/BridgePage').then(m => ({ default: m.BridgePage })));
 const TokenEconomyPage = lazy(() => import('./token-economy/TokenEconomyPage'));
-const InvestmentPage = lazy(() => import('./investment/InvestmentPage'));
-const DEXPage = lazy(() => import('./dex/DEXPage'));
-const LaunchpadPage = lazy(() => import('../../launchpad/pages/LaunchpadWizardPage'));
+const InvestmentPage = lazy(() => import('./investment/InvestmentPage').then(m => ({ default: m.InvestmentPage })));
+const DEXPage = lazy(() => Promise.resolve({ default: () => <PlaceholderPage title="DEX 交易" /> }));
+const LaunchpadPage = lazy(() => import('../launchpad/pages/LaunchpadWizardPage').then(m => ({ default: m.LaunchpadWizardPage })));
 
 // 系统模块
-const WorkflowsPage = lazy(() => import('./workflows/WorkflowsPage'));
+const WorkflowsPage = lazy(() => import('./workflows/WorkflowsHomePage'));
 const KnowledgePage = lazy(() => import('./knowledge/KnowledgePage'));
 const BillingPage = lazy(() => import('./billing/BillingPage'));
-const MonitoringPage = lazy(() => import('./monitoring/MonitoringPage'));
-const SettingsPage = lazy(() => import('./settings/SettingsPage'));
-const APIKeysPage = lazy(() => import('./api-keys/APIKeysPage'));
+const MonitoringPage = lazy(() => import('./monitoring/MonitoringPage').then(m => ({ default: m.MonitoringPage })));
+const SettingsPage = lazy(() => import('./settings/pages/SettingsPage').then(m => ({ default: m.SettingsPage })));
+const APIKeysPage = lazy(() => import('./api-keys/ApiKeysPage').then(m => ({ default: m.ApiKeysPage })));
 
 // Agent 进化模块
 const AgentEvolutionPage = lazy(() => import('./agent-evolution/pages/AgentEvolutionPage'));
 
 // 虚拟手机投屏模块
-const VPhoneStreamingPage = lazy(() => import('./vphone/pages/VPhoneStreamingPage'));
+const VPhoneStreamingPage = lazy(() => Promise.resolve({ default: () => <PlaceholderPage title="虚拟手机" /> }));
 
 // 协作模块
 const CommunityPage = lazy(() => import('./community/CommunityPage').then(m => ({ default: m.CommunityPage })));
-const ForumPage = lazy(() => import('./forum/ForumPage'));
-const NotificationsPage = lazy(() => import('./notifications/NotificationsPage'));
+const ForumPage = lazy(() => import('./forum/ForumPage').then(m => ({ default: m.ForumPage })));
+const NotificationsPage = lazy(() => import('./notifications/NotificationsPage').then(m => ({ default: m.NotificationsPage })));
 
 // 包装 Suspense
 const withSuspense = (Component: React.LazyExoticComponent<React.ComponentType<any>>) => (

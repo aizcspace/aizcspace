@@ -60,8 +60,8 @@ export interface ProjectForum {
 
 // 获取社区分类
 export async function getCategories(): Promise<Category[]> {
-  const response = await apiClient.get('/v2/community/categories');
-  return response.data?.data || [];
+  const response = await apiClient.get<{ data: Category[] }>('/v2/community/categories');
+  return response.data || [];
 }
 
 // 获取帖子列表
@@ -71,8 +71,8 @@ export async function getPosts(params?: {
   search?: string;
   projectId?: string;
 }): Promise<Post[]> {
-  const response = await apiClient.get('/v2/community/posts', { params });
-  return response.data?.data || [];
+  const response = await apiClient.get<{ data: Post[] }>('/v2/community/posts', { params });
+  return response.data || [];
 }
 
 // 创建帖子
@@ -83,8 +83,8 @@ export async function createPost(data: {
   tags: string[];
   projectId?: string;
 }): Promise<{ id: string }> {
-  const response = await apiClient.post('/v2/community/posts', data);
-  return response.data?.data;
+  const response = await apiClient.post<{ data: { id: string } }>('/v2/community/posts', data);
+  return response.data!;
 }
 
 // 点赞帖子
@@ -114,14 +114,14 @@ export async function incrementPostView(postId: string): Promise<void> {
 
 // 获取项目论坛列表
 export async function getProjectForums(): Promise<ProjectForum[]> {
-  const response = await apiClient.get('/v2/community/project-forums');
-  return response.data?.data || [];
+  const response = await apiClient.get<{ data: ProjectForum[] }>('/v2/community/project-forums');
+  return response.data || [];
 }
 
 // 获取社区统计
 export async function getCommunityStats(): Promise<CommunityStats> {
-  const response = await apiClient.get('/v2/community/stats');
-  return response.data?.data || {
+  const response = await apiClient.get<{ data: CommunityStats }>('/v2/community/stats');
+  return response.data || {
     totalUsers: 0,
     totalPosts: 0,
     totalReplies: 0,
