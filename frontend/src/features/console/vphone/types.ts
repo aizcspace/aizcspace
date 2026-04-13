@@ -245,11 +245,15 @@ export interface VPhoneActivityEvent {
 /** 创建设备请求 */
 export interface CreateDeviceRequest {
   name: string;
+  serial?: string;
+  serial_number?: string;
   model?: string;
   android_version?: string;
   resolution?: string;
   adb_host?: string;
   adb_port?: number;
+  bound_workbenches?: WorkbenchType[];
+  boundWorkbenches?: WorkbenchType[];
 }
 
 /** 创建任务请求 */

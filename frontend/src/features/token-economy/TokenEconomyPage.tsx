@@ -28,6 +28,7 @@ const API_BASE = '/api/v1/token-economy';
 
 export function TokenEconomyPage() {
   const { toast } = useToast();
+  const navigation = useNavigationAdapter();
   const [activeTab, setActiveTab] = useState('overview');
   const [selectedToken, setSelectedToken] = useState('AIZC');
 

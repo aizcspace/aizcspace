@@ -10,7 +10,7 @@ import { Plus, Search, Rocket, Users, Bookmark, ExternalLink, Star, Workflow as 
 import { useNavigationAdapter } from '@/packages/core/platform';
 import { useLanguage } from '../../../context/LanguageContext';
 import { PLATFORM_TOKEN_SYMBOL } from '../../../config/platform';
-import { apiClient } from '../../../services/api-simple';
+import { apiClient } from '@/services/api';
 import { installWorkflowRelease, listWorkflowReleases } from '../../../services/workflows';
 import { useWorkflowStore } from '../../../stores/workflowStore';
 import { WorkflowCardSkeleton } from './components/WorkflowCardSkeleton';
@@ -21,6 +21,8 @@ import type { Workflow } from '../../../stores/workflowStore';
 type WorkflowItem = Workflow & {
   releaseId?: string;
   sourceWorkflowId?: string;
+  desc?: string;
+  descEn?: string;
 };
 
 // Animation variants

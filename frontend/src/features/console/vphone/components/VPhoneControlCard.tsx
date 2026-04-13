@@ -184,6 +184,7 @@ export function VPhoneControlCard({ workbenchType, projectId, isZh = true }: VPh
       online: { label: isZh ? '在线' : 'Online', variant: 'default' },
       offline: { label: isZh ? '离线' : 'Offline', variant: 'outline' },
       error: { label: isZh ? '错误' : 'Error', variant: 'destructive' },
+      in_use: { label: isZh ? '使用中' : 'In Use', variant: 'default' },
     };
     const { label, variant } = statusMap[status] || statusMap.offline;
     return <Badge variant={variant}>{label}</Badge>;

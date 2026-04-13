@@ -12,7 +12,7 @@ import ReactFlow, { Background, MiniMap, addEdge, useEdgesState, useNodesState, 
 import type { Connection, Edge, Node, OnConnect, OnNodesChange, OnEdgesChange } from 'reactflow';
 import 'reactflow/dist/style.css';
 import './styles/difyCanvas.css';
-import { apiClient } from '@/services/api-simple';
+import { apiClient } from '@/services/api';
 import {
   createWorkflowRelease,
   getWorkflowRun,
@@ -1124,7 +1124,7 @@ export default function RfEditorPage() {
       };
       if (id === 'new') {
         const res = await apiClient.post('/v2/workflows', payload);
-        const created = res.data?.data || res.data;
+        const created = (res.data as any)?.data || res.data;
         const newId = created?.id || created?.workflow_id;
         appendEvent('success', isZh ? '已保存到后端并创建工作流' : 'Saved and created workflow');
         if (newId) navigation.push(`/console/workflows/edit/${encodeURIComponent(String(newId))}`);
@@ -1136,7 +1136,7 @@ export default function RfEditorPage() {
     } catch (e: any) {
       appendEvent('error', (isZh ? '保存到后端失败：' : 'Failed to save to backend: ') + (e?.message || 'unknown'));
     }
-  }, [nodes, edges, id, name, isZh, navigate, definition]);
+  }, [nodes, edges, id, name, isZh, navigation, definition]);
 
   const handleSave = useCallback(async () => {
     const runs = Object.values(testRunMap || {});
@@ -1203,7 +1203,7 @@ export default function RfEditorPage() {
       if (id !== 'new') {
         try {
           const res = await apiClient.get(`/v2/workflows/${encodeURIComponent(String(id))}`);
-          const wf = res.data?.data || res.data;
+          const wf = (res.data as any)?.data || res.data;
           const rawDef = wf?.definition || wf?.dsl || null;
           let graph: any = wf?.graph || wf?.workflow?.graph || null;
           if (rawDef && !graph) {

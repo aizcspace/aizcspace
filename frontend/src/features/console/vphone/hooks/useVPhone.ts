@@ -51,6 +51,7 @@ const mockFetchVPhones = async (projectId: string): Promise<VirtualPhone[]> => {
   return [
     {
       id: 'vp-1',
+      name: 'VP-1',
       project_id: projectId,
       user_id: 'user-1',
       status: 'idle',
@@ -63,6 +64,7 @@ const mockFetchVPhones = async (projectId: string): Promise<VirtualPhone[]> => {
     },
     {
       id: 'vp-2',
+      name: 'VP-2',
       project_id: projectId,
       user_id: 'user-1',
       status: 'in_use',

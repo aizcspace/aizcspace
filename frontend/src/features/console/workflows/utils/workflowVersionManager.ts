@@ -3,7 +3,7 @@
  * 参考DIFY设计，提供版本历史管理功能
  */
 
-import { apiClient } from '@/services/api-simple'
+import { apiClient } from '@/services/api'
 
 export interface WorkflowVersion {
   id: string

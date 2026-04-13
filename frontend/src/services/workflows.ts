@@ -173,6 +173,7 @@ export interface WebhookDetail extends Webhook {
   url?: string;
   secret?: string;
   events?: string[];
+  enabled?: boolean;
   createdAt?: string;
   updatedAt?: string;
   lastTriggeredAt?: string;

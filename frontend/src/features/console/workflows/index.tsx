@@ -1,3 +1,3 @@
-export { WorkflowsHomePage } from './WorkflowsHomePage';
-export { WorkflowBuilderPage } from './WorkflowBuilderPage';
-export { WorkflowExecutionPage } from './WorkflowExecutionPage';
+export { default as WorkflowsHomePage } from './WorkflowsHomePage';
+export { default as WorkflowBuilderPage } from './WorkflowBuilderPage';
+export { default as WorkflowExecutionPage } from './WorkflowExecutionPage';
