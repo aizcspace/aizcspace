@@ -101,11 +101,11 @@ export function ShoppingCart() {
   };
 
   const handleCheckout = () => {
-    navigate('/console/ecommerce/checkout');
+    navigation.push('/console/ecommerce/checkout');
   };
 
   const handleContinueShopping = () => {
-    navigate('/console/ecommerce/products');
+    navigation.push('/console/ecommerce/products');
   };
 
   if (items.length === 0) {

@@ -20,15 +20,10 @@ export interface Workflow {
 }
 
 interface WorkflowStore {
-  workflows: Workflow[];
-  currentWorkflow: Workflow | null;
   favorites: string[];
-  setWorkflows: (workflows: Workflow[]) => void;
-  setCurrentWorkflow: (workflow: Workflow | null) => void;
-  addWorkflow: (workflow: Workflow) => void;
-  updateWorkflow: (id: string, updates: Partial<Workflow>) => void;
-  deleteWorkflow: (id: string) => void;
   toggleFavorite: (id: string) => void;
+  isFavorite: (id: string) => boolean;
+  clearFavorites: () => void;
 }
 
 export type WorkflowState = WorkflowStore;
@@ -36,32 +31,7 @@ export type WorkflowState = WorkflowStore;
 export const useWorkflowStore = create<WorkflowStore>()(
   persist(
     (set, get) => ({
-      workflows: [],
-      currentWorkflow: null,
       favorites: [],
-
-      setWorkflows: (workflows) => set({ workflows }),
-
-      setCurrentWorkflow: (workflow) => set({ currentWorkflow: workflow }),
-
-      addWorkflow: (workflow) => set((state) => ({
-        workflows: [workflow, ...state.workflows]
-      })),
-
-      updateWorkflow: (id, updates) => set((state) => ({
-        workflows: state.workflows.map(w =>
-          w.id === id ? { ...w, ...updates } : w
-        ),
-        currentWorkflow: state.currentWorkflow?.id === id
-          ? { ...state.currentWorkflow, ...updates }
-          : state.currentWorkflow
-      })),
-
-      deleteWorkflow: (id) => set((state) => ({
-        workflows: state.workflows.filter(w => w.id !== id),
-        currentWorkflow: state.currentWorkflow?.id === id ? null : state.currentWorkflow,
-        favorites: state.favorites.filter(fid => fid !== id)
-      })),
 
       toggleFavorite: (id) => set((state) => ({
         favorites: state.favorites.includes(id)
@@ -71,7 +41,7 @@ export const useWorkflowStore = create<WorkflowStore>()(
 
       isFavorite: (id) => get().favorites.includes(id),
 
-      clearWorkflows: () => set({ workflows: [], currentWorkflow: null })
+      clearFavorites: () => set({ favorites: [] })
     }),
     {
       name: 'workflow-store',

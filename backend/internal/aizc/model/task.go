@@ -77,3 +77,16 @@ type TaskMessage struct {
 func (TaskMessage) TableName() string {
 	return "aizc_task_messages"
 }
+
+// SessionCheckpoint represents a persisted session snapshot for resume.
+type SessionCheckpoint struct {
+	ID        uint      `gorm:"primaryKey" json:"id"`
+	SessionID string    `gorm:"index;size:64;not null" json:"session_id"`
+	Payload   string    `gorm:"type:text" json:"payload"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// TableName returns the table name for the SessionCheckpoint model.
+func (SessionCheckpoint) TableName() string {
+	return "aizc_session_checkpoints"
+}
