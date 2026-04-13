@@ -1,6 +1,7 @@
 import { z } from "zod";
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { motion } from 'framer-motion';
 import {
   Eye,
@@ -82,7 +83,7 @@ const NeonGlow = ({ className }: { className?: string }) => (
 export function LoginPage() {
   const { isZh } = useLanguage();
   const { isLoading, signInWithPassword, signInWithGoogle } = useAuth();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
 
   const [formData, setFormData] = useState({
     email: '',
@@ -211,7 +212,7 @@ export function LoginPage() {
               <button
                 onClick={() => {
                   toast.dismiss();
-                  navigate('/auth/login-help', { state: { email: formData.email } });
+                  navigation.push('/auth/login-help', { state: { email: formData.email } });
                 }}
                 className="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white text-xs rounded transition-colors"
               >
@@ -246,7 +247,7 @@ export function LoginPage() {
               if ((metamaskResult.user as any).needsPasswordLogin) {
                 const email = (metamaskResult.user as any).email || '';
                 toast.info(isZh ? '请用邮箱和密码完成登录' : 'Please sign in with email & password');
-                navigate('/auth/login', { state: { emailHint: email } } as any);
+                navigation.push('/auth/login', { state: { emailHint: email } });
                 return;
               }
 

@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { toast } from 'sonner';
 import { CheckCircle, AlertCircle } from 'lucide-react';
 
@@ -10,7 +11,7 @@ import { API_CONFIG } from '../../services/api-simple';
 
 export function AuthCallbackPage() {
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const [searchParams] = useSearchParams();
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
   const [errorMessage, setErrorMessage] = useState('');
@@ -119,7 +120,7 @@ export function AuthCallbackPage() {
 
         if (needsPasswordSetup) {
           // 跳转到密码设置页面
-          navigate('/auth/password-setup', {
+          navigation.push('/auth/password-setup', {
             state: {
               userInfo: {
                 id: userInfo.sub,
@@ -190,7 +191,7 @@ export function AuthCallbackPage() {
 
       // 延迟跳转
       setTimeout(() => {
-        navigate(stateData.returnTo || '/console/dashboard');
+        navigation.push(stateData.returnTo || '/console/dashboard');
       }, 1500);
     } catch (error: any) {
       console.error('Authentication callback error:', error);
@@ -224,7 +225,7 @@ export function AuthCallbackPage() {
   };
 
   const handleRetry = () => {
-    navigate('/auth/login');
+    navigation.replace('/auth/login');
   };
 
   return (

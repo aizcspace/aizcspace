@@ -32,9 +32,11 @@ import (
 
 	"gaas-platform/backend/internal/aizc/api"
 	"gaas-platform/backend/internal/aizc/client"
+	"gaas-platform/backend/internal/aizc/daemon"
 	"gaas-platform/backend/internal/aizc/learning"
 	"gaas-platform/backend/internal/aizc/model"
 	"gaas-platform/backend/internal/aizc/pod"
+	"gaas-platform/backend/internal/aizc/task"
 	"gaas-platform/backend/internal/aizc/types"
 	"gaas-platform/backend/internal/insights"
 
@@ -54,6 +56,8 @@ type Module struct {
 	fineTuneService   *learning.FineTuneService
 	insightsEngine    *insights.Engine
 	monitor           *pod.Monitor
+	taskQueue         task.Queue
+	daemonRegistry    daemon.Registry
 }
 
 // NewModule creates a new AIZC module
@@ -98,6 +102,10 @@ func NewModule(db *gorm.DB) (*Module, error) {
 	// Initialize insights engine
 	insightsEngine := insights.NewEngine(db)
 
+	// Initialize task queue and daemon registry (Multica-inspired daemon runtime)
+	taskQueue := task.NewGormQueue(db)
+	daemonRegistry := daemon.NewGormRegistry(db)
+
 	module := &Module{
 		db:                db,
 		podManager:        podManager,
@@ -109,6 +117,8 @@ func NewModule(db *gorm.DB) (*Module, error) {
 		fineTuneService:   fineTuneService,
 		insightsEngine:    insightsEngine,
 		monitor:           monitor,
+		taskQueue:         taskQueue,
+		daemonRegistry:    daemonRegistry,
 	}
 
 	// Auto-migrate database tables
@@ -124,6 +134,10 @@ func (m *Module) migrate() error {
 	// Auto-migrate Pod model
 	if err := m.db.AutoMigrate(&model.Pod{}, &model.PodEvent{}); err != nil {
 		return fmt.Errorf("failed to migrate database tables: %w", err)
+	}
+	// Auto-migrate Task Queue and Daemon models
+	if err := m.db.AutoMigrate(&model.Task{}, &model.TaskMessage{}, &model.Daemon{}); err != nil {
+		return fmt.Errorf("failed to migrate task/daemon tables: %w", err)
 	}
 	// Auto-migrate insights models
 	if err := m.insightsEngine.AutoMigrate(); err != nil {
@@ -260,6 +274,24 @@ func (m *Module) StartBackgroundTasks(ctx context.Context) {
 
 	// Start monitor
 	go m.monitor.Start(ctx)
+
+	// Start daemon stale-offline checker
+	go m.startDaemonStaleChecker(ctx)
+}
+
+func (m *Module) startDaemonStaleChecker(ctx context.Context) {
+	ticker := time.NewTicker(30 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if r, ok := m.daemonRegistry.(*daemon.GormRegistry); ok {
+				_, _ = r.MarkStaleDaemonsOffline(ctx)
+			}
+		}
+	}
 }
 
 // Stop stops the module
@@ -272,6 +304,16 @@ func (m *Module) Stop() {
 // GetHealthChecker returns the health checker
 func (m *Module) GetHealthChecker() api.HealthCheckerInterface {
 	return m.healthChecker
+}
+
+// GetTaskQueue returns the task queue
+func (m *Module) GetTaskQueue() task.Queue {
+	return m.taskQueue
+}
+
+// GetDaemonRegistry returns the daemon registry
+func (m *Module) GetDaemonRegistry() daemon.Registry {
+	return m.daemonRegistry
 }
 
 // Helper functions

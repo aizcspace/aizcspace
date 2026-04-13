@@ -19,20 +19,22 @@ const (
 
 // Task is a unit of work that can be claimed by a Daemon
 type Task struct {
-	ID            string
-	UserID        string
-	WorkspaceID   string
-	SessionID     string
-	Type          string    // chat / skill / workflow
-	Payload       []byte
-	Status        Status
-	DaemonID      string
-	CreatedAt     time.Time
-	ClaimedAt     *time.Time
-	CompletedAt   *time.Time
-	Result        []byte
-	ErrorMsg      string
-	PriorSessionID string   // for session resume
+	ID             string
+	UserID         string
+	WorkspaceID    string
+	SessionID      string
+	Type           string    // chat / skill / workflow
+	Payload        []byte
+	Status         Status
+	DaemonID       string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	ClaimedAt      *time.Time
+	CompletedAt    *time.Time
+	Result         []byte
+	ErrorMsg       string
+	DurationMs     int64
+	PriorSessionID string    // for session resume
 }
 
 // TaskResult contains the outcome of a completed task

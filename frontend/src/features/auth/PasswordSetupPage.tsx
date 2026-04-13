@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { motion } from 'framer-motion';
 import { Eye, EyeOff, Lock, Mail, CheckCircle, Sparkles, ArrowRight, Shield, SkipForward } from 'lucide-react';
 import { toast, Toaster } from 'sonner';
@@ -30,7 +31,7 @@ interface LocationState {
 
 export function PasswordSetupPage() {
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const location = useLocation();
   const state = location.state as LocationState;
 
@@ -45,7 +46,7 @@ export function PasswordSetupPage() {
 
   // 如果没有用户信息，重定向到登录页
   if (!state?.userInfo) {
-    navigate('/auth/login');
+    navigation.replace('/auth/login');
     return null;
   }
 
@@ -152,7 +153,7 @@ export function PasswordSetupPage() {
         window.dispatchEvent(new CustomEvent('authChange'));
 
         setTimeout(() => {
-          navigate('/console/dashboard');
+          navigation.push('/console/dashboard');
         }, 1500);
       } else {
         throw new Error(data.message || 'Password setup failed');

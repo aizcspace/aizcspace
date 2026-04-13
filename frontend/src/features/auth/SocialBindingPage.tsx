@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
+import { useNavigationAdapter } from '@/packages/core/platform';
 import { toast } from 'sonner';
 import {
   Github,
@@ -87,7 +88,7 @@ const providers: ProviderConfig[] = [
 
 export function SocialBindingPage() {
   const { isZh } = useLanguage();
-  const navigate = useNavigate();
+  const navigation = useNavigationAdapter();
   const [searchParams] = useSearchParams();
 
   const [identities, setIdentities] = useState<SocialIdentity[]>([]);
@@ -107,7 +108,7 @@ export function SocialBindingPage() {
     if (error) {
       toast.error(isZh ? `授权失败: ${error}` : `Authorization failed: ${error}`);
       // Clear URL params
-      navigate('/settings/social-binding', { replace: true });
+      navigation.replace('/settings/social-binding');
       return;
     }
 
@@ -178,7 +179,7 @@ export function SocialBindingPage() {
     } finally {
       setBindingProvider(null);
       // Clear URL params
-      navigate('/settings/social-binding', { replace: true });
+      navigation.replace('/settings/social-binding');
     }
   };
 

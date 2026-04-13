@@ -206,7 +206,6 @@ func (q *GormQueue) SaveMessages(ctx context.Context, taskID string, messages []
 	}
 	now := time.Now()
 	for _, msg := range messages {
-		content, _ := json.Marshal(msg)
 		m := &model.TaskMessage{
 			TaskID:    taskID,
 			Type:      getString(msg, "type"),

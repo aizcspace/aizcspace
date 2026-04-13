@@ -176,8 +176,8 @@ const queryClient = new QueryClient();
 function WebNavigationAdapter({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const adapter: NavigationAdapter = {
-    push: (path) => navigate(path),
-    replace: (path) => navigate(path, { replace: true }),
+    push: (path, options) => navigate(path, { state: options?.state }),
+    replace: (path, options) => navigate(path, { replace: true, state: options?.state }),
     back: () => navigate(-1),
   };
   return <NavigationProvider adapter={adapter}>{children}</NavigationProvider>;
