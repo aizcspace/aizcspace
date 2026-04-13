@@ -105,7 +105,7 @@ export interface ListCronSchedulesParams {
 export async function listCronSchedules(params?: ListCronSchedulesParams): Promise<CronScheduleDetail[]> {
   const { apiClient } = await import('./api-simple');
   try {
-    const data = await apiClient.get('/v2/workflows/schedules', params);
+    const data = await apiClient.get('/v2/workflows/schedules', params as Record<string, unknown>);
     return normalizeApiResponse<CronScheduleDetail>(data);
   } catch (error: any) {
     handleApiError(error, 'listCronSchedules');
@@ -199,7 +199,7 @@ export interface WebhookTestResult {
 export async function listWebhooks(params?: ListWebhooksParams): Promise<WebhookDetail[]> {
   const { apiClient } = await import('./api-simple');
   try {
-    const data = await apiClient.get('/v2/workflows/webhooks', params);
+    const data = await apiClient.get('/v2/workflows/webhooks', params as Record<string, unknown>);
     return normalizeApiResponse<WebhookDetail>(data);
   } catch (error: any) {
     handleApiError(error, 'listWebhooks');
@@ -238,7 +238,7 @@ export async function deleteWebhook(webhookId: string): Promise<void> {
 export async function testWebhook(webhookId: string): Promise<WebhookTestResult> {
   const { apiClient } = await import('./api-simple');
   try {
-    const data = await apiClient.post(`/v2/workflows/webhooks/${encodeURIComponent(webhookId)}/test`);
+    const data = await apiClient.post(`/v2/workflows/webhooks/${encodeURIComponent(webhookId)}/test`, {});
     return data?.data || data;
   } catch (error: any) {
     handleApiError(error, 'testWebhook');
@@ -248,7 +248,7 @@ export async function testWebhook(webhookId: string): Promise<WebhookTestResult>
 export async function regenerateWebhookSecret(webhookId: string): Promise<{ secret: string }> {
   const { apiClient } = await import('./api-simple');
   try {
-    const data = await apiClient.post(`/v2/workflows/webhooks/${encodeURIComponent(webhookId)}/regenerate-secret`);
+    const data = await apiClient.post(`/v2/workflows/webhooks/${encodeURIComponent(webhookId)}/regenerate-secret`, {});
     return data?.data || data;
   } catch (error: any) {
     handleApiError(error, 'regenerateWebhookSecret');

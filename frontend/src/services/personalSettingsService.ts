@@ -73,7 +73,7 @@ export const personalSettingsService = {
   },
 
   enableTwoFactor: async () => {
-    return await apiClient.post('/v2/user/2fa/enable');
+    return await apiClient.post('/v2/user/2fa/enable', {});
   },
 
   disableTwoFactor: async (code: string) => {
@@ -89,7 +89,7 @@ export const personalSettingsService = {
   },
 
   logoutOtherSessions: async () => {
-    return await apiClient.post('/v2/user/sessions/logout-others');
+    return await apiClient.post('/v2/user/sessions/logout-others', {});
   },
 
   logoutSession: async (sessionId: string) => {
@@ -101,6 +101,6 @@ export const personalSettingsService = {
   },
 
   exportData: async () => {
-    return await apiClient.post('/v2/user/export-data');
+    return await apiClient.post('/v2/user/export-data', {});
   },
 };

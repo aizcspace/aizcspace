@@ -72,7 +72,7 @@ export async function listDifyPlugins(params?: {
   pageSize?: number
 }): Promise<DifyPlugin[]> {
   try {
-    const data = await apiClient.get('/v2/dify/plugins', params)
+    const data = await apiClient.get<any>('/v2/dify/plugins', params)
     return data.items || data || []
   } catch (error) {
     console.error('Failed to list DIFY plugins:', error)
@@ -85,7 +85,7 @@ export async function listDifyPlugins(params?: {
  */
 export async function getDifyPlugin(uniqueIdentifier: string): Promise<DifyPlugin | null> {
   try {
-    const { data } = await apiClient.get(
+    const data = await apiClient.get<any>(
       `/v2/dify/plugins/${encodeURIComponent(uniqueIdentifier)}`
     )
     return data
@@ -100,7 +100,7 @@ export async function getDifyPlugin(uniqueIdentifier: string): Promise<DifyPlugi
  */
 export async function installDifyPlugin(uniqueIdentifier: string): Promise<{ success: boolean; message?: string }> {
   try {
-    const { data } = await apiClient.post('/v2/dify/plugins/install', {
+    const data = await apiClient.post<any>('/v2/dify/plugins/install', {
       unique_identifier: uniqueIdentifier,
     })
     return { success: true, ...data }
@@ -118,7 +118,7 @@ export async function installDifyPlugin(uniqueIdentifier: string): Promise<{ suc
  */
 export async function listInstalledDifyPlugins(): Promise<DifyPlugin[]> {
   try {
-    const { data } = await apiClient.get('/v2/dify/plugins/installed')
+    const data = await apiClient.get<any>('/v2/dify/plugins/installed')
     return data.items || data || []
   } catch (error) {
     console.error('Failed to list installed DIFY plugins:', error)
@@ -134,7 +134,7 @@ export async function configureDifyPluginAuth(
   authConfig: Record<string, any>
 ): Promise<{ success: boolean; message?: string }> {
   try {
-    const { data } = await apiClient.post(
+    const data = await apiClient.post<any>(
       `/v2/dify/plugins/${pluginId}/auth`,
       authConfig
     )
@@ -158,7 +158,7 @@ export async function getDifyPluginSubscriptions(pluginId: string): Promise<Arra
   created_at: string
 }>> {
   try {
-    const { data } = await apiClient.get(`/v2/dify/plugins/${pluginId}/subscriptions`)
+    const data = await apiClient.get<any>(`/v2/dify/plugins/${pluginId}/subscriptions`)
     return data.items || data || []
   } catch (error) {
     console.error('Failed to get plugin subscriptions:', error)
@@ -175,7 +175,7 @@ export async function createDifyPluginSubscription(
   config: Record<string, any>
 ): Promise<{ success: boolean; subscriptionId?: string; message?: string }> {
   try {
-    const { data } = await apiClient.post(`/v2/dify/plugins/${pluginId}/subscriptions`, {
+    const data = await apiClient.post<any>(`/v2/dify/plugins/${pluginId}/subscriptions`, {
       event_name: eventName,
       config,
     })

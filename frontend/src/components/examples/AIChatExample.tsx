@@ -21,7 +21,7 @@ export function AIChatExample() {
         model: selectedModel,
         message: message,
       });
-      setResponse(result.choices?.[0]?.message?.content || '');
+      setResponse(result.content);
     } catch (error) {
       console.error('Chat failed:', error);
     }

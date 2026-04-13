@@ -1,11 +1,11 @@
 // AI Models API Service
 // Uses Bifrost AI Gateway for unified model access
 import bifrostApi from './bifrost';
-import type { AIModel } from '@/types/api';
 import type {
+  AIModel,
   ChatCompletionRequest,
   ChatCompletionResponse,
-} from './bifrost';
+} from '@/types/api';
 
 export interface ListModelsResponse {
   data: AIModel[];
@@ -32,8 +32,23 @@ export const aiModelsApi = {
   },
 
   // Create chat completion through Bifrost
-  chat: (data: ChatCompletionRequest): Promise<ChatCompletionResponse> =>
-    bifrostApi.chatCompletion(data),
+  chat: async (data: ChatCompletionRequest): Promise<ChatCompletionResponse> => {
+    const result = await bifrostApi.chatCompletion({
+      model: data.model,
+      messages: [{ role: 'user', content: data.message }],
+      stream: data.stream,
+    });
+    return {
+      id: result.id,
+      model: result.model,
+      content: result.choices[0]?.message?.content || '',
+      usage: result.usage ? {
+        prompt_tokens: result.usage.prompt_tokens,
+        completion_tokens: result.usage.completion_tokens,
+        total_tokens: result.usage.total_tokens,
+      } : { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
+    };
+  },
 
   // Create streaming chat completion
   chatStream: (
@@ -42,7 +57,16 @@ export const aiModelsApi = {
     onDone: () => void,
     onError: (error: Error) => void
   ): Promise<void> =>
-    bifrostApi.chatCompletionStream(data, onChunk, onDone, onError),
+    bifrostApi.chatCompletionStream(
+      {
+        model: data.model,
+        messages: [{ role: 'user', content: data.message }],
+        stream: data.stream,
+      },
+      onChunk,
+      onDone,
+      onError
+    ),
 };
 
 // Re-export Bifrost API for advanced usage

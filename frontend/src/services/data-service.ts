@@ -130,7 +130,7 @@ export const getTalentMarketJobs = async (params?: {
   keyword?: string;
 }): Promise<{ jobs: Job[]; total: number }> => {
   try {
-    const response = await apiClient.get('/v2/talent/jobs', params);
+    const { data: response } = await apiClient.get('/v2/talent/jobs', params);
     return {
       jobs: response.jobs || [],
       total: response.total || 0
@@ -157,7 +157,7 @@ export const getProjects = async (params?: {
   limit?: number;
 }): Promise<{ projects: Project[]; total: number }> => {
   try {
-    const response = await apiClient.get('/v2/projects', params);
+    const { data: response } = await apiClient.get('/v2/projects', params);
     return {
       projects: response.projects || [],
       total: response.total || 0
@@ -181,7 +181,7 @@ export interface HomeStats {
 
 export const getHomeStats = async (): Promise<HomeStats> => {
   try {
-    const response = await apiClient.get('/v2/home/stats');
+    const { data: response } = await apiClient.get('/v2/home/stats');
     return response;
   } catch (error) {
     console.error('获取首页统计失败:', error);
@@ -213,7 +213,7 @@ export const getMarketProducts = async (
   params?: { page?: number; limit?: number; keyword?: string }
 ): Promise<{ products: MarketProduct[]; total: number }> => {
   try {
-    const response = await apiClient.get(`/v2/market/${type}`, params);
+    const { data: response } = await apiClient.get(`/v2/market/${type}`, params);
     return {
       products: response.products || [],
       total: response.total || 0
@@ -240,7 +240,7 @@ export const getOrganizations = async (params?: {
   limit?: number;
 }): Promise<{ organizations: Organization[]; total: number }> => {
   try {
-    const response = await apiClient.get('/v2/organizations', params);
+    const { data: response } = await apiClient.get('/v2/organizations', params);
     return {
       organizations: response.organizations || [],
       total: response.total || 0

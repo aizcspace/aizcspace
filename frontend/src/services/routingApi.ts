@@ -64,7 +64,7 @@ export const routingApi = {
    * 获取所有矿工状态
    */
   getAllMinerStatus: async (): Promise<MinerStatus[]> => {
-    const response = await apiClient.get('/api/v1/aptos/power/routing/miner-status');
+    const response = await apiClient.get<any>('/api/v1/aptos/power/routing/miner-status');
     return response.data.miners || [];
   },
 
@@ -72,7 +72,7 @@ export const routingApi = {
    * 获取单个矿工状态
    */
   getMinerStatus: async (minerAddress: string): Promise<MinerStatus> => {
-    const response = await apiClient.get(
+    const response = await apiClient.get<any>(
       `/api/v1/aptos/power/routing/miner-status/${encodeURIComponent(minerAddress)}`
     );
     return response.data;
@@ -87,7 +87,7 @@ export const routingApi = {
     minerAddresses: string[],
     weights?: RoutingWeights
   ): Promise<RoutingPriority[]> => {
-    const response = await apiClient.post('/api/v1/aptos/power/routing/calculate-priority', {
+    const response = await apiClient.post<any>('/api/v1/aptos/power/routing/calculate-priority', {
       miner_addresses: minerAddresses,
       priority_weights: weights,
     });
@@ -101,7 +101,7 @@ export const routingApi = {
     limit: number = 10,
     weights?: RoutingWeights
   ): Promise<RoutingPriority[]> => {
-    const response = await apiClient.post('/api/v1/aptos/power/routing/optimal-miners', {
+    const response = await apiClient.post<any>('/api/v1/aptos/power/routing/optimal-miners', {
       limit,
       priority_weights: weights,
     });
@@ -114,7 +114,7 @@ export const routingApi = {
    * 路由任务到最优矿工
    */
   routeTask: async (request: RouteTaskRequest): Promise<RouteTaskResponse> => {
-    const response = await apiClient.post('/api/v1/aptos/power/routing/route-task', request);
+    const response = await apiClient.post<any>('/api/v1/aptos/power/routing/route-task', request);
     return response.data;
   },
 
@@ -122,7 +122,7 @@ export const routingApi = {
    * 批量路由任务
    */
   routeTasksBatch: async (requests: RouteTaskRequest[]): Promise<RouteTaskResponse[]> => {
-    const response = await apiClient.post('/api/v1/aptos/power/routing/route-tasks-batch', {
+    const response = await apiClient.post<any>('/api/v1/aptos/power/routing/route-tasks-batch', {
       tasks: requests,
     });
     return response.data.results || [];
@@ -134,7 +134,7 @@ export const routingApi = {
    * 获取路由统计信息
    */
   getRoutingStats: async (): Promise<RoutingStats> => {
-    const response = await apiClient.get('/api/v1/aptos/power/routing/stats');
+    const response = await apiClient.get<any>('/api/v1/aptos/power/routing/stats');
     return response.data;
   },
 
@@ -145,7 +145,7 @@ export const routingApi = {
     limit: number = 100,
     offset: number = 0
   ): Promise<RouteTaskResponse[]> => {
-    const response = await apiClient.get('/api/v1/aptos/power/routing/history', {
+    const response = await apiClient.get<any>('/api/v1/aptos/power/routing/history', {
       params: { limit, offset },
     });
     return response.data.history || [];
@@ -157,7 +157,7 @@ export const routingApi = {
    * 获取路由权重配置
    */
   getRoutingWeights: async (): Promise<RoutingWeights> => {
-    const response = await apiClient.get('/api/v1/aptos/power/routing/weights');
+    const response = await apiClient.get<any>('/api/v1/aptos/power/routing/weights');
     return response.data.weights || {
       latency: 30,
       workload: 25,
@@ -171,7 +171,7 @@ export const routingApi = {
    * 更新路由权重配置
    */
   updateRoutingWeights: async (weights: RoutingWeights): Promise<void> => {
-    await apiClient.post('/api/v1/aptos/power/routing/weights', { weights });
+    await apiClient.post<any>('/api/v1/aptos/power/routing/weights', { weights });
   },
 
   // ========== 实时监控 ==========
@@ -187,7 +187,7 @@ export const routingApi = {
     estimated_time: number;
     estimated_cost: string;
   }> => {
-    const response = await apiClient.post('/api/v1/aptos/power/routing/preview', {
+    const response = await apiClient.post<any>('/api/v1/aptos/power/routing/preview', {
       sample_task: sampleTask,
       priority_weights: weights,
     });

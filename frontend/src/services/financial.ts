@@ -78,22 +78,22 @@ export async function listStrategies(params?: {
   page?: number;
   limit?: number;
 }): Promise<QuantStrategy[]> {
-  const data = await apiClient.get('/v2/financial/strategies', params);
+  const data = await apiClient.get<any>('/v2/financial/strategies', params);
   return data?.data?.items || data?.items || data || [];
 }
 
 export async function getStrategy(id: string): Promise<QuantStrategy> {
-  const { data } = await apiClient.get(`/v2/financial/strategies/${encodeURIComponent(id)}`);
+  const data = await apiClient.get<any>(`/v2/financial/strategies/${encodeURIComponent(id)}`);
   return data?.data || data;
 }
 
 export async function createStrategy(request: CreateStrategyRequest): Promise<QuantStrategy> {
-  const { data } = await apiClient.post('/v2/financial/strategies', request);
+  const data = await apiClient.post<any>('/v2/financial/strategies', request);
   return data?.data || data;
 }
 
 export async function updateStrategy(id: string, request: UpdateStrategyRequest): Promise<QuantStrategy> {
-  const { data } = await apiClient.put(`/v2/financial/strategies/${encodeURIComponent(id)}`, request);
+  const data = await apiClient.put<any>(`/v2/financial/strategies/${encodeURIComponent(id)}`, request);
   return data?.data || data;
 }
 
@@ -102,7 +102,7 @@ export async function deleteStrategy(id: string): Promise<void> {
 }
 
 export async function toggleStrategy(id: string, status: 'active' | 'paused'): Promise<QuantStrategy> {
-  const { data } = await apiClient.patch(`/v2/financial/strategies/${encodeURIComponent(id)}/status`, { status });
+  const data = await apiClient.patch<any>(`/v2/financial/strategies/${encodeURIComponent(id)}/status`, { status });
   return data?.data || data;
 }
 
@@ -200,17 +200,17 @@ export async function listBacktests(params?: {
   page?: number;
   limit?: number;
 }): Promise<Backtest[]> {
-  const data = await apiClient.get('/v2/financial/backtests', params);
+  const data = await apiClient.get<any>('/v2/financial/backtests', params);
   return data?.data?.items || data?.items || data || [];
 }
 
 export async function getBacktest(id: string): Promise<Backtest> {
-  const { data } = await apiClient.get(`/v2/financial/backtests/${encodeURIComponent(id)}`);
+  const data = await apiClient.get<any>(`/v2/financial/backtests/${encodeURIComponent(id)}`);
   return data?.data || data;
 }
 
 export async function createBacktest(request: CreateBacktestRequest): Promise<Backtest> {
-  const { data } = await apiClient.post('/v2/financial/backtests', request);
+  const data = await apiClient.post<any>('/v2/financial/backtests', request);
   return data?.data || data;
 }
 
@@ -305,22 +305,22 @@ export async function listAgents(params?: {
   page?: number;
   limit?: number;
 }): Promise<TradingAgent[]> {
-  const data = await apiClient.get('/v2/financial/agents', params);
+  const data = await apiClient.get<any>('/v2/financial/agents', params);
   return data?.data?.items || data?.items || data || [];
 }
 
 export async function getAgent(id: string): Promise<TradingAgent> {
-  const { data } = await apiClient.get(`/v2/financial/agents/${encodeURIComponent(id)}`);
+  const data = await apiClient.get<any>(`/v2/financial/agents/${encodeURIComponent(id)}`);
   return data?.data || data;
 }
 
 export async function createAgent(request: CreateAgentRequest): Promise<TradingAgent> {
-  const { data } = await apiClient.post('/v2/financial/agents', request);
+  const data = await apiClient.post<any>('/v2/financial/agents', request);
   return data?.data || data;
 }
 
 export async function updateAgent(id: string, request: UpdateAgentRequest): Promise<TradingAgent> {
-  const { data } = await apiClient.put(`/v2/financial/agents/${encodeURIComponent(id)}`, request);
+  const data = await apiClient.put<any>(`/v2/financial/agents/${encodeURIComponent(id)}`, request);
   return data?.data || data;
 }
 
@@ -329,27 +329,27 @@ export async function deleteAgent(id: string): Promise<void> {
 }
 
 export async function startAgent(id: string): Promise<TradingAgent> {
-  const { data } = await apiClient.post(`/v2/financial/agents/${encodeURIComponent(id)}/start`);
+  const data = await apiClient.post<any>(`/v2/financial/agents/${encodeURIComponent(id)}/start`, {});
   return data?.data || data;
 }
 
 export async function stopAgent(id: string): Promise<TradingAgent> {
-  const { data } = await apiClient.post(`/v2/financial/agents/${encodeURIComponent(id)}/stop`);
+  const data = await apiClient.post<any>(`/v2/financial/agents/${encodeURIComponent(id)}/stop`, {});
   return data?.data || data;
 }
 
 export async function pauseAgent(id: string): Promise<TradingAgent> {
-  const { data } = await apiClient.post(`/v2/financial/agents/${encodeURIComponent(id)}/pause`);
+  const data = await apiClient.post<any>(`/v2/financial/agents/${encodeURIComponent(id)}/pause`, {});
   return data?.data || data;
 }
 
 export async function getAgentPositions(id: string): Promise<Position[]> {
-  const { data } = await apiClient.get(`/v2/financial/agents/${encodeURIComponent(id)}/positions`);
+  const data = await apiClient.get<any>(`/v2/financial/agents/${encodeURIComponent(id)}/positions`);
   return data?.data?.items || data?.items || data || [];
 }
 
 export async function closePosition(agentId: string, positionId: string): Promise<void> {
-  await apiClient.post(`/v2/financial/agents/${encodeURIComponent(agentId)}/positions/${encodeURIComponent(positionId)}/close`);
+  await apiClient.post<any>(`/v2/financial/agents/${encodeURIComponent(agentId)}/positions/${encodeURIComponent(positionId)}/close`, {});
 }
 
 // ===== 实时监控 =====
@@ -393,14 +393,14 @@ export interface TradeHistory {
 }
 
 export async function getMarketData(symbols?: string[]): Promise<MarketData[]> {
-  const { data } = await apiClient.get('/v2/financial/market/data', {
+  const data = await apiClient.get<any>('/v2/financial/market/data', {
     params: symbols ? { symbols: symbols.join(',') } : undefined
   });
   return data?.data?.items || data?.items || data || [];
 }
 
 export async function getPortfolioSummary(): Promise<PortfolioSummary> {
-  const { data } = await apiClient.get('/v2/financial/portfolio/summary');
+  const data = await apiClient.get<any>('/v2/financial/portfolio/summary');
   return data?.data || data;
 }
 
@@ -412,7 +412,7 @@ export async function getTradeHistory(params?: {
   page?: number;
   limit?: number;
 }): Promise<TradeHistory[]> {
-  const data = await apiClient.get('/v2/financial/trades', params);
+  const data = await apiClient.get<any>('/v2/financial/trades', params);
   return data?.data?.items || data?.items || data || [];
 }
 
@@ -430,11 +430,11 @@ export interface StrategyTemplate {
 }
 
 export async function listStrategyTemplates(): Promise<StrategyTemplate[]> {
-  const { data } = await apiClient.get('/v2/financial/strategies/templates');
+  const data = await apiClient.get<any>('/v2/financial/strategies/templates');
   return data?.data?.items || data?.items || data || [];
 }
 
 export async function applyTemplate(templateId: string, overrides?: Partial<StrategyConfig>): Promise<QuantStrategy> {
-  const { data } = await apiClient.post(`/v2/financial/strategies/templates/${encodeURIComponent(templateId)}/apply`, { overrides });
+  const data = await apiClient.post<any>(`/v2/financial/strategies/templates/${encodeURIComponent(templateId)}/apply`, { overrides });
   return data?.data || data;
 }
