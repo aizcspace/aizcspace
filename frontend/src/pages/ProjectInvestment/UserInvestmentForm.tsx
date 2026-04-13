@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { useWalletAuth } from '@/hooks/useWalletAuth'
+import { useWallet } from '@/hooks/useWallet'
 import { CheckCircle, Info, TrendingUp } from 'lucide-react'
 import { useTokenPrice, useInvestmentValue, useCurrencyFormatter } from '@/hooks/useExchangeRate'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -32,7 +32,7 @@ export function UserInvestmentForm({
   tokenSymbol,
   currentRound,
 }: UserInvestmentFormProps) {
-  const { address, signTransaction } = useWalletAuth()
+  const { address, signAndSubmitTransaction } = useWallet()
   const [investToken, setInvestToken] = useState<InvestToken>('AIT')
   const [amount, setAmount] = useState('')
   const [isLoading, setIsLoading] = useState(false)
@@ -71,14 +71,15 @@ export function UserInvestmentForm({
         ? 'user_invest_ait'
         : 'user_invest_aizc'
 
-      const tx = await signTransaction({
+      const tx = await signAndSubmitTransaction({
+        type: 'entry_function_payload',
         function: `${import.meta.env.VITE_CONTRACT_ADDRESS}::project_investment::${contractFunction}`,
         type_arguments: [],
         arguments: [
           projectId,
           Math.floor(parseFloat(amount) * 1e8), // 转换为最小单位
         ],
-      })
+      } as any)
 
       // 2. 调用后端 API
       const response = await fetch(`/api/v1/projects/${projectId}/invest/user`, {

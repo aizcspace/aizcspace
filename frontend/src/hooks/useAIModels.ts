@@ -1,11 +1,11 @@
 // AI Models Hooks with TanStack Query
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { aiModelsApi } from '@/services/api';
+import type { AIModel } from '@/types/api';
 import type {
-  AIModel,
   ChatCompletionRequest,
   ChatCompletionResponse,
-} from '@/types/api';
+} from '@/services/api/bifrost';
 
 // Query keys
 export const aiModelsKeys = {

@@ -37,57 +37,57 @@ export interface ApiKeyListResponse {
 
 export const apiKeysService = {
   list: async (params?: any) => {
-    const { data } = await apiClient.get('/v2/api-keys', params);
+    const data = await apiClient.get<any>('/v2/api-keys', params);
     return data;
   },
 
   getStats: async () => {
-    const { data } = await apiClient.get('/v2/api-keys/stats');
+    const data = await apiClient.get<any>('/v2/api-keys/stats');
     return data;
   },
 
   create: async (params: any) => {
-    const { data } = await apiClient.post('/v2/api-keys', params);
+    const data = await apiClient.post<any>('/v2/api-keys', params);
     return data;
   },
 
   getById: async (keyId: string) => {
-    const { data } = await apiClient.get(`/v2/api-keys/${keyId}`);
+    const data = await apiClient.get<any>(`/v2/api-keys/${keyId}`);
     return data;
   },
 
   getUsage: async (keyId: string, params?: any) => {
-    const { data } = await apiClient.get(`/v2/api-keys/${keyId}/usage`, params);
+    const data = await apiClient.get<any>(`/v2/api-keys/${keyId}/usage`, params);
     return data;
   },
 
   revoke: async (keyId: string) => {
-    const { data } = await apiClient.post(`/v2/api-keys/${keyId}/revoke`);
+    const data = await apiClient.post<any>(`/v2/api-keys/${keyId}/revoke`, {});
     return data;
   },
 
   delete: async (keyId: string) => {
-    const { data } = await apiClient.delete(`/v2/api-keys/${keyId}`);
+    const data = await apiClient.delete<any>(`/v2/api-keys/${keyId}`);
     return data;
   },
 
   update: async (keyId: string, params: any) => {
-    const { data } = await apiClient.put(`/v2/api-keys/${keyId}`, params);
+    const data = await apiClient.put<any>(`/v2/api-keys/${keyId}`, params);
     return data;
   },
 
   regenerate: async (keyId: string) => {
-    const { data } = await apiClient.post(`/v2/api-keys/${keyId}/regenerate`);
+    const data = await apiClient.post<any>(`/v2/api-keys/${keyId}/regenerate`, {});
     return data;
   },
 
   deleteBatch: async (keyIds: string[]) => {
-    const { data } = await apiClient.post('/v2/api-keys/batch-delete', { key_ids: keyIds });
+    const data = await apiClient.post<any>('/v2/api-keys/batch-delete', { key_ids: keyIds });
     return data;
   },
 
   revokeBatch: async (keyIds: string[]) => {
-    const { data } = await apiClient.post('/v2/api-keys/batch-revoke', { key_ids: keyIds });
+    const data = await apiClient.post<any>('/v2/api-keys/batch-revoke', { key_ids: keyIds });
     return data;
   },
 };

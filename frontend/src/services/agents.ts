@@ -45,7 +45,7 @@ export interface UpdateAgentRequest {
  */
 export async function listAgents(projectId?: string): Promise<Agent[]> {
   const params = projectId ? { project_id: projectId } : {};
-  const data = await apiClient.get<{ agents: Agent[] }>('/v2/agents', params);
+  const { data } = await apiClient.get<{ agents: Agent[] }>('/v2/agents', params);
   return data.agents || [];
 }
 

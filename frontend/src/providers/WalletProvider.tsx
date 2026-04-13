@@ -36,19 +36,20 @@ export function WalletProvider({ children }: WalletProviderProps) {
       ? NetworkName.Testnet
       : NetworkName.Devnet;
 
+  const Provider = AptosWalletAdapterProvider as any;
   return (
-    <AptosWalletAdapterProvider
+    <Provider
       plugins={wallets}
       autoConnect={true}
       dappConfig={{
-        network: networkName,
+        network: networkName as any,
       }}
-      onError={(error) => {
+      onError={(error: any) => {
         console.error('Wallet adapter error:', error);
       }}
     >
       {children}
-    </AptosWalletAdapterProvider>
+    </Provider>
   );
 }
 

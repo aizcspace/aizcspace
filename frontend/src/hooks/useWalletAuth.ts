@@ -326,7 +326,7 @@ export function useWalletAuth() {
       if (provider === 'coinbase') {
         connector = coinbaseWallet({
           appName: 'AI Innovation Hub',
-          preference: 'eoaOnly'
+          preference: { options: 'eoaOnly' }
         });
       }
 
@@ -427,7 +427,7 @@ export function useWalletAuth() {
       // 签名消息
       let signature: string;
       try {
-        const signResult = await signMessage(config, { message: nonce.message });
+        const signResult = await signMessage(config, { account: address as `0x${string}`, message: nonce.message });
         signature = typeof signResult === 'string' ? signResult : (signResult as any)?.raw || (signResult as any)?.signature || String(signResult);
         console.log(`✍️ 签名成功: ${signature.slice(0, 10)}...`);
       } catch (signError: any) {
@@ -441,7 +441,7 @@ export function useWalletAuth() {
               method: 'wallet_requestPermissions',
               params: [{ eth_accounts: {} }]
             });
-            const retryResult = await signMessage(config, { message: nonce.message });
+            const retryResult = await signMessage(config, { account: address as `0x${string}`, message: nonce.message });
             signature = typeof retryResult === 'string' ? retryResult : (retryResult as any)?.raw || (retryResult as any)?.signature || String(retryResult);
             console.log(`✍️ 签名成功(重试): ${signature.slice(0, 10)}...`);
           } catch (retryErr: any) {
@@ -478,7 +478,7 @@ export function useWalletAuth() {
           const fresh = await apiClient.walletNonce(address, currentChainId);
           let retrySig: string;
           try {
-            const retryResult = await signMessage(config, { message: fresh.message });
+            const retryResult = await signMessage(config, { account: address as `0x${string}`, message: fresh.message });
             retrySig = typeof retryResult === 'string' ? retryResult : (retryResult as any)?.raw || (retryResult as any)?.signature || String(retryResult);
           } catch (retrySignErr: any) {
             if (retrySignErr?.code === 4001 || String(retrySignErr?.message || '').includes('User rejected')) {

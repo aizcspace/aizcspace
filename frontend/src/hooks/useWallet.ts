@@ -41,15 +41,13 @@ export interface UseWalletReturn {
 export function useWallet(): UseWalletReturn {
   const {
     connected,
-    connecting,
-    disconnecting,
     account,
     wallet,
     connect: connectWallet,
     disconnect: disconnectWallet,
     signAndSubmitTransaction: signAndSubmit,
     signMessage: sign,
-  } = useAptosWallet();
+  } = useAptosWallet() as any;
 
   const { toast } = useToast();
 
@@ -57,8 +55,8 @@ export function useWallet(): UseWalletReturn {
   // 计算属性
   // ================================================================
 
-  const address = account?.address || null;
-  const publicKey = account?.publicKey || null;
+  const address = (account?.address as any)?.toString() || null;
+  const publicKey = (account?.publicKey as any)?.toString() || null;
   const walletName = wallet?.name || null;
   const formattedAddress = address ? formatAddress(address) : '';
 
@@ -68,7 +66,7 @@ export function useWallet(): UseWalletReturn {
 
   const connect = async (): Promise<void> => {
     try {
-      await connectWallet();
+      await (connectWallet as any)();
       toast({
         title: '钱包已连接',
         description: `已连接到 ${walletName || '钱包'}`,
@@ -178,7 +176,7 @@ export function useWallet(): UseWalletReturn {
         nonce: Date.now().toString(),
       });
 
-      return { signature: result.signature || '' };
+      return { signature: (result.signature as any)?.toString() || '' };
     } catch (error) {
       console.error('Message signing failed:', error);
       toast({
@@ -201,7 +199,7 @@ export function useWallet(): UseWalletReturn {
 
     try {
       // 获取 APT 余额
-      const resources = await aptosClient.getAccountResources({
+      const resources = await (aptosClient as any).getAccountResources({
         accountAddress: address,
       });
 
@@ -231,7 +229,7 @@ export function useWallet(): UseWalletReturn {
     }
 
     try {
-      return await aptosClient.getAccountResources({
+      return await (aptosClient as any).getAccountResources({
         accountAddress: address,
       });
     } catch (error) {
@@ -247,8 +245,8 @@ export function useWallet(): UseWalletReturn {
   return {
     // 状态
     connected,
-    connecting,
-    disconnecting,
+    connecting: false,
+    disconnecting: false,
     address,
     publicKey,
     walletName,

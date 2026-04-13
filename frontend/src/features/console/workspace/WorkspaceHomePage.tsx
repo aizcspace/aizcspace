@@ -198,9 +198,9 @@ export default function WorkspaceHomePage() {
 
   // AI Agents 状态
   const [agents, setAgents] = useState<Agent[]>([
-    { id: '1', name: 'Code Review Assistant', description: 'AI代码审查助手', status: 'online', type: 'code', model: 'deepseek-v3', color: 'from-blue-500 to-cyan-500' },
-    { id: '2', name: 'Documentation Writer', description: '文档生成助手', status: 'online', type: 'automation', model: 'claude-sonnet', color: 'from-purple-500 to-pink-500' },
-    { id: '3', name: 'Bug Finder', description: 'Bug检测助手', status: 'offline', type: 'analysis', model: 'gpt-4', color: 'from-orange-500 to-red-500' },
+    { id: '1', name: 'Code Review Assistant', description: 'AI代码审查助手', status: 'online', type: 'code', model: 'deepseek-v3', color: 'from-blue-500 to-cyan-500', capabilities: [] },
+    { id: '2', name: 'Documentation Writer', description: '文档生成助手', status: 'online', type: 'automation', model: 'claude-sonnet', color: 'from-purple-500 to-pink-500', capabilities: [] },
+    { id: '3', name: 'Bug Finder', description: 'Bug检测助手', status: 'offline', type: 'analysis', model: 'gpt-4', color: 'from-orange-500 to-red-500', capabilities: [] },
   ]);
 
   // 工作流状态

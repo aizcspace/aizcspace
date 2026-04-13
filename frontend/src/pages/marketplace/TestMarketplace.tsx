@@ -27,9 +27,9 @@ export default function TestMarketplace() {
         marketplaceApi.getTags(),
       ]);
 
-      setResources(resourcesRes.resources || []);
-      setCategories(categoriesRes.data || []);
-      setTags(tagsRes.data || []);
+      setResources((resourcesRes as any).resources || []);
+      setCategories(categoriesRes || []);
+      setTags(tagsRes || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载失败');
     } finally {
@@ -59,7 +59,7 @@ export default function TestMarketplace() {
     try {
       setLoading(true);
       const result = await marketplaceApi.getTrending();
-      setResources(result.data || []);
+      setResources((result as any).data || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载失败');
     } finally {
@@ -71,7 +71,7 @@ export default function TestMarketplace() {
     try {
       setLoading(true);
       const result = await marketplaceApi.getNewArrivals();
-      setResources(result.data || []);
+      setResources((result as any).data || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载失败');
     } finally {
@@ -83,7 +83,7 @@ export default function TestMarketplace() {
     try {
       setLoading(true);
       const result = await marketplaceApi.getFeatured();
-      setResources(result.data || []);
+      setResources((result as any).data || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载失败');
     } finally {

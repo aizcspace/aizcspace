@@ -4,7 +4,7 @@ import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { Button } from '@/components/ui/button'
 import { Wallet, TrendingUp, Coins, ArrowRight } from 'lucide-react'
-import { useWalletAuth } from '@/hooks/useWalletAuth'
+import { useWallet } from '@/hooks/useWallet'
 
 interface TokenAllocation {
   token_symbol: string
@@ -26,7 +26,7 @@ interface Investment {
 }
 
 export function MyInvestments() {
-  const { address } = useWalletAuth()
+  const { address } = useWallet()
 
   const { data, isLoading } = useQuery({
     queryKey: ['user-investments', address],

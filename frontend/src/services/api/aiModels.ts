@@ -1,11 +1,11 @@
 // AI Models API Service
 // Uses Bifrost AI Gateway for unified model access
 import bifrostApi from './bifrost';
+import type { AIModel } from '@/types/api';
 import type {
-  AIModel,
   ChatCompletionRequest,
   ChatCompletionResponse,
-} from '@/types/api';
+} from './bifrost';
 
 export interface ListModelsResponse {
   data: AIModel[];

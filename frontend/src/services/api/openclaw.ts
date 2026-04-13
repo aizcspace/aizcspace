@@ -215,7 +215,7 @@ export const openclawApi = {
     apiClient.post<OpenClawPlugin>('/openclaw/plugins/register', data),
 
   connectPlugin: (pluginId: string) =>
-    apiClient.post<void>(`/openclaw/plugins/${pluginId}/connect`),
+    apiClient.post<void>(`/openclaw/plugins/${pluginId}/connect`, {}),
 
   disconnectPlugin: (pluginId: string, reason?: string) =>
     apiClient.post<void>(`/openclaw/plugins/${pluginId}/disconnect`, { reason }),
@@ -241,7 +241,7 @@ export const openclawApi = {
     apiClient.get<Task>(`/openclaw/tasks/${taskId}`),
 
   cancelTask: (taskId: string) =>
-    apiClient.post<void>(`/openclaw/tasks/${taskId}/cancel`),
+    apiClient.post<void>(`/openclaw/tasks/${taskId}/cancel`, {}),
 
   submitTaskResult: (taskId: string, data: SubmitTaskResultRequest) =>
     apiClient.post<void>(`/openclaw/tasks/${taskId}/result`, data),
@@ -254,27 +254,5 @@ export const openclawApi = {
     apiClient.get<DiscoverPluginsResponse>('/openclaw/discovery/plugins', { task_type: taskType }),
 };
 
-// Type exports
-export type {
-  OpenClawPlugin,
-  PluginCapabilities,
-  PluginResources,
-  PluginConfig,
-  PluginStats,
-  Task,
-  TaskResult,
-  TaskMetrics,
-  TaskRequirements,
-  ResourceUsage,
-  RegisterPluginRequest,
-  SubmitTaskRequest,
-  SubmitTaskResultRequest,
-  HeartbeatRequest,
-  PluginFilter,
-  TaskFilter,
-  ListPluginsResponse,
-  ListTasksResponse,
-  DiscoverPluginsResponse,
-};
 
 export default openclawApi;

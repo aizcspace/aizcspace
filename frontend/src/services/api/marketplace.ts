@@ -347,17 +347,17 @@ export const marketplaceApi = {
     apiClient.get<ResourceVersion>(`/marketplace/versions/${versionId}`),
 
   publishVersion: (versionId: string) =>
-    apiClient.post<void>(`/marketplace/versions/${versionId}/publish`),
+    apiClient.post<void>(`/marketplace/versions/${versionId}/publish`, {}),
 
   deprecateVersion: (versionId: string, reason?: string) =>
     apiClient.post<void>(`/marketplace/versions/${versionId}/deprecate`, { reason }),
 
   // Statistics
   incrementViews: (id: string) =>
-    apiClient.post<void>(`/marketplace/resources/${id}/views`),
+    apiClient.post<void>(`/marketplace/resources/${id}/views`, {}),
 
   incrementDownloads: (id: string) =>
-    apiClient.post<void>(`/marketplace/resources/${id}/downloads`),
+    apiClient.post<void>(`/marketplace/resources/${id}/downloads`, {}),
 
   // Security
   scanResource: (id: string, content: string) =>
@@ -382,27 +382,5 @@ export const marketplaceApi = {
     ),
 };
 
-// Type exports
-export type {
-  Resource,
-  Review,
-  ResourceVersion,
-  SearchFilters,
-  SearchResult,
-  ReviewSummary,
-  PurchaseResult,
-  CreateResourceRequest,
-  UpdateResourceRequest,
-  SubmitReviewRequest,
-  CreateVersionRequest,
-  SecurityReport,
-  CodeScanResult,
-  CodeFinding,
-  DependencyScanResult,
-  VulnerabilityFinding,
-  SecretScanResult,
-  SecretFinding,
-  ScanResourceRequest,
-};
 
 export default marketplaceApi;

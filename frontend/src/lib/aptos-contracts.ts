@@ -15,9 +15,9 @@ export const AIZC_ADMIN_ADDRESS = (import.meta as any).env?.VITE_AIZC_ADMIN_ADDR
 export const FEE_ADMIN_ADDRESS = (import.meta as any).env?.VITE_FEE_ADMIN_ADDRESS || '0x5bea7869d14f242ebc1e6abd60bf3dd60ba10771cf253c3daa5fb6c2fb4a605b';
 
 // 代币类型
-export const AIT_TOKEN_TYPE = `${AIZC_ADMIN_ADDRESS}::ai_token::AIToken`;
-export const AIZC_TOKEN_TYPE = `${AIZC_ADMIN_ADDRESS}::aizc_token::AIZCCoin`;
-export const POWER_TOKEN_TYPE = `${AIZC_ADMIN_ADDRESS}::power_token::PowerToken`;
+export const AIT_TOKEN_TYPE = `${AIZC_ADMIN_ADDRESS}::ai_token::AIToken` as `${string}::${string}::${string}`;
+export const AIZC_TOKEN_TYPE = `${AIZC_ADMIN_ADDRESS}::aizc_token::AIZCCoin` as `${string}::${string}::${string}`;
+export const POWER_TOKEN_TYPE = `${AIZC_ADMIN_ADDRESS}::power_token::PowerToken` as `${string}::${string}::${string}`;
 
 // 初始化 Aptos 客户端
 let aptosConfig: AptosConfig;
@@ -255,7 +255,7 @@ export class ContractUtils {
     try {
       await aptosClient.getAccountCoinAmount({
         accountAddress: address,
-        coinType: tokenType
+        coinType: tokenType as `${string}::${string}::${string}`
       });
       return true;
     } catch (error) {
