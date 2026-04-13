@@ -36,6 +36,8 @@ import (
 	"gaas-platform/backend/internal/aizc/learning"
 	"gaas-platform/backend/internal/aizc/model"
 	"gaas-platform/backend/internal/aizc/pod"
+	"gaas-platform/backend/internal/aizc/session"
+	"gaas-platform/backend/internal/aizc/stream"
 	"gaas-platform/backend/internal/aizc/task"
 	"gaas-platform/backend/internal/aizc/types"
 	"gaas-platform/backend/internal/insights"
@@ -58,6 +60,8 @@ type Module struct {
 	monitor           *pod.Monitor
 	taskQueue         task.Queue
 	daemonRegistry    daemon.Registry
+	sessionManager    session.Manager
+	streamReporter    stream.Reporter
 }
 
 // NewModule creates a new AIZC module
@@ -106,6 +110,10 @@ func NewModule(db *gorm.DB) (*Module, error) {
 	taskQueue := task.NewGormQueue(db)
 	daemonRegistry := daemon.NewGormRegistry(db)
 
+	// Initialize session manager and stream reporter
+	sessionManager := session.NewGormManager(db)
+	streamReporter := stream.NewHubReporter(nil, taskQueue)
+
 	module := &Module{
 		db:                db,
 		podManager:        podManager,
@@ -119,6 +127,8 @@ func NewModule(db *gorm.DB) (*Module, error) {
 		monitor:           monitor,
 		taskQueue:         taskQueue,
 		daemonRegistry:    daemonRegistry,
+		sessionManager:    sessionManager,
+		streamReporter:    streamReporter,
 	}
 
 	// Auto-migrate database tables
@@ -136,7 +146,7 @@ func (m *Module) migrate() error {
 		return fmt.Errorf("failed to migrate database tables: %w", err)
 	}
 	// Auto-migrate Task Queue and Daemon models
-	if err := m.db.AutoMigrate(&model.Task{}, &model.TaskMessage{}, &model.Daemon{}); err != nil {
+	if err := m.db.AutoMigrate(&model.Task{}, &model.TaskMessage{}, &model.Daemon{}, &model.SessionCheckpoint{}); err != nil {
 		return fmt.Errorf("failed to migrate task/daemon tables: %w", err)
 	}
 	// Auto-migrate insights models
@@ -148,7 +158,7 @@ func (m *Module) migrate() error {
 
 // RegisterRoutes registers module routes using the new handler
 func (m *Module) RegisterRoutes(router *gin.RouterGroup) {
-	handler := api.NewHandler(m, m.podManager)
+	handler := api.NewHandler(m, m.podManager, m.sessionManager, m.streamReporter)
 	handler.RegisterRoutes(router)
 }
 
@@ -314,6 +324,16 @@ func (m *Module) GetTaskQueue() task.Queue {
 // GetDaemonRegistry returns the daemon registry
 func (m *Module) GetDaemonRegistry() daemon.Registry {
 	return m.daemonRegistry
+}
+
+// GetSessionManager returns the session manager
+func (m *Module) GetSessionManager() session.Manager {
+	return m.sessionManager
+}
+
+// GetStreamReporter returns the stream reporter
+func (m *Module) GetStreamReporter() stream.Reporter {
+	return m.streamReporter
 }
 
 // Helper functions

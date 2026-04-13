@@ -34,15 +34,23 @@ type HealthCheckerInterface interface {
 
 // Handler handles HTTP requests for AIZC module
 type Handler struct {
-	module     ModuleInterface
-	podManager *pod.Manager
+	module         ModuleInterface
+	podManager     *pod.Manager
+	taskQueue      task.Queue
+	daemonRegistry daemon.Registry
+	sessionManager session.Manager
+	streamReporter stream.Reporter
 }
 
 // NewHandler creates a new Handler
-func NewHandler(module ModuleInterface, podManager *pod.Manager) *Handler {
+func NewHandler(module ModuleInterface, podManager *pod.Manager, sessMgr session.Manager, reporter stream.Reporter) *Handler {
 	return &Handler{
-		module:     module,
-		podManager: podManager,
+		module:         module,
+		podManager:     podManager,
+		taskQueue:      module.GetTaskQueue(),
+		daemonRegistry: module.GetDaemonRegistry(),
+		sessionManager: sessMgr,
+		streamReporter: reporter,
 	}
 }
 
@@ -65,7 +73,23 @@ func (h *Handler) RegisterRoutes(r *gin.RouterGroup) {
 		{
 			tasks.POST("", h.executeTask)
 			tasks.POST("/stream", h.executeTaskStream)
+			tasks.POST("/claim", h.claimTask)
+			tasks.POST("/:id/complete", h.completeTask)
+			tasks.POST("/:id/fail", h.failTask)
 		}
+
+		// Daemon routes
+		daemons := aizc.Group("/daemons")
+		{
+			daemons.POST("/register", h.registerDaemon)
+			daemons.POST("/:id/heartbeat", h.daemonHeartbeat)
+		}
+
+		// Stream reporting
+		aizc.POST("/stream/batch", h.reportStreamBatch)
+
+		// Session resume
+		aizc.POST("/sessions/:id/resume", h.resumeSession)
 
 		// Health routes
 		aizc.GET("/health", h.healthCheck)
@@ -231,4 +255,148 @@ func (h *Handler) checkUserPodHealth(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, status)
+}
+
+// registerDaemon handles POST /api/v1/aizc/daemons/register
+func (h *Handler) registerDaemon(c *gin.Context) {
+	var req struct {
+		ID           string   `json:"id"`
+		Hostname     string   `json:"hostname"`
+		OS           string   `json:"os"`
+		Version      string   `json:"version"`
+		Capabilities []string `json:"capabilities"`
+		Workdir      string   `json:"workdir"`
+		Status       string   `json:"status"`
+		IP           string   `json:"ip"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	userID := c.GetString("userID")
+	if userID == "" {
+		userID = c.GetHeader("X-User-ID")
+	}
+	if userID == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+
+	info := &daemon.Info{
+		ID:           req.ID,
+		UserID:       userID,
+		Hostname:     req.Hostname,
+		OS:           req.OS,
+		Version:      req.Version,
+		Capabilities: req.Capabilities,
+		Workdir:      req.Workdir,
+		Status:       req.Status,
+		IP:           req.IP,
+	}
+	if info.Status == "" {
+		info.Status = "online"
+	}
+
+	if err := h.daemonRegistry.Register(c.Request.Context(), info); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"daemon_id": info.ID, "status": "registered"})
+}
+
+// daemonHeartbeat handles POST /api/v1/aizc/daemons/:id/heartbeat
+func (h *Handler) daemonHeartbeat(c *gin.Context) {
+	daemonID := c.Param("id")
+	if err := h.daemonRegistry.Heartbeat(c.Request.Context(), daemonID); err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "ok"})
+}
+
+// claimTask handles POST /api/v1/aizc/tasks/claim
+func (h *Handler) claimTask(c *gin.Context) {
+	var req struct {
+		DaemonID string `json:"daemon_id"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	t, err := h.taskQueue.ClaimTask(c.Request.Context(), req.DaemonID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	if t == nil {
+		c.Status(http.StatusNoContent)
+		return
+	}
+	c.JSON(http.StatusOK, t)
+}
+
+// completeTask handles POST /api/v1/aizc/tasks/:id/complete
+func (h *Handler) completeTask(c *gin.Context) {
+	taskID := c.Param("id")
+	var result task.TaskResult
+	if err := c.ShouldBindJSON(&result); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	if err := h.taskQueue.CompleteTask(c.Request.Context(), taskID, &result); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "completed"})
+}
+
+// failTask handles POST /api/v1/aizc/tasks/:id/fail
+func (h *Handler) failTask(c *gin.Context) {
+	taskID := c.Param("id")
+	var req struct {
+		ErrorMsg string `json:"error_msg"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	if err := h.taskQueue.FailTask(c.Request.Context(), taskID, req.ErrorMsg); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "failed"})
+}
+
+// reportStreamBatch handles POST /api/v1/aizc/stream/batch
+func (h *Handler) reportStreamBatch(c *gin.Context) {
+	var batch stream.Batch
+	if err := c.ShouldBindJSON(&batch); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	if err := h.streamReporter.ReportBatch(&batch); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "received"})
+}
+
+// resumeSession handles POST /api/v1/aizc/sessions/:id/resume
+func (h *Handler) resumeSession(c *gin.Context) {
+	sessionID := c.Param("id")
+	var req struct {
+		DaemonID string `json:"daemon_id"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	state, err := h.sessionManager.ResumeSession(c.Request.Context(), sessionID, req.DaemonID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, state)
 }

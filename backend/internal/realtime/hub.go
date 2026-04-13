@@ -1,7 +1,6 @@
 package realtime
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"sync"
@@ -9,7 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
-	"golang.org/x/exp/slog"
+	"log/slog"
 )
 
 var upgrader = websocket.Upgrader{
