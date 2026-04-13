@@ -11,8 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"gaas-platform/backend/pkg/errors"
-	"gaas-platform/backend/pkg/logger"
+	"log/slog"
 
 	"github.com/redis/go-redis/v9"
 )
@@ -80,7 +79,7 @@ func (r *Router) RegisterMinerPod(pod *MinerPod) error {
 	data, _ := json.Marshal(pod)
 	key := fmt.Sprintf("miner:pod:%s", pod.MinerID)
 	if err := r.redis.Set(ctx, key, data, 5*time.Minute).Err(); err != nil {
-		logger.Warn(ctx, "failed to cache miner pod", "miner_id", pod.MinerID, "error", err)
+		slog.WarnContext(ctx, "failed to cache miner pod", "miner_id", pod.MinerID, "error", err)
 	}
 
 	return nil
@@ -124,7 +123,7 @@ func (r *Router) GetMinerPod(minerID string) (*MinerPod, error) {
 		}
 	}
 
-	return nil, errors.NewNotFound(fmt.Sprintf("miner pod not found: %s", minerID))
+	return nil, fmt.Errorf("miner pod not found: %s", minerID)
 }
 
 // RouteRequest routes a request to a specific miner's pod
@@ -137,13 +136,13 @@ func (r *Router) RouteRequest(ctx context.Context, minerID string, req *http.Req
 
 	// Check if miner is online
 	if pod.Status != "online" {
-		return errors.NewServiceUnavailable(fmt.Sprintf("miner %s is %s", minerID, pod.Status))
+		return fmt.Errorf("miner %s is %s: service unavailable", minerID, pod.Status)
 	}
 
 	// Parse target URL
 	target, err := url.Parse(pod.Endpoint)
 	if err != nil {
-		return errors.NewInternal(fmt.Sprintf("invalid miner endpoint: %v", err))
+		return fmt.Errorf("invalid miner endpoint: %w", err)
 	}
 
 	// Create reverse proxy
@@ -165,7 +164,7 @@ func (r *Router) RouteRequest(ctx context.Context, minerID string, req *http.Req
 	// Update request host
 	req.Host = target.Host
 
-	logger.Info(ctx, "routing to miner pod",
+	slog.InfoContext(ctx, "routing to miner pod",
 		"miner_id", minerID,
 		"endpoint", pod.Endpoint,
 		"path", req.URL.Path,

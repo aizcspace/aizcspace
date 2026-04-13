@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"gaas-platform/backend/pkg/logger"
+	"log/slog"
 )
 
 // HealthChecker monitors miner pod health
@@ -73,7 +73,7 @@ func (hc *HealthChecker) checkAll() {
 
 	miners, err := hc.router.ListActiveMiners()
 	if err != nil {
-		logger.Error(context.Background(), "failed to list miners for health check", "error", err)
+		slog.ErrorContext(context.Background(), "failed to list miners for health check", "error", err)
 		return
 	}
 
@@ -93,7 +93,7 @@ func (hc *HealthChecker) checkMiner(minerID string) {
 
 	status, err := hc.router.CheckMinerHealth(minerID)
 	if err != nil {
-		logger.Warn(ctx, "health check failed for miner", "miner_id", minerID, "error", err)
+		slog.WarnContext(ctx, "health check failed for miner", "miner_id", minerID, "error", err)
 		hc.updateStatus(minerID, &HealthStatus{
 			MinerID:   minerID,
 			IsHealthy: false,

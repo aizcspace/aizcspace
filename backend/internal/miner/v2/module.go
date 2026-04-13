@@ -2,6 +2,7 @@
 package v2
 
 import (
+	"context"
 	"log/slog"
 
 	"gaas-platform/backend/internal/miner/v2/account"
@@ -31,6 +32,7 @@ type Module struct {
 	RegistryManager  *registry.Manager
 	BillingScheduler *billing.Scheduler
 	RouteConfig      *api.RouteConfig
+	SafetyController *SafetyController
 }
 
 // Config holds the miner v2 configuration
@@ -121,6 +123,9 @@ func NewModule(cfg *Config) (*Module, error) {
 	// Initialize API handler with all dependencies
 	handler := api.NewHandler(accountManager, pricingEngine, modelPricingManager, proxyPool, rewardService, cliproxyPodMgr, registryManager, billingScheduler, userProviderManager, cfg.DB, &api.Config{})
 
+	// Initialize Harness safety controller
+	safetyController := NewSafetyController(cfg.Logger)
+
 	return &Module{
 		AccountManager:   accountManager,
 		ProxyPool:        proxyPool,
@@ -130,6 +135,7 @@ func NewModule(cfg *Config) (*Module, error) {
 		APIHandler:       handler,
 		RegistryManager:  registryManager,
 		BillingScheduler: billingScheduler,
+		SafetyController: safetyController,
 		RouteConfig: &api.RouteConfig{
 			DB:         cfg.DB,
 			PodManager: minerPodMgr,
@@ -148,23 +154,32 @@ func (m *Module) RegisterRoutes(router *gin.RouterGroup) {
 
 // Start starts the miner v2 background services
 func (m *Module) Start() error {
-	// Start account health checker
-	if err := m.AccountManager.StartHealthChecker(); err != nil {
+	// OpenHarness: bootstrap safety check
+	if err := m.SafetyController.BootstrapCheck(); err != nil {
 		return err
 	}
 
-	// Start proxy pool rotation
+	// Start account health checker with safety wrapper
+	if err := m.AccountManager.StartHealthChecker(); err != nil {
+		m.SafetyController.RecordFailure(context.Background(), "account_health_check_start")
+		return err
+	}
+
+	// Start proxy pool rotation with safety wrapper
 	if err := m.ProxyPool.StartRotation(); err != nil {
+		m.SafetyController.RecordFailure(context.Background(), "proxy_pool_start")
 		return err
 	}
 
 	// Start billing scheduler
 	if m.BillingScheduler != nil {
 		if err := m.BillingScheduler.Start(); err != nil {
+			m.SafetyController.RecordFailure(context.Background(), "billing_scheduler_start")
 			return err
 		}
 	}
 
+	m.SafetyController.RecordSuccess()
 	return nil
 }
 
