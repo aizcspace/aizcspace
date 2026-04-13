@@ -168,6 +168,7 @@ export interface AIVideoJob {
   createdAt: string;
   completedAt?: string;
   credits: number;
+  error?: string;
 }
 
 // 视频编辑

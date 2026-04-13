@@ -79,26 +79,22 @@ export interface Order {
 
 // 获取交易对列表
 export async function getTradingPairs(): Promise<TradingPair[]> {
-  const { data } = await apiClient.get('/v2/trading/pairs');
-  return data;
+  return await apiClient.get<TradingPair[]>('/v2/trading/pairs');
 }
 
 // 获取交易对实时价格
 export async function getTradingPairPrice(symbol: string): Promise<TradingPair & { timestamp: string }> {
-  const { data } = await apiClient.get(`/v2/trading/pairs/${encodeURIComponent(symbol)}/price`);
-  return data;
+  return await apiClient.get<TradingPair & { timestamp: string }>(`/v2/trading/pairs/${encodeURIComponent(symbol)}/price`);
 }
 
 // 获取订单簿
 export async function getOrderBook(symbol: string): Promise<OrderBook> {
-  const { data } = await apiClient.get(`/v2/trading/pairs/${encodeURIComponent(symbol)}/orderbook`);
-  return data;
+  return await apiClient.get<OrderBook>(`/v2/trading/pairs/${encodeURIComponent(symbol)}/orderbook`);
 }
 
 // 获取持仓
 export async function getPositions(): Promise<Position[]> {
-  const { data } = await apiClient.get('/v2/trading/positions');
-  return data;
+  return await apiClient.get<Position[]>('/v2/trading/positions');
 }
 
 // 获取交易历史
@@ -106,14 +102,12 @@ export async function getTradeHistory(params?: {
   page?: number;
   per_page?: number;
 }): Promise<TradeHistoryResponse> {
-  const { data } = await apiClient.get('/v2/trading/history', params);
-  return data;
+  return await apiClient.get<TradeHistoryResponse>('/v2/trading/history', params);
 }
 
 // 创建订单
 export async function createOrder(order: CreateOrderRequest): Promise<Order> {
-  const { data } = await apiClient.post('/v2/trading/orders', order);
-  return data;
+  return await apiClient.post<Order>('/v2/trading/orders', order);
 }
 
 // 取消订单

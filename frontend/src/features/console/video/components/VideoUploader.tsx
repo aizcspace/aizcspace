@@ -144,7 +144,7 @@ export function VideoUploader({
 
       // 上传分片
       for (let i = 0; i < totalChunks; i++) {
-        if (task.status === 'paused') {
+        if ((task as any).status === 'paused') {
           await waitForResume(task);
         }
 

@@ -1,1 +1,1 @@
-export { TalentPage } from './TalentPage';
+export { default as TalentPage } from './TalentPage';

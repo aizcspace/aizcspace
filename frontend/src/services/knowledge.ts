@@ -101,6 +101,7 @@ export interface RAGResponse {
 
 export interface KnowledgeServiceOptions {
   project_id?: string;
+  collection_id?: string;
 }
 
 function buildParams(options?: KnowledgeServiceOptions): Record<string, any> {

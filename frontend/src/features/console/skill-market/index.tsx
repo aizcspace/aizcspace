@@ -1,3 +1,3 @@
-export { SkillMarketPage } from './SkillMarketPage';
-export { PublishSkillPage } from './PublishSkillPage';
-export { SkillDetailPage } from './SkillDetailPage';
+export { default as SkillMarketPage } from './SkillMarketPage';
+export { default as PublishSkillPage } from './PublishSkillPage';
+export { default as SkillDetailPage } from './SkillDetailPage';

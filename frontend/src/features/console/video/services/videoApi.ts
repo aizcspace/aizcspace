@@ -2,7 +2,7 @@
  * 视频工作台 - API服务
  */
 
-import { apiClient } from '@/services/api/client';
+import { apiClient } from '@/services/api';
 import type {
   VideoProject,
   VideoFile,

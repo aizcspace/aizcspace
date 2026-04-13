@@ -616,7 +616,7 @@ export function ProjectDetailPage() {
           agentsDemo={agentsDemo}
           flowsDemo={flowsDemo}
           data={data}
-          navigation={navigation}
+          navigate={(path: string) => navigation.push(path)}
           id={id}
         />
       </FadeIn>

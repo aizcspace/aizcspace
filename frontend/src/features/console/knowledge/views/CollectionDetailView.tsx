@@ -74,7 +74,7 @@ export default function CollectionDetailView({
       const params: any = { collection_id: collectionId };
       if (projectId) params.projectId = projectId;
 
-      const response = await apiClient.get('/v1/documents', { params });
+      const response = await apiClient.get('/v1/documents', params);
       setDocuments(response.data?.results || []);
     } catch (error) {
       toast.error(isZh ? '加载文档失败' : 'Failed to load documents');
@@ -88,7 +88,7 @@ export default function CollectionDetailView({
       const params: any = { document_id: doc.id };
       if (projectId) params.projectId = projectId;
 
-      const response = await apiClient.get('/v1/documents/content', { params });
+      const response = await apiClient.get('/v1/documents/content', params);
       setSelectedDoc({ ...doc, content: response.data?.content || '' });
     } catch (error) {
       toast.error(isZh ? '加载文档内容失败' : 'Failed to load document content');
@@ -99,9 +99,8 @@ export default function CollectionDetailView({
     if (!confirm(isZh ? '确定删除此文档？' : 'Delete this document?')) return;
 
     try {
-      await apiClient.delete(`/v1/documents/${docId}`, {
-        params: projectId ? { projectId } : {}
-      });
+      const query = projectId ? { projectId } : undefined;
+      await apiClient.request({ method: 'DELETE', url: `/v1/documents/${docId}`, params: query });
       toast.success(isZh ? '删除成功' : 'Deleted successfully');
       loadDocuments();
     } catch (error) {

@@ -1,1 +1,1 @@
-export { OrganizationPage } from './OrganizationPage';
+export { default as OrganizationPage } from './OrganizationPage';

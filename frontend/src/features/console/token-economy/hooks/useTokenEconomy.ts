@@ -5,8 +5,8 @@ import type { WalletBalance, TradingPair, MarketData, WalletStats, TradeFormData
 // TODO: Backend does not provide trading-pair / market-data / price-history endpoints yet.
 // Replace these mocks with real queries when APIs are available.
 const MOCK_TRADING_PAIRS: TradingPair[] = [
-  { symbol: 'AIZC/USDT', base: 'AIZC', quote: 'USDT', price: 2.456, change24h: -1.23, volume24h: 8901234, high: 2.512, low: 2.398 },
-  { symbol: 'AIT/USDT', base: 'AIT', quote: 'USDT', price: 0.0523, change24h: 2.45, volume24h: 15234567, high: 0.0535, low: 0.0510 },
+  { symbol: 'AIZC/USDT', base: 'AIZC', quote: 'USDT', price: 2.456, change24h: -1.23, changePercent24h: -1.23, volume24h: 8901234, high: 2.512, low: 2.398, high24h: 2.512, low24h: 2.398 },
+  { symbol: 'AIT/USDT', base: 'AIT', quote: 'USDT', price: 0.0523, change24h: 2.45, changePercent24h: 2.45, volume24h: 15234567, high: 0.0535, low: 0.0510, high24h: 0.0535, low24h: 0.0510 },
 ];
 
 const MOCK_MARKET_DATA: MarketData = {
@@ -50,7 +50,11 @@ export function useTokenEconomy() {
       const res = await apiClient.get<ApiResponse<BackendBalance[]>>('/api/v1/tokens/balances');
       const items = res.data.data || [];
       return items.map((b): WalletBalance => ({
-        [b.token_type]: b.balance,
+        symbol: b.token_type,
+        balance: b.balance,
+        usdValue: 0,
+        change24h: 0,
+        changePercent24h: 0,
       }));
     },
     staleTime: 0,

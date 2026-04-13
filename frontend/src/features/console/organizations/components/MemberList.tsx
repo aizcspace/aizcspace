@@ -81,7 +81,7 @@ function MemberItem({
       case 'dnd':
         return isZh ? '请勿打扰' : 'Do Not Disturb';
       default:
-        return member.status;
+        return (member as any).status;
     }
   };
 

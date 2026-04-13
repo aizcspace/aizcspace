@@ -5,7 +5,7 @@ const TooltipContext = React.createContext<{
   setOpen: (open: boolean) => void
 } | null>(null)
 
-const TooltipProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+const TooltipProvider: React.FC<{ children: React.ReactNode; delayDuration?: number }> = ({ children }) => {
   return <>{children}</>
 }
 
@@ -45,8 +45,8 @@ TooltipTrigger.displayName = "TooltipTrigger"
 
 const TooltipContent = React.forwardRef<
   HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ children, className, ...props }, ref) => {
+  React.HTMLAttributes<HTMLDivElement> & { side?: string }
+>(({ children, className, side, ...props }, ref) => {
   const context = React.useContext(TooltipContext)
 
   if (!context?.open) return null

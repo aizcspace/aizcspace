@@ -11,7 +11,7 @@ export interface WalletBalance {
 
 // 交易对接口
 export interface TradingPair {
-  id: string;
+  symbol: string;
   base: string;
   quote: string;
   price: number;
@@ -20,6 +20,8 @@ export interface TradingPair {
   volume24h: number;
   high24h: number;
   low24h: number;
+  high?: number;
+  low?: number;
 }
 
 // 价格数据点接口
@@ -83,22 +85,43 @@ export interface TradeFormData {
   total: string;
 }
 
+// 持仓接口
+export interface Position {
+  id: string;
+  pair: string;
+  side: 'long' | 'short';
+  size: number;
+  entryPrice: number;
+  currentPrice: number;
+  pnl: number;
+  pnlPercent: number;
+  margin: number;
+  leverage: number;
+  status: 'open' | 'closed';
+}
+
 // 钱包统计接口
 export interface WalletStats {
   totalValue: number;
-  totalValueChange24h: number;
-  totalValueChangePercent24h: number;
-  topGainer: WalletBalance;
-  topLoser: WalletBalance;
+  totalPnl: number;
+  totalPnlPercent: number;
+  availableBalance: number;
+  marginUsed: number;
+  marginAvailable: number;
+  totalValueChange24h?: number;
+  totalValueChangePercent24h?: number;
+  topGainer?: WalletBalance;
+  topLoser?: WalletBalance;
 }
 
 // 市场数据接口
 export interface MarketData {
-  pairs: TradingPair[];
-  topGainers: TradingPair[];
-  topLosers: TradingPair[];
-  totalVolume24h: number;
-  marketCap: number;
+  pairs?: TradingPair[];
+  topGainers?: TradingPair[];
+  topLosers?: TradingPair[];
+  totalVolume24h?: number;
+  marketCap?: number;
+  [pair: string]: any;
 }
 
 

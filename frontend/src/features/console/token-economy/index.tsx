@@ -1,2 +1,2 @@
-export { TokenEconomyPage } from './TokenEconomyPage';
-export { TokenMarketPage } from './TokenMarketPage';
+export { default as TokenEconomyPage } from './TokenEconomyPage';
+export { default as TokenMarketPage } from './TokenMarketPage';

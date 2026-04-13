@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
+import { ToastAction } from '@/components/ui/toast';
 import { useWallet } from '@/hooks/useWallet';
 import { linearVestingService } from '@/services/linearVestingService-real';
 import type { VestingInfo } from '@/services/linearVestingService-real';
@@ -86,10 +87,11 @@ export function EarlyExitDialog({ vesting, onSuccess }: EarlyExitDialogProps) {
       toast({
         title: '提前退出成功',
         description: `已领取 ${result.claimedAmount.toLocaleString()} 代币`,
-        action: {
-          label: '查看交易',
-          onClick: () => window.open(getExplorerUrl('transaction', result.txHash), '_blank'),
-        },
+        action: (
+          <ToastAction altText="查看交易" onClick={() => window.open(getExplorerUrl('transaction', result.txHash), '_blank')}>
+            查看交易
+          </ToastAction>
+        ),
       });
 
       // 同步到后端（记录退出原因）

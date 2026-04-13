@@ -19,8 +19,11 @@ Collapsible.displayName = "Collapsible"
 
 const CollapsibleTrigger = React.forwardRef<
   HTMLButtonElement,
-  React.ButtonHTMLAttributes<HTMLButtonElement>
->(({ className, children, ...props }, ref) => {
+  React.ButtonHTMLAttributes<HTMLButtonElement> & { asChild?: boolean }
+>(({ className, children, asChild, ...props }, ref) => {
+  if (asChild) {
+    return <>{children}</>;
+  }
   return (
     <button
       ref={ref}

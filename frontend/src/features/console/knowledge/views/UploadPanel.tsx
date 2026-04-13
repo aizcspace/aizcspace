@@ -24,7 +24,7 @@ export default function UploadPanel({ projectId: initialProjectId }: { projectId
   useEffect(() => {
     (async () => {
       try {
-        const res = await apiClient.get('/v2/projects', { params: { page: 1, limit: 200 } });
+        const res = await apiClient.get('/v2/projects', { page: 1, limit: 200 });
         setProjects(res.data?.items || []);
       } catch {}
     })();

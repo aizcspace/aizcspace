@@ -37,12 +37,18 @@ const FadeIn = ({ children, delay = 0 }: { children: React.ReactNode; delay?: nu
 );
 
 // GlassCard component
-const GlassCard = ({ children, className = '', hover = true }: { children: React.ReactNode; className?: string; hover?: boolean }) => (
-  <div className={cn(
-    'relative overflow-hidden rounded-2xl border border-white/10 bg-slate-900/50 backdrop-blur-xl',
-    hover && 'group hover:border-white/20 transition-all duration-500',
-    className
-  )}>
+const GlassCard = ({ children, className = '', hover = true, onDragOver, onDragLeave, onDrop, onClick }: { children: React.ReactNode; className?: string; hover?: boolean; onDragOver?: (e: React.DragEvent) => void; onDragLeave?: (e: React.DragEvent) => void; onDrop?: (e: React.DragEvent) => void; onClick?: () => void }) => (
+  <div
+    className={cn(
+      'relative overflow-hidden rounded-2xl border border-white/10 bg-slate-900/50 backdrop-blur-xl',
+      hover && 'group hover:border-white/20 transition-all duration-500',
+      className
+    )}
+    onDragOver={onDragOver}
+    onDragLeave={onDragLeave}
+    onDrop={onDrop}
+    onClick={onClick}
+  >
     <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 via-purple-500/5 to-pink-500/5 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
     <div className="relative z-10">{children}</div>
   </div>
