@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"gaas-platform/backend/internal/user/service"
+	workspacetypes "gaas-platform/backend/internal/workspace/types"
 )
 
 // V2Handler provides HTTP handlers for user v2 API operations
@@ -44,6 +45,9 @@ type UserServiceV2 interface {
 	GetWallets(ctx context.Context, userID string) ([]service.Wallet, error)
 	GetKnowledgeList(ctx context.Context, userID string, page, pageSize int) ([]service.KnowledgeBase, int64, error)
 	GetKnowledgeNamespaces(ctx context.Context, userID string) ([]service.KnowledgeNamespace, error)
+	GetKnowledgeDocuments(ctx context.Context, kbID string, page, pageSize int) ([]map[string]interface{}, int64, error)
+	GetWorkspaceHomes(ctx context.Context, userID string, page, pageSize int) ([]*workspacetypes.WorkspaceHome, int64, error)
+	GetWorkspaceRecent(ctx context.Context, userID string, limit int) ([]*workspacetypes.RecentItem, error)
 }
 
 // NewV2Handler creates a new user v2 handler
@@ -151,24 +155,24 @@ func (h *V2Handler) RegisterV2Routes(router *gin.RouterGroup) {
 		user.POST("/2fa/verify", h.VerifyTwoFactor)
 	}
 
-	// Knowledge stub routes
+	// Knowledge routes
 	knowledge := router.Group("/knowledge")
 	{
 		knowledge.GET("", h.stubKnowledgeList)
 		knowledge.GET("/namespaces", h.stubKnowledgeNamespaces)
-		knowledge.GET("/documents", h.stubKnowledgeDocuments)
+		knowledge.GET("/documents", h.getKnowledgeDocuments)
 	}
 
-	// Workspace stub routes
+	// Workspace routes
 	workspace := router.Group("/workspace")
 	{
-		workspace.GET("/homes", h.stubWorkspaceHomes)
-		workspace.GET("/recent", h.stubWorkspaceHomes)
+		workspace.GET("/homes", h.getWorkspaceHomes)
+		workspace.GET("/recent", h.getWorkspaceRecent)
 	}
 
 	// Aliases used by frontend
 	router.GET("/knowledges", h.stubKnowledgeList)
-	router.GET("/workspacehomes", h.stubWorkspaceHomes)
+	router.GET("/workspacehomes", h.getWorkspaceHomes)
 }
 
 // GetProfile handles getting user profile
@@ -1101,14 +1105,90 @@ func (h *V2Handler) stubKnowledgeNamespaces(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": namespaces, "total": len(namespaces)})
 }
 
-func (h *V2Handler) stubKnowledgeDocuments(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"items": []interface{}{}, "total": 0})
+func (h *V2Handler) getKnowledgeDocuments(c *gin.Context) {
+	kbID := c.Query("knowledge_base_id")
+	if kbID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "knowledge_base_id is required"})
+		return
+	}
+
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 || pageSize > 100 {
+		pageSize = 20
+	}
+
+	docs, total, err := h.userService.GetKnowledgeDocuments(c, kbID, page, pageSize)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"items":     docs,
+		"total":     total,
+		"page":      page,
+		"page_size": pageSize,
+	})
 }
 
-// ===== Workspace stub handlers =====
+// ===== Workspace handlers =====
 
-func (h *V2Handler) stubWorkspaceHomes(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"items": []interface{}{}, "total": 0})
+func (h *V2Handler) getWorkspaceHomes(c *gin.Context) {
+	userID := getUserIDFromContext(c)
+	if userID == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 || pageSize > 100 {
+		pageSize = 20
+	}
+
+	homes, total, err := h.userService.GetWorkspaceHomes(c, userID, page, pageSize)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"items":     homes,
+		"total":     total,
+		"page":      page,
+		"page_size": pageSize,
+	})
+}
+
+func (h *V2Handler) getWorkspaceRecent(c *gin.Context) {
+	userID := getUserIDFromContext(c)
+	if userID == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "20"))
+	if limit < 1 || limit > 100 {
+		limit = 20
+	}
+
+	items, err := h.userService.GetWorkspaceRecent(c, userID, limit)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"items": items,
+		"total": len(items),
+	})
 }
 
 // randID generates a random ID string

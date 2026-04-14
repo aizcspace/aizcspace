@@ -27,6 +27,7 @@ import (
 	"gaas-platform/backend/internal/marketplace"
 	"gaas-platform/backend/internal/projects"
 	userapi "gaas-platform/backend/internal/user/api"
+	workspacerepo "gaas-platform/backend/internal/workspace/repository"
 	userdomain "gaas-platform/backend/internal/user/domain"
 	usergrpc "gaas-platform/backend/internal/user/grpc"
 	userrepo "gaas-platform/backend/internal/user/repository"
@@ -89,6 +90,8 @@ func main() {
 
 	// Initialize knowledge repository
 	knowledgeRepo := knowledgerepo.NewGormKnowledgeBaseRepository(db)
+	docRepo := knowledgerepo.NewGormDocumentRepository(db)
+	workspaceRepo := workspacerepo.NewGormWorkspaceRepository(db)
 
 	// Initialize Redis (for shared nonce store)
 	redisClient := initRedis()
@@ -186,7 +189,7 @@ func main() {
 		initCancel()
 
 		// User v2 routes
-		userV2Service := userservice.NewV2Service(keycloakClient, userRepo, knowledgeRepo)
+		userV2Service := userservice.NewV2Service(keycloakClient, userRepo, knowledgeRepo, docRepo, workspaceRepo)
 		userV2Handler := userapi.NewV2Handler(userV2Service)
 		v2 := router.Group("/api/v2")
 
