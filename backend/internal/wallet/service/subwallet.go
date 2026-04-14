@@ -72,17 +72,22 @@ func (s *SubWalletService) Create(ctx context.Context, userID string, resourceTy
 
 // GetByID 获取子钱包
 func (s *SubWalletService) GetByID(ctx context.Context, userID, id string) (*domain.SubWallet, error) {
-	// TODO: 实现从数据库获取
-	_ = userID
-	_ = id
-	return nil, fmt.Errorf("not implemented")
+	sw, err := s.walletRepo.GetSubWalletByID(id)
+	if err != nil {
+		return nil, err
+	}
+	if sw == nil {
+		return nil, fmt.Errorf("sub wallet not found")
+	}
+	if sw.UserID != userID {
+		return nil, fmt.Errorf("sub wallet not found")
+	}
+	return sw, nil
 }
 
 // ListByUserID 列出用户子钱包
 func (s *SubWalletService) ListByUserID(ctx context.Context, userID string) ([]domain.SubWallet, error) {
-	// TODO: 实现从数据库获取
-	_ = userID
-	return []domain.SubWallet{}, nil
+	return s.walletRepo.ListSubWalletsByUserID(userID)
 }
 
 // GetBalance 获取子钱包余额

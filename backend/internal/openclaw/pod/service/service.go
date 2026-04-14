@@ -414,6 +414,44 @@ func (s *PodService) ScheduleTask(ctx context.Context, userID string, workspaceT
 	return task, nil
 }
 
+// GetTask gets a task by ID
+func (s *PodService) GetTask(ctx context.Context, userID, taskID string) (*types.Task, error) {
+	task, err := s.taskRepo.GetByID(ctx, taskID)
+	if err != nil {
+		return nil, err
+	}
+	if task == nil {
+		return nil, ErrTaskNotFound
+	}
+	if task.UserID != userID {
+		return nil, ErrTaskNotFound
+	}
+	return task, nil
+}
+
+// CancelTask cancels a task
+func (s *PodService) CancelTask(ctx context.Context, userID, taskID string) error {
+	task, err := s.taskRepo.GetByID(ctx, taskID)
+	if err != nil {
+		return err
+	}
+	if task == nil {
+		return ErrTaskNotFound
+	}
+	if task.UserID != userID {
+		return ErrTaskNotFound
+	}
+	if task.IsTerminal() {
+		return errors.New("task is already in terminal state")
+	}
+	return s.taskRepo.UpdateStatus(ctx, taskID, types.TaskStatusCancelled, "")
+}
+
+// ListTasks lists tasks for a user
+func (s *PodService) ListTasks(ctx context.Context, userID string, status types.TaskStatus, page, pageSize int) ([]*types.Task, int64, error) {
+	return s.taskRepo.ListByUserID(ctx, userID, status, page, pageSize)
+}
+
 // ReleasePod releases a pod
 func (s *PodService) ReleasePod(ctx context.Context, userID string, req *types.ReleaseRequest) error {
 	pod, err := s.podRepo.GetActivePodByUserID(ctx, userID)

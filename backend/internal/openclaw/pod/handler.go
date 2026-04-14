@@ -226,15 +226,19 @@ func (h *Handler) ListTasks(c *gin.Context) {
 		pageSize = 20
 	}
 
-	// This would need to be implemented in the service layer
-	// For now, return a placeholder
+	tasks, total, err := h.podService.ListTasks(c.Request.Context(), userID, types.TaskStatus(status), page, pageSize)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"user_id":   userID,
 		"status":    status,
 		"page":      page,
 		"page_size": pageSize,
-		"tasks":     []interface{}{},
-		"total":     0,
+		"tasks":     tasks,
+		"total":     total,
 	})
 }
 
@@ -255,10 +259,18 @@ func (h *Handler) GetTask(c *gin.Context) {
 		return
 	}
 
-	// This would need to be implemented in the service layer
-	c.JSON(http.StatusNotImplemented, gin.H{
-		"message": "get task detail not implemented yet",
-	})
+	task, err := h.podService.GetTask(c.Request.Context(), userID, taskID)
+	if err != nil {
+		switch err {
+		case service.ErrTaskNotFound:
+			c.JSON(http.StatusNotFound, gin.H{"error": "task not found"})
+		default:
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		}
+		return
+	}
+
+	c.JSON(http.StatusOK, task)
 }
 
 // CancelTask handles task cancellation
@@ -278,9 +290,19 @@ func (h *Handler) CancelTask(c *gin.Context) {
 		return
 	}
 
-	// This would need to be implemented in the service layer
-	c.JSON(http.StatusNotImplemented, gin.H{
-		"message": "cancel task not implemented yet",
+	if err := h.podService.CancelTask(c.Request.Context(), userID, taskID); err != nil {
+		switch err {
+		case service.ErrTaskNotFound:
+			c.JSON(http.StatusNotFound, gin.H{"error": "task not found"})
+		default:
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		}
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "task cancelled successfully",
+		"task_id": taskID,
 	})
 }
 

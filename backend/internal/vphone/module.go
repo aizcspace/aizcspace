@@ -2,7 +2,10 @@
 package vphone
 
 import (
+	"context"
+	"fmt"
 	"log/slog"
+	"time"
 
 	"gaas-platform/backend/internal/vphone/ai"
 	"gaas-platform/backend/internal/vphone/api"
@@ -57,20 +60,39 @@ func NewModule(db *gorm.DB, logger *slog.Logger) *Module {
 	// Create device manager
 	deviceManager := device.NewManager(deviceRepo, logger)
 
+	// Helper to resolve device serial from instance ID
+	serialResolver := func(instanceID string) (string, error) {
+		return deviceManager.GetSerialByInstanceID(context.Background(), instanceID)
+	}
+
 	// Create stream service
 	inputHandler := func(instanceID string, input stream.InputEvent) error {
-		// TODO: Implement input handling via ADB
-		return nil
+		serial, err := serialResolver(instanceID)
+		if err != nil {
+			return err
+		}
+		switch input.Type {
+		case "touch", "click":
+			return adbClient.Tap(serial, int(input.X), int(input.Y))
+		case "swipe":
+			return adbClient.Swipe(serial, int(input.X), int(input.Y), int(input.X2), int(input.Y2), 300)
+		case "type":
+			return adbClient.InputText(serial, input.Text)
+		case "key":
+			return adbClient.PressKey(serial, input.KeyCode)
+		default:
+			return nil
+		}
 	}
 	streamService := stream.NewWebRTCService(logger, inputHandler)
 
 	// Create automation engine
 	automationRepo := repository.NewGormAutomationRepository(db)
-	automationEngine := automation.NewEngine(automationRepo, adbClient, logger)
+	automationEngine := automation.NewEngine(automationRepo, adbClient, logger, serialResolver)
 
 	// Create app manager
 	appRepo := repository.NewGormAppRepository(db)
-	appManager := app.NewManager(appRepo, adbClient, logger)
+	appManager := app.NewManager(appRepo, adbClient, logger, serialResolver)
 
 	// Create AI agent
 	visionModel := ai.NewLiteLLMVisionModel()
@@ -78,12 +100,39 @@ func NewModule(db *gorm.DB, logger *slog.Logger) *Module {
 		visionModel,
 		logger,
 		func(instanceID string, action ai.Action) error {
-			// TODO: Implement action execution
-			return nil
+			serial, err := serialResolver(instanceID)
+			if err != nil {
+				return err
+			}
+			switch action.Type {
+			case "click":
+				x, _ := action.Params["x"].(float64)
+				y, _ := action.Params["y"].(float64)
+				return adbClient.Tap(serial, int(x), int(y))
+			case "swipe":
+				x1, _ := action.Params["x1"].(float64)
+				y1, _ := action.Params["y1"].(float64)
+				x2, _ := action.Params["x2"].(float64)
+				y2, _ := action.Params["y2"].(float64)
+				duration, _ := action.Params["duration"].(float64)
+				return adbClient.Swipe(serial, int(x1), int(y1), int(x2), int(y2), int(duration))
+			case "type":
+				text, _ := action.Params["text"].(string)
+				return adbClient.InputText(serial, text)
+			case "wait":
+				duration, _ := action.Params["duration"].(float64)
+				time.Sleep(time.Duration(duration) * time.Millisecond)
+				return nil
+			default:
+				return fmt.Errorf("unsupported action type: %s", action.Type)
+			}
 		},
 		func(instanceID string) ([]byte, error) {
-			// TODO: Implement screenshot retrieval
-			return nil, nil
+			serial, err := serialResolver(instanceID)
+			if err != nil {
+				return nil, err
+			}
+			return adbClient.Screenshot(serial)
 		},
 	)
 

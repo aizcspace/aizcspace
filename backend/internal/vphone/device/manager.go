@@ -39,6 +39,9 @@ type Manager interface {
 	// Device monitoring
 	StartMonitoring(ctx context.Context) error
 	StopMonitoring()
+
+	// Instance resolution
+	GetSerialByInstanceID(ctx context.Context, instanceID string) (string, error)
 }
 
 // DeviceFilter represents device filter criteria
@@ -329,4 +332,16 @@ func (m *manager) StopMonitoring() {
 	m.running = false
 
 	m.logger.Info("device monitoring stopped")
+}
+
+// GetSerialByInstanceID resolves a device serial from an instance ID.
+func (m *manager) GetSerialByInstanceID(ctx context.Context, instanceID string) (string, error) {
+	device, err := m.repo.GetByInstanceID(ctx, instanceID)
+	if err != nil {
+		return "", fmt.Errorf("failed to resolve device: %w", err)
+	}
+	if device == nil {
+		return "", ErrDeviceNotFound
+	}
+	return device.Serial, nil
 }

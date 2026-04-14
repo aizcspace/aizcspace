@@ -14,6 +14,7 @@ type Repository interface {
 	Create(ctx context.Context, device *types.Device) error
 	GetByID(ctx context.Context, id string) (*types.Device, error)
 	GetBySerial(ctx context.Context, serial string) (*types.Device, error)
+	GetByInstanceID(ctx context.Context, instanceID string) (*types.Device, error)
 	List(ctx context.Context, filter DeviceFilter) ([]*types.Device, error)
 	Update(ctx context.Context, device *types.Device) error
 	Delete(ctx context.Context, id string) error
@@ -51,6 +52,18 @@ func (r *GormRepository) GetByID(ctx context.Context, id string) (*types.Device,
 func (r *GormRepository) GetBySerial(ctx context.Context, serial string) (*types.Device, error) {
 	var device types.Device
 	if err := r.db.WithContext(ctx).First(&device, "serial = ?", serial).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &device, nil
+}
+
+// GetByInstanceID gets device by instance ID
+func (r *GormRepository) GetByInstanceID(ctx context.Context, instanceID string) (*types.Device, error) {
+	var device types.Device
+	if err := r.db.WithContext(ctx).First(&device, "instance_id = ?", instanceID).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
 		}

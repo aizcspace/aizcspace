@@ -76,3 +76,23 @@ func (r *WalletRepository) ListByUserID(userID string) ([]domain.Wallet, error) 
 	err := r.db.Where("user_id = ?", userID).Find(&ws).Error
 	return ws, err
 }
+
+// GetSubWalletByID 根据ID获取子钱包
+func (r *WalletRepository) GetSubWalletByID(id string) (*domain.SubWallet, error) {
+	var sw domain.SubWallet
+	err := r.db.Where("id = ?", id).First(&sw).Error
+	if err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &sw, nil
+}
+
+// ListSubWalletsByUserID 列出用户所有子钱包
+func (r *WalletRepository) ListSubWalletsByUserID(userID string) ([]domain.SubWallet, error) {
+	var sws []domain.SubWallet
+	err := r.db.Where("user_id = ?", userID).Find(&sws).Error
+	return sws, err
+}

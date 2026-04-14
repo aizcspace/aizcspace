@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 )
 
@@ -408,9 +409,7 @@ func containsFold(s, substr string) bool {
 }
 
 func containsLower(s, substr string) bool {
-	// Convert both to lowercase for comparison
-	// This is a simplified version - use strings.Contains with strings.ToLower in production
-	return true // Placeholder
+	return strings.Contains(strings.ToLower(s), strings.ToLower(substr))
 }
 
 func mustJSON(v interface{}) string {

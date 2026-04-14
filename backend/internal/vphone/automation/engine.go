@@ -125,9 +125,10 @@ type ExecutionResult struct {
 
 // engine implements Engine interface
 type engine struct {
-	repo      Repository
-	adbClient *client.ADBClient
-	logger    *slog.Logger
+	repo           Repository
+	adbClient      *client.ADBClient
+	logger         *slog.Logger
+	serialResolver func(instanceID string) (string, error)
 
 	mu         sync.RWMutex
 	executions map[string]*Execution
@@ -142,16 +143,17 @@ type Repository interface {
 }
 
 // NewEngine creates a new automation engine
-func NewEngine(repo Repository, adbClient *client.ADBClient, logger *slog.Logger) Engine {
+func NewEngine(repo Repository, adbClient *client.ADBClient, logger *slog.Logger, serialResolver func(instanceID string) (string, error)) Engine {
 	if logger == nil {
 		logger = slog.Default()
 	}
 
 	return &engine{
-		repo:       repo,
-		adbClient:  adbClient,
-		logger:     logger,
-		executions: make(map[string]*Execution),
+		repo:           repo,
+		adbClient:      adbClient,
+		logger:         logger,
+		serialResolver: serialResolver,
+		executions:     make(map[string]*Execution),
 	}
 }
 
@@ -342,8 +344,13 @@ func (e *engine) executeAction(instanceID string, action Action) ActionResult {
 		Timestamp: start,
 	}
 
-	// TODO: Get device serial from instance ID
-	serial := instanceID // Placeholder
+	serial, err := e.serialResolver(instanceID)
+	if err != nil {
+		result.Success = false
+		result.Message = fmt.Sprintf("failed to resolve device serial: %v", err)
+		result.Duration = time.Since(start).Milliseconds()
+		return result
+	}
 
 	switch action.Type {
 	case ActionTypeClick:

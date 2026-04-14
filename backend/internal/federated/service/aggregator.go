@@ -740,9 +740,27 @@ func (s *AggregatorService) RollbackModel(ctx context.Context, taskID, targetVer
 }
 
 // GetModelDiff 获取模型差异（用于增量更新）
-func (s *AggregatorService) GetModelDiff(fromVersion, toVersion string) ([]float64, error) {
-	// 这里简化实现，实际应该存储模型差异
-	return nil, errors.New("not implemented")
+func (s *AggregatorService) GetModelDiff(taskID, fromVersion, toVersion string) ([]float64, error) {
+	fromModel, err := s.modelStore.GetModelByVersion(taskID, fromVersion)
+	if err != nil {
+		return nil, fmt.Errorf("from version not found: %w", err)
+	}
+
+	toModel, err := s.modelStore.GetModelByVersion(taskID, toVersion)
+	if err != nil {
+		return nil, fmt.Errorf("to version not found: %w", err)
+	}
+
+	if len(fromModel.Parameters) != len(toModel.Parameters) {
+		return nil, errors.New("model parameter dimensions do not match")
+	}
+
+	diff := make([]float64, len(fromModel.Parameters))
+	for i := 0; i < len(fromModel.Parameters); i++ {
+		diff[i] = toModel.Parameters[i] - fromModel.Parameters[i]
+	}
+
+	return diff, nil
 }
 
 // ListModels 列出任务的所有模型

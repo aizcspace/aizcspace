@@ -101,9 +101,10 @@ type AppFilter struct {
 
 // manager implements Manager interface
 type manager struct {
-	repo      Repository
-	adbClient *client.ADBClient
-	logger    *slog.Logger
+	repo           Repository
+	adbClient      *client.ADBClient
+	logger         *slog.Logger
+	serialResolver func(instanceID string) (string, error)
 }
 
 // Repository defines app repository interface
@@ -123,15 +124,16 @@ type Repository interface {
 }
 
 // NewManager creates a new app manager
-func NewManager(repo Repository, adbClient *client.ADBClient, logger *slog.Logger) Manager {
+func NewManager(repo Repository, adbClient *client.ADBClient, logger *slog.Logger, serialResolver func(instanceID string) (string, error)) Manager {
 	if logger == nil {
 		logger = slog.Default()
 	}
 
 	return &manager{
-		repo:      repo,
-		adbClient: adbClient,
-		logger:    logger,
+		repo:           repo,
+		adbClient:      adbClient,
+		logger:         logger,
+		serialResolver: serialResolver,
 	}
 }
 
@@ -186,8 +188,10 @@ func (m *manager) InstallApp(ctx context.Context, instanceID string, appID strin
 		return errors.New("app not found")
 	}
 
-	// TODO: Get device serial from instance ID
-	serial := instanceID // Placeholder
+	serial, err := m.serialResolver(instanceID)
+	if err != nil {
+		return fmt.Errorf("failed to resolve device serial: %w", err)
+	}
 
 	// Check if already installed
 	existing, _ := m.repo.GetInstanceApp(ctx, instanceID, app.PackageName)
@@ -249,8 +253,10 @@ func (m *manager) UninstallApp(ctx context.Context, instanceID string, packageNa
 		return errors.New("app not installed on this instance")
 	}
 
-	// TODO: Get device serial from instance ID
-	serial := instanceID // Placeholder
+	serial, err := m.serialResolver(instanceID)
+	if err != nil {
+		return fmt.Errorf("failed to resolve device serial: %w", err)
+	}
 
 	// Update status
 	instanceApp.Status = InstallStatusUninstalling
@@ -288,8 +294,10 @@ func (m *manager) LaunchApp(ctx context.Context, instanceID string, packageName 
 		return errors.New("app not installed on this instance")
 	}
 
-	// TODO: Get device serial from instance ID
-	serial := instanceID // Placeholder
+	serial, err := m.serialResolver(instanceID)
+	if err != nil {
+		return fmt.Errorf("failed to resolve device serial: %w", err)
+	}
 
 	// Launch via ADB
 	if err := m.adbClient.LaunchApp(serial, packageName, ""); err != nil {
@@ -320,8 +328,10 @@ func (m *manager) StopApp(ctx context.Context, instanceID string, packageName st
 		return errors.New("app not installed on this instance")
 	}
 
-	// TODO: Get device serial from instance ID
-	serial := instanceID // Placeholder
+	serial, err := m.serialResolver(instanceID)
+	if err != nil {
+		return fmt.Errorf("failed to resolve device serial: %w", err)
+	}
 
 	// Stop via ADB
 	if err := m.adbClient.StopApp(serial, packageName); err != nil {
@@ -343,8 +353,10 @@ func (m *manager) StopApp(ctx context.Context, instanceID string, packageName st
 
 // ClearAppData clears app data on an instance
 func (m *manager) ClearAppData(ctx context.Context, instanceID string, packageName string) error {
-	// TODO: Get device serial from instance ID
-	serial := instanceID // Placeholder
+	serial, err := m.serialResolver(instanceID)
+	if err != nil {
+		return fmt.Errorf("failed to resolve device serial: %w", err)
+	}
 
 	// Clear via ADB
 	if err := m.adbClient.ClearAppData(serial, packageName); err != nil {
@@ -366,16 +378,20 @@ func (m *manager) GetInstalledApps(ctx context.Context, instanceID string) ([]*I
 
 // IsAppInstalled checks if an app is installed on an instance
 func (m *manager) IsAppInstalled(ctx context.Context, instanceID string, packageName string) (bool, error) {
-	// TODO: Get device serial from instance ID
-	serial := instanceID // Placeholder
+	serial, err := m.serialResolver(instanceID)
+	if err != nil {
+		return false, fmt.Errorf("failed to resolve device serial: %w", err)
+	}
 
 	return m.adbClient.IsAppInstalled(serial, packageName)
 }
 
 // GrantPermission grants a permission to an app
 func (m *manager) GrantPermission(ctx context.Context, instanceID string, packageName string, permission string) error {
-	// TODO: Get device serial from instance ID
-	serial := instanceID // Placeholder
+	serial, err := m.serialResolver(instanceID)
+	if err != nil {
+		return fmt.Errorf("failed to resolve device serial: %w", err)
+	}
 
 	if err := m.adbClient.GrantPermission(serial, packageName, permission); err != nil {
 		return fmt.Errorf("failed to grant permission: %w", err)
@@ -386,8 +402,10 @@ func (m *manager) GrantPermission(ctx context.Context, instanceID string, packag
 
 // RevokePermission revokes a permission from an app
 func (m *manager) RevokePermission(ctx context.Context, instanceID string, packageName string, permission string) error {
-	// TODO: Get device serial from instance ID
-	serial := instanceID // Placeholder
+	serial, err := m.serialResolver(instanceID)
+	if err != nil {
+		return fmt.Errorf("failed to resolve device serial: %w", err)
+	}
 
 	if err := m.adbClient.RevokePermission(serial, packageName, permission); err != nil {
 		return fmt.Errorf("failed to revoke permission: %w", err)
