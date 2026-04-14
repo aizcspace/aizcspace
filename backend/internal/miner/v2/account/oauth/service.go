@@ -3,8 +3,12 @@ package oauth
 
 import (
 	"context"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -442,19 +446,69 @@ func (s *Service) getAPIEndpoint(provider string) string {
 	}
 }
 
-// encryptCredentials encrypts account credentials
+// encryptCredentials encrypts account credentials using AES-256-GCM
 func (s *Service) encryptCredentials(creds *AccountCredentials) ([]byte, error) {
-	// TODO: Implement AES-256-GCM encryption
-	// For now, just serialize to JSON (development only - NOT for production)
-	return json.Marshal(creds)
+	plaintext, err := json.Marshal(creds)
+	if err != nil {
+		return nil, err
+	}
+
+	if len(s.encryptionKey) == 0 {
+		// Fallback to plaintext JSON for development only
+		return plaintext, nil
+	}
+
+	block, err := aes.NewCipher(s.encryptionKey)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create cipher: %w", err)
+	}
+
+	gcm, err := cipher.NewGCM(block)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create GCM: %w", err)
+	}
+
+	nonce := make([]byte, gcm.NonceSize())
+	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
+		return nil, fmt.Errorf("failed to generate nonce: %w", err)
+	}
+
+	ciphertext := gcm.Seal(nonce, nonce, plaintext, nil)
+	return ciphertext, nil
 }
 
-// decryptCredentials decrypts account credentials
+// decryptCredentials decrypts account credentials using AES-256-GCM
 func (s *Service) decryptCredentials(data []byte) (*AccountCredentials, error) {
-	// TODO: Implement AES-256-GCM decryption
-	// For now, just deserialize from JSON (development only - NOT for production)
+	var plaintext []byte
+
+	if len(s.encryptionKey) == 0 {
+		// Fallback to plaintext JSON for development only
+		plaintext = data
+	} else {
+		block, err := aes.NewCipher(s.encryptionKey)
+		if err != nil {
+			return nil, fmt.Errorf("failed to create cipher: %w", err)
+		}
+
+		gcm, err := cipher.NewGCM(block)
+		if err != nil {
+			return nil, fmt.Errorf("failed to create GCM: %w", err)
+		}
+
+		nonceSize := gcm.NonceSize()
+		if len(data) < nonceSize {
+			return nil, fmt.Errorf("ciphertext too short")
+		}
+
+		nonce, ciphertext := data[:nonceSize], data[nonceSize:]
+		plaintext, err = gcm.Open(nil, nonce, ciphertext, nil)
+		if err != nil {
+			return nil, fmt.Errorf("failed to decrypt: %w", err)
+		}
+	}
+
 	var creds AccountCredentials
-	if err := json.Unmarshal(data, &creds); err != nil {
+	if err := json.Unmarshal(plaintext, &creds); err != nil {
 		return nil, err
 	}
 	return &creds, nil

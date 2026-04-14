@@ -7,7 +7,7 @@ RUN apk --no-cache add ca-certificates tzdata
 
 WORKDIR /root/
 
-COPY knowledge-svc /server
+COPY bin/knowledge-svc /server
 
 EXPOSE 8080 9090
 

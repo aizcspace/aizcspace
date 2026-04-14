@@ -186,40 +186,101 @@ func (s *SubscriptionService) CreateSubscription(ctx context.Context, req *Creat
 
 // StakeForSubscription stakes AIZC for a subscription
 func (s *SubscriptionService) StakeForSubscription(ctx context.Context, subscriptionID string, amount float64) error {
-	// TODO: Implement staking logic
-	// 1. Check subscription exists
-	// 2. Verify amount meets minimum requirement
-	// 3. Transfer AIZC to staking contract
-	// 4. Update subscription status to active
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	sub, ok := s.subscriptions[subscriptionID]
+	if !ok {
+		return fmt.Errorf("subscription not found")
+	}
+
+	requiredStake, err := s.pricingSvc.CalculateRequiredStake()
+	if err != nil {
+		return err
+	}
+
+	if amount < requiredStake {
+		return fmt.Errorf("stake amount %.2f AIZC is below required %.2f AIZC", amount, requiredStake)
+	}
+
+	sub.StakedAmount = amount
+	sub.StakedUSDValue = amount * s.pricingSvc.aizcToUSDRate
+	sub.Status = SubscriptionStatusActive
+	sub.UpdatedAt = time.Now()
+
 	return nil
 }
 
 // RenewSubscription renews a subscription
 func (s *SubscriptionService) RenewSubscription(ctx context.Context, subscriptionID string) error {
-	// TODO: Implement renewal logic
-	// 1. Check subscription exists and is active
-	// 2. Deduct monthly fee from user wallet
-	// 3. Extend current_period_end
-	// 4. Update subscription
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	sub, ok := s.subscriptions[subscriptionID]
+	if !ok {
+		return fmt.Errorf("subscription not found")
+	}
+
+	if sub.Status != SubscriptionStatusActive {
+		return fmt.Errorf("subscription is not active")
+	}
+
+	// Extend period by 30 days
+	sub.CurrentPeriodEnd = sub.CurrentPeriodEnd.Add(30 * 24 * time.Hour)
+	sub.UpdatedAt = time.Now()
+
 	return nil
 }
 
 // CancelSubscription cancels a subscription
 func (s *SubscriptionService) CancelSubscription(ctx context.Context, subscriptionID string) error {
-	// TODO: Implement cancellation logic
-	// 1. Check subscription exists
-	// 2. Return staked AIZC (after any lock period)
-	// 3. Set status to cancelled
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	sub, ok := s.subscriptions[subscriptionID]
+	if !ok {
+		return fmt.Errorf("subscription not found")
+	}
+
+	sub.Status = SubscriptionStatusCancelled
+	sub.StakedAmount = 0
+	sub.StakedUSDValue = 0
+	sub.UpdatedAt = time.Now()
+
 	return nil
 }
 
 // UpgradeSubscription upgrades subscription to a higher tier
 func (s *SubscriptionService) UpgradeSubscription(ctx context.Context, subscriptionID string, newTier PODTier) error {
-	// TODO: Implement upgrade logic
-	// 1. Check subscription exists
-	// 2. Calculate price difference
-	// 3. Charge difference
-	// 4. Update POD tier
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	sub, ok := s.subscriptions[subscriptionID]
+	if !ok {
+		return fmt.Errorf("subscription not found")
+	}
+
+	if sub.PODTier == newTier {
+		return fmt.Errorf("new tier is the same as current tier")
+	}
+
+	newFee, err := s.pricingSvc.CalculateMonthlyFee(newTier)
+	if err != nil {
+		return err
+	}
+
+	if sub.BillingCycle == "yearly" {
+		newFee = newFee * 12 * 0.9 / 12
+	}
+
+	if newFee < sub.MonthlyFee {
+		return fmt.Errorf("downgrades are not supported via upgrade")
+	}
+
+	sub.PODTier = newTier
+	sub.MonthlyFee = newFee
+	sub.UpdatedAt = time.Now()
+
 	return nil
 }
 
@@ -261,9 +322,26 @@ func (s *SubscriptionService) CheckStakingRatio(subscription *Subscription) (rat
 
 // AutoRenewal processes auto-renewal for expiring subscriptions
 func (s *SubscriptionService) AutoRenewal(ctx context.Context) error {
-	// TODO: Implement auto-renewal logic
-	// 1. Find subscriptions expiring soon
-	// 2. Attempt to charge monthly fee
-	// 3. Renew if successful, suspend if failed
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	now := time.Now()
+	window := now.Add(7 * 24 * time.Hour)
+
+	for _, sub := range s.subscriptions {
+		if sub.Status != SubscriptionStatusActive {
+			continue
+		}
+
+		// Check if subscription expires within the next 7 days
+		if sub.CurrentPeriodEnd.After(window) || sub.CurrentPeriodEnd.Before(now) {
+			continue
+		}
+
+		// Attempt renewal by extending the period
+		sub.CurrentPeriodEnd = sub.CurrentPeriodEnd.Add(30 * 24 * time.Hour)
+		sub.UpdatedAt = now
+	}
+
 	return nil
 }

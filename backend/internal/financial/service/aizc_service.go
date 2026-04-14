@@ -363,13 +363,144 @@ func (s *AIZCService) simulateBacktest(strategy *domain.Strategy, req *RunBackte
 
 // parseBacktestResult parses backtest result from AIZC response
 func (s *AIZCService) parseBacktestResult(response *aizc.TaskResponse, req *RunBacktestRequest) *domain.BacktestResult {
-	// TODO: Parse actual result from response
-	return &domain.BacktestResult{
-		ID:         generateID(),
-		StrategyID: req.StrategyID,
-		Symbol:     req.Symbol,
-		Timeframe:  req.Timeframe,
+	result := &domain.BacktestResult{
+		ID:             generateID(),
+		StrategyID:     req.StrategyID,
+		Symbol:         req.Symbol,
+		Timeframe:      req.Timeframe,
+		InitialCapital: req.InitialCapital,
+		CreatedAt:      time.Now(),
 	}
+
+	// Try to parse Result as JSON first
+	if response.Result != "" {
+		var parsed map[string]interface{}
+		if err := json.Unmarshal([]byte(response.Result), &parsed); err == nil {
+			if v, ok := parsed["final_equity"].(string); ok {
+				result.FinalEquity = v
+			} else if v, ok := parsed["final_equity"].(float64); ok {
+				result.FinalEquity = fmt.Sprintf("%.8f", v)
+			}
+			if v, ok := parsed["total_return"].(string); ok {
+				result.TotalReturn = v
+			} else if v, ok := parsed["total_return"].(float64); ok {
+				result.TotalReturn = fmt.Sprintf("%.8f", v)
+			}
+			if v, ok := parsed["annualized_return"].(string); ok {
+				result.AnnualizedReturn = v
+			} else if v, ok := parsed["annualized_return"].(float64); ok {
+				result.AnnualizedReturn = fmt.Sprintf("%.8f", v)
+			}
+			if v, ok := parsed["sharpe_ratio"].(string); ok {
+				result.SharpeRatio = v
+			} else if v, ok := parsed["sharpe_ratio"].(float64); ok {
+				result.SharpeRatio = fmt.Sprintf("%.4f", v)
+			}
+			if v, ok := parsed["max_drawdown"].(string); ok {
+				result.MaxDrawdown = v
+			} else if v, ok := parsed["max_drawdown"].(float64); ok {
+				result.MaxDrawdown = fmt.Sprintf("%.8f", v)
+			}
+			if v, ok := parsed["win_rate"].(string); ok {
+				result.WinRate = v
+			} else if v, ok := parsed["win_rate"].(float64); ok {
+				result.WinRate = fmt.Sprintf("%.4f", v)
+			}
+			if v, ok := parsed["profit_factor"].(string); ok {
+				result.ProfitFactor = v
+			} else if v, ok := parsed["profit_factor"].(float64); ok {
+				result.ProfitFactor = fmt.Sprintf("%.4f", v)
+			}
+			if v, ok := parsed["total_trades"].(float64); ok {
+				result.TotalTrades = int(v)
+			}
+			if v, ok := parsed["winning_trades"].(float64); ok {
+				result.WinningTrades = int(v)
+			}
+			if v, ok := parsed["losing_trades"].(float64); ok {
+				result.LosingTrades = int(v)
+			}
+			if v, ok := parsed["avg_trade_return"].(string); ok {
+				result.AvgTradeReturn = v
+			} else if v, ok := parsed["avg_trade_return"].(float64); ok {
+				result.AvgTradeReturn = fmt.Sprintf("%.8f", v)
+			}
+			if v, ok := parsed["trades_data"].(string); ok {
+				result.TradesData = v
+			}
+			if v, ok := parsed["equity_curve"].(string); ok {
+				result.EquityCurve = v
+			}
+		}
+	}
+
+	// Fall back to data field if fields are still empty
+	if response.Data != nil {
+		if result.FinalEquity == "" {
+			if v, ok := response.Data["final_equity"].(string); ok {
+				result.FinalEquity = v
+			} else if v, ok := response.Data["final_equity"].(float64); ok {
+				result.FinalEquity = fmt.Sprintf("%.8f", v)
+			}
+		}
+		if result.TotalReturn == "" {
+			if v, ok := response.Data["total_return"].(string); ok {
+				result.TotalReturn = v
+			} else if v, ok := response.Data["total_return"].(float64); ok {
+				result.TotalReturn = fmt.Sprintf("%.8f", v)
+			}
+		}
+		if result.SharpeRatio == "" {
+			if v, ok := response.Data["sharpe_ratio"].(string); ok {
+				result.SharpeRatio = v
+			} else if v, ok := response.Data["sharpe_ratio"].(float64); ok {
+				result.SharpeRatio = fmt.Sprintf("%.4f", v)
+			}
+		}
+		if result.MaxDrawdown == "" {
+			if v, ok := response.Data["max_drawdown"].(string); ok {
+				result.MaxDrawdown = v
+			} else if v, ok := response.Data["max_drawdown"].(float64); ok {
+				result.MaxDrawdown = fmt.Sprintf("%.8f", v)
+			}
+		}
+		if result.WinRate == "" {
+			if v, ok := response.Data["win_rate"].(string); ok {
+				result.WinRate = v
+			} else if v, ok := response.Data["win_rate"].(float64); ok {
+				result.WinRate = fmt.Sprintf("%.4f", v)
+			}
+		}
+		if result.ProfitFactor == "" {
+			if v, ok := response.Data["profit_factor"].(string); ok {
+				result.ProfitFactor = v
+			} else if v, ok := response.Data["profit_factor"].(float64); ok {
+				result.ProfitFactor = fmt.Sprintf("%.4f", v)
+			}
+		}
+		if result.TotalTrades == 0 {
+			if v, ok := response.Data["total_trades"].(float64); ok {
+				result.TotalTrades = int(v)
+			}
+		}
+		if result.WinningTrades == 0 {
+			if v, ok := response.Data["winning_trades"].(float64); ok {
+				result.WinningTrades = int(v)
+			}
+		}
+		if result.LosingTrades == 0 {
+			if v, ok := response.Data["losing_trades"].(float64); ok {
+				result.LosingTrades = int(v)
+			}
+		}
+	}
+
+	// Compute derived fields if missing
+	if result.TotalTrades == 0 && (result.WinningTrades > 0 || result.LosingTrades > 0) {
+		result.TotalTrades = result.WinningTrades + result.LosingTrades
+	}
+
+	return result
 }
 
 // GetOrchestrator returns the agent orchestrator

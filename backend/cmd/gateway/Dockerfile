@@ -9,7 +9,7 @@ RUN apk --no-cache add ca-certificates tzdata libc6-compat
 WORKDIR /root/
 
 # Copy pre-built binary
-COPY gateway /server
+COPY bin/gateway /server
 
 # Expose ports
 EXPOSE 8080 9090

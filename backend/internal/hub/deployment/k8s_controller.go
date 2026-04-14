@@ -2,8 +2,10 @@
 package deployment
 
 import (
+	"bufio"
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	appsv1 "k8s.io/api/apps/v1"
@@ -299,10 +301,60 @@ func (c *K8sController) GetLogs(ctx context.Context, deployment *AgentDeployment
 	}
 	defer logStream.Close()
 
-	// Read logs (simplified, in production use a scanner)
-	// TODO: Implement proper log parsing
+	// Read and parse logs line by line
+	scanner := bufio.NewScanner(logStream)
+	var deploymentLogs []DeploymentLog
+	now := time.Now()
 
-	return []DeploymentLog{}, nil
+	for scanner.Scan() {
+		line := scanner.Text()
+		if line == "" {
+			continue
+		}
+
+		logEntry := DeploymentLog{
+			Timestamp: now,
+			Level:     "info",
+			Message:   line,
+			Source:    podName,
+		}
+
+		// Try to detect log level from line content
+		upper := strings.ToUpper(line)
+		if strings.Contains(upper, "ERROR") || strings.Contains(upper, "FATAL") || strings.Contains(upper, "PANIC") {
+			logEntry.Level = "error"
+		} else if strings.Contains(upper, "WARN") || strings.Contains(upper, "WARNING") {
+			logEntry.Level = "warn"
+		} else if strings.Contains(upper, "DEBUG") {
+			logEntry.Level = "debug"
+		}
+
+		// Try to parse timestamp if line starts with one
+		if idx := strings.Index(line, " "); idx > 0 {
+			potentialTime := line[:idx]
+			if t, err := time.Parse(time.RFC3339, potentialTime); err == nil {
+				logEntry.Timestamp = t
+				logEntry.Message = strings.TrimSpace(line[idx:])
+			} else if t, err := time.Parse("2006-01-02T15:04:05Z", potentialTime); err == nil {
+				logEntry.Timestamp = t
+				logEntry.Message = strings.TrimSpace(line[idx:])
+			} else if t, err := time.Parse("2006/01/02 15:04:05", potentialTime+line[idx:idx+20]); err == nil && len(line) > idx+20 {
+				logEntry.Timestamp = t
+				logEntry.Message = strings.TrimSpace(line[idx+20:])
+			}
+		}
+
+		deploymentLogs = append(deploymentLogs, logEntry)
+		if len(deploymentLogs) >= lines {
+			break
+		}
+	}
+
+	if err := scanner.Err(); err != nil {
+		return nil, fmt.Errorf("failed to read logs: %w", err)
+	}
+
+	return deploymentLogs, nil
 }
 
 // GetMetrics gets metrics from the Kubernetes Deployment

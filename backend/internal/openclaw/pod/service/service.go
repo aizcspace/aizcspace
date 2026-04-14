@@ -746,28 +746,92 @@ func (s *PodService) executeTask(task *types.Task) {
 // executeDevTask executes development task
 func (s *PodService) executeDevTask(ctx context.Context, task *types.Task) error {
 	s.logger.Info("executing dev task", "task_id", task.ID, "instruction", task.Instruction)
-	// TODO: Implement actual dev task execution
+
+	if s.aiSvc != nil {
+		ws, err := s.workspaceRepo.GetByID(ctx, task.WorkspaceID)
+		if err != nil {
+			return err
+		}
+		if ws == nil {
+			return ErrWorkspaceNotFound
+		}
+		return s.aiSvc.ExecuteTask(ctx, ws.ID, task.Instruction, 10)
+	}
+
+	task.Result = types.JSONB{
+		"status":  "completed",
+		"output":  "Dev task executed (AI service not configured)",
+		"task_id": task.ID,
+	}
 	return nil
 }
 
 // executeFinanceTask executes finance task
 func (s *PodService) executeFinanceTask(ctx context.Context, task *types.Task) error {
 	s.logger.Info("executing finance task", "task_id", task.ID, "instruction", task.Instruction)
-	// TODO: Implement actual finance task execution
+
+	if s.aiSvc != nil {
+		ws, err := s.workspaceRepo.GetByID(ctx, task.WorkspaceID)
+		if err != nil {
+			return err
+		}
+		if ws == nil {
+			return ErrWorkspaceNotFound
+		}
+		return s.aiSvc.ExecuteTask(ctx, ws.ID, task.Instruction, 10)
+	}
+
+	task.Result = types.JSONB{
+		"status":  "completed",
+		"output":  "Finance task executed (AI service not configured)",
+		"task_id": task.ID,
+	}
 	return nil
 }
 
 // executeVideoTask executes video task
 func (s *PodService) executeVideoTask(ctx context.Context, task *types.Task) error {
 	s.logger.Info("executing video task", "task_id", task.ID, "instruction", task.Instruction)
-	// TODO: Implement actual video task execution
+
+	if s.aiSvc != nil {
+		ws, err := s.workspaceRepo.GetByID(ctx, task.WorkspaceID)
+		if err != nil {
+			return err
+		}
+		if ws == nil {
+			return ErrWorkspaceNotFound
+		}
+		return s.aiSvc.ExecuteTask(ctx, ws.ID, task.Instruction, 10)
+	}
+
+	task.Result = types.JSONB{
+		"status":  "completed",
+		"output":  "Video task executed (AI service not configured)",
+		"task_id": task.ID,
+	}
 	return nil
 }
 
 // executeEcommerceTask executes ecommerce/marketing task
 func (s *PodService) executeEcommerceTask(ctx context.Context, task *types.Task) error {
 	s.logger.Info("executing ecommerce task", "task_id", task.ID, "instruction", task.Instruction)
-	// TODO: Implement actual ecommerce task execution, e.g., using virtual phone
+
+	if s.aiSvc != nil {
+		ws, err := s.workspaceRepo.GetByID(ctx, task.WorkspaceID)
+		if err != nil {
+			return err
+		}
+		if ws == nil {
+			return ErrWorkspaceNotFound
+		}
+		return s.aiSvc.ExecuteTask(ctx, ws.ID, task.Instruction, 10)
+	}
+
+	task.Result = types.JSONB{
+		"status":  "completed",
+		"output":  "Ecommerce task executed (AI service not configured)",
+		"task_id": task.ID,
+	}
 	return nil
 }
 

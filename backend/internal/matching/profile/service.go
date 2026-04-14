@@ -2,6 +2,7 @@ package profile
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -158,12 +159,12 @@ func (s *ProfileService) Close(ctx context.Context) error {
 	return s.redis.Close()
 }
 
-// marshalProfile marshals a profile to bytes (placeholder)
+// marshalProfile marshals a profile to JSON bytes
 func marshalProfile(p *UserProfile) ([]byte, error) {
-	return []byte(fmt.Sprintf("%+v", p)), nil
+	return json.Marshal(p)
 }
 
-// unmarshalProfile unmarshals profile from bytes (placeholder)
+// unmarshalProfile unmarshals profile from JSON bytes
 func unmarshalProfile(data []byte, p *UserProfile) error {
-	return nil
+	return json.Unmarshal(data, p)
 }

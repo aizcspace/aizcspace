@@ -9,7 +9,7 @@ RUN apk --no-cache add ca-certificates tzdata
 WORKDIR /root/
 
 # Copy pre-built binary
-COPY billing-svc /server
+COPY bin/billing-svc /server
 
 # Expose ports
 EXPOSE 8080 9090
