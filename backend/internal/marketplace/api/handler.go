@@ -49,6 +49,7 @@ type ResourceService interface {
 	UpdateResource(ctx context.Context, id string, req *services.UpdateResourceRequest, userID string) (*models.Resource, error)
 	DeleteResource(ctx context.Context, id string, userID string) error
 	ListResources(ctx context.Context, filters services.SearchFilters, page, pageSize int) (*services.SearchResult, error)
+	GetPurchasedResourcesByUser(ctx context.Context, userID string, resourceType models.ResourceType, page, pageSize int) (*services.SearchResult, error)
 }
 
 // PaymentService defines the interface for payment operations
@@ -192,6 +193,32 @@ func (h *Handler) GetResource(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, resource)
+}
+
+// GetMyPurchasedResources handles getting resources purchased by the current user
+func (h *Handler) GetMyPurchasedResources(c *gin.Context) {
+	userID, exists := c.Get("userID")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+
+	resourceType := models.ResourceType(c.Query("type"))
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
+
+	result, err := h.resourceService.GetPurchasedResourcesByUser(c.Request.Context(), userID.(string), resourceType, page, pageSize)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, ListResourcesResponse{
+		Data:  result.Resources,
+		Total: result.Total,
+		Page:  result.Page,
+		Size:  result.PageSize,
+	})
 }
 
 // UpdateResource handles updating a resource

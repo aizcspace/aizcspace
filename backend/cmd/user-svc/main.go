@@ -210,6 +210,11 @@ func main() {
 		userV2 := v2.Group("", jwt.Middleware(authModule.Validator))
 		userV2Handler.RegisterV2Routes(userV2)
 
+		// Marketplace protected routes
+		if marketplaceModule.Handler != nil {
+			userV2.GET("/market/skill/my-items", marketplaceModule.Handler.GetMyPurchasedResources)
+		}
+
 		// Admin v2 routes — reuse the same admin module, uses its own authMiddleware
 		adminModule.RegisterRoutes(v2.Group("/admin"))
 	}

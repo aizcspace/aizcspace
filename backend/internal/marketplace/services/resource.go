@@ -28,14 +28,20 @@ type ResourceRepository interface {
 	IncrementViews(ctx context.Context, id string) error
 }
 
+// UserPurchaseRepository defines the interface for user purchase records
+type UserPurchaseRepository interface {
+	ListPurchasesByUser(ctx context.Context, userID string, offset, limit int) ([]*models.UserPurchase, int64, error)
+}
+
 // ResourceService handles resource operations
 type ResourceService struct {
-	repo ResourceRepository
+	repo         ResourceRepository
+	purchaseRepo UserPurchaseRepository
 }
 
 // NewResourceService creates a new resource service
-func NewResourceService(repo ResourceRepository) *ResourceService {
-	return &ResourceService{repo: repo}
+func NewResourceService(repo ResourceRepository, purchaseRepo UserPurchaseRepository) *ResourceService {
+	return &ResourceService{repo: repo, purchaseRepo: purchaseRepo}
 }
 
 // CreateResourceRequest represents a request to create a resource
@@ -333,4 +339,54 @@ func (s *ResourceService) IncrementDownloads(ctx context.Context, id string) err
 // IncrementViews increments view count
 func (s *ResourceService) IncrementViews(ctx context.Context, id string) error {
 	return s.repo.IncrementViews(ctx, id)
+}
+
+// GetPurchasedResourcesByUser gets resources purchased by a user
+func (s *ResourceService) GetPurchasedResourcesByUser(ctx context.Context, userID string, resourceType models.ResourceType, page, pageSize int) (*SearchResult, error) {
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 {
+		pageSize = 20
+	}
+	if pageSize > 100 {
+		pageSize = 100
+	}
+
+	if s.purchaseRepo == nil {
+		return &SearchResult{
+			Resources: []*models.Resource{},
+			Total:     0,
+			Page:      page,
+			PageSize:  pageSize,
+		}, nil
+	}
+
+	offset := (page - 1) * pageSize
+	purchases, total, err := s.purchaseRepo.ListPurchasesByUser(ctx, userID, offset, pageSize)
+	if err != nil {
+		return nil, err
+	}
+
+	resources := make([]*models.Resource, 0, len(purchases))
+	for _, p := range purchases {
+		resource, err := s.repo.GetByID(ctx, p.ResourceID)
+		if err != nil {
+			continue
+		}
+		if resource == nil {
+			continue
+		}
+		if resourceType != "" && resource.Type != resourceType {
+			continue
+		}
+		resources = append(resources, resource)
+	}
+
+	return &SearchResult{
+		Resources: resources,
+		Total:     total,
+		Page:      page,
+		PageSize:  pageSize,
+	}, nil
 }

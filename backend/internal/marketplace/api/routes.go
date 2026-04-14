@@ -55,6 +55,7 @@ func RegisterRoutes(router *gin.RouterGroup, handler *Handler, aiHandler *AIMode
 		protected.POST("/resources", handler.CreateResource)
 		protected.PUT("/resources/:id", handler.UpdateResource)
 		protected.DELETE("/resources/:id", handler.DeleteResource)
+		protected.GET("/my-resources", handler.GetMyPurchasedResources)
 
 		// Purchase
 		protected.POST("/resources/:id/purchase", handler.PurchaseResource)

@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Play, Package } from 'lucide-react';
 import { useNavigationAdapter } from '@/packages/core/platform';
 import { ExecuteDialog } from '../components/ExecuteDialog';
-import { listSkills, type Skill } from '../adapters/skillApi';
+import { getMySkills, type Skill } from '../adapters/skillApi';
 import { useProjectStore } from '@/stores/projectStore';
 import { useLanguage } from '@/context/LanguageContext';
 
@@ -30,15 +30,7 @@ export function MySkills() {
   const loadMySkills = async () => {
     setLoading(true);
     try {
-      // 使用 projectId，如果没有则使用默认值
-      const projectId = currentProject?.id || 'default-project';
-
-      // TODO: 实现获取用户已购买的 Skills
-      // 暂时显示所有已发布的 Skills 作为演示
-      const data = await listSkills(projectId, {
-        status: 'published',
-        limit: 20,
-      });
+      const data = await getMySkills({ limit: 20 });
       setSkills(data);
     } catch (error) {
       console.error(isZh ? '加载 Skills 失败:' : 'Failed to load Skills:', error);

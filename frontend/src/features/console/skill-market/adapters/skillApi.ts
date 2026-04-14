@@ -475,6 +475,54 @@ export async function confirmPayment(orderId: string, txHash: string): Promise<a
 }
 
 /**
+ * 获取我的 Skills（已购买）
+ */
+export async function getMySkills(params: { limit?: number; offset?: number } = {}): Promise<Skill[]> {
+  const usp = new URLSearchParams();
+  usp.set('type', 'skill');
+  if (params.limit) usp.set('limit', params.limit.toString());
+  if (params.offset) usp.set('offset', params.offset.toString());
+
+  const url = `${base}/api/v2/market/skill/my-items?${usp.toString()}`;
+  const res = await fetch(url, {
+    headers: {
+      ...getAuthHeaders(),
+      'Authorization': `Bearer ${localStorage.getItem('access_token') || ''}`,
+    }
+  });
+
+  if (!res.ok) {
+    throw new Error(`Failed to fetch my skills: ${res.statusText}`);
+  }
+
+  const json = await res.json();
+
+  // 适配 API 响应格式
+  const items = (json.data || []).map((item: any) => ({
+    id: item.id || item.product_id,
+    name: item.name,
+    provider: item.provider || item.provider_id?.toString() || 'unknown',
+    category: item.categories || (item.category ? [item.category] : []),
+    tags: item.tags || [],
+    brief: item.brief || item.description || '',
+    description: item.description,
+    logoUrl: item.logoUrl || item.logo_url,
+    rating: item.rating || 0,
+    downloadCount: item.downloadCount || item.download_count || 0,
+    status: item.status || 'published',
+    pricingType: item.pricingType || item.pricing_type || 'free',
+    pricingSummary: item.pricingSummary || 'Free',
+    runtime: item.runtime || item.metadata?.runtime || 'python',
+    permissions: item.permissions || item.metadata?.permissions || [],
+    version: item.version || item.metadata?.version,
+    createdAt: item.createdAt || item.created_at,
+    updatedAt: item.updatedAt || item.updated_at,
+  }));
+
+  return items;
+}
+
+/**
  * 获取订单列表
  */
 export async function listOrders(params: { status?: string; limit?: number; offset?: number } = {}): Promise<SkillOrder[]> {

@@ -38,7 +38,7 @@ func NewModule(db *gorm.DB) *Module {
 	userPurchaseRepo := repository.NewUserPurchaseRepository(db)
 
 	// Create services
-	resourceService := services.NewResourceService(resourceRepo)
+	resourceService := services.NewResourceService(resourceRepo, userPurchaseRepo)
 	reviewService := services.NewReviewService(reviewRepo, transactionRepo, resourceRepo)
 	searchService := services.NewSearchService(resourceRepo, nil)
 	versionService := services.NewVersionService(versionRepo, resourceRepo)
@@ -61,7 +61,6 @@ func NewModule(db *gorm.DB) *Module {
 
 	// Avoid unused variable warning
 	_ = transactionService
-	_ = userPurchaseRepo
 
 	return &Module{
 		Handler:           handler,
