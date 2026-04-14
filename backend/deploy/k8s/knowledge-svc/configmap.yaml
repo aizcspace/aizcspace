@@ -29,9 +29,9 @@ data:
   WEAVIATE_SCHEME: "http"
   WEAVIATE_HOST: "10.54.0.17:8080"
 
-  # Embedding Configuration
-  EMBEDDING_MODEL: "text-embedding-3-small"
-  EMBEDDING_DIMENSIONS: "1536"
+  # Embedding Configuration (LiteLLM BGE-M3)
+  EMBEDDING_MODEL: "bge-m3"
+  EMBEDDING_DIMENSIONS: "1024"
 
   # RAG Configuration
   CHUNK_SIZE: "1000"

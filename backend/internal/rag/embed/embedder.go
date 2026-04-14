@@ -82,8 +82,9 @@ func NewOpenAIEmbedder(config OpenAIEmbedderConfig) *OpenAIEmbedder {
 
 // embeddingRequest represents the request body for embedding API
 type embeddingRequest struct {
-	Model string   `json:"model"`
-	Input []string `json:"input"`
+	Model          string   `json:"model"`
+	Input          []string `json:"input"`
+	EncodingFormat string   `json:"encoding_format,omitempty"`
 }
 
 // embeddingResponse represents the response from embedding API

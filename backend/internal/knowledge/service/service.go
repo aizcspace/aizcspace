@@ -148,7 +148,7 @@ func (s *knowledgeService) CreateKnowledgeBase(ctx context.Context, userID strin
 	}
 
 	// Create vector collection for this knowledge base
-	if err := s.vectorStore.CreateCollection(ctx, kb.ID, 1536); err != nil {
+	if err := s.vectorStore.CreateCollection(ctx, kb.ID, s.embedding.Dimensions()); err != nil {
 		slog.Error("failed to create vector collection", "error", err, "kb_id", kb.ID)
 		// Continue - the KB is created, we can handle vector store separately
 	}

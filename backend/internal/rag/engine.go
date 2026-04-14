@@ -79,8 +79,8 @@ type Config struct {
 // DefaultConfig returns default RAG engine configuration
 func DefaultConfig() *Config {
 	return &Config{
-		EmbeddingModel:      "text-embedding-3-small",
-		EmbeddingDimensions: 1536,
+		EmbeddingModel:      "bge-m3",
+		EmbeddingDimensions: 1024,
 		EmbeddingBatchSize:  100,
 		ChunkSize:           1000,
 		ChunkOverlap:        200,

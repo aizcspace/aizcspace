@@ -49,13 +49,13 @@ type KBConfig struct {
 // DefaultKBConfig returns default knowledge base configuration
 func DefaultKBConfig() KBConfig {
 	return KBConfig{
-		EmbeddingModel:      "text-embedding-3-large",
+		EmbeddingModel:      "bge-m3",
 		ChunkSize:           1000,
 		ChunkOverlap:        200,
 		RetrievalTopK:       10,
 		SimilarityThreshold: 0.7,
 		RerankEnabled:       true,
-		RerankModel:         "bge-reranker-large",
+		RerankModel:         "bge-reranker-v2-m3",
 		VectorDB:            "weaviate",
 	}
 }

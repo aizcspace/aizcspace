@@ -60,8 +60,8 @@ func NewIngestionWorker(id string) (*IngestionWorker, error) {
 	wordParser := parsers.NewWordParser()
 	registry := ragingestion.NewParserRegistryWithAdvancedParsers(pdfParser, wordParser)
 
-	// Initialize embedding service
-	embeddingSvc := knowledgeservice.NewSimpleEmbeddingService()
+	// Initialize embedding service (LiteLLM BGE-M3)
+	embeddingSvc := knowledgeservice.NewLiteLLMEmbeddingService()
 
 	// Initialize Weaviate client
 	weaviateHost := getEnv("WEAVIATE_HOST", "10.54.0.17:8080")

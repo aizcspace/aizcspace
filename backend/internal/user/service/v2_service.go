@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"gaas-platform/backend/internal/auth/keycloak"
+	billingSvc "gaas-platform/backend/internal/billing/service"
 	knowledgedomain "gaas-platform/backend/internal/knowledge/domain"
 	"gaas-platform/backend/internal/user/domain"
 	workspacetypes "gaas-platform/backend/internal/workspace/types"
@@ -36,6 +37,7 @@ type V2Service struct {
 	knowledgeRepo     KnowledgeRepository
 	documentRepo      DocumentRepository
 	workspaceHomeRepo WorkspaceHomeRepository
+	billingService    billingSvc.BillingService
 }
 
 // UserRepository defines the interface for user data access
@@ -46,13 +48,14 @@ type UserRepository interface {
 }
 
 // NewV2Service creates a new user v2 service
-func NewV2Service(keycloakClient *keycloak.Client, userRepo UserRepository, knowledgeRepo KnowledgeRepository, documentRepo DocumentRepository, workspaceHomeRepo WorkspaceHomeRepository) *V2Service {
+func NewV2Service(keycloakClient *keycloak.Client, userRepo UserRepository, knowledgeRepo KnowledgeRepository, documentRepo DocumentRepository, workspaceHomeRepo WorkspaceHomeRepository, billingService billingSvc.BillingService) *V2Service {
 	return &V2Service{
 		keycloakClient:    keycloakClient,
 		userRepo:          userRepo,
 		knowledgeRepo:     knowledgeRepo,
 		documentRepo:      documentRepo,
 		workspaceHomeRepo: workspaceHomeRepo,
+		billingService:    billingService,
 	}
 }
 
@@ -473,10 +476,23 @@ type BillingInfo struct {
 
 // GetBilling gets user billing information
 func (s *V2Service) GetBilling(ctx context.Context, userID string) (*BillingInfo, error) {
-	// TODO: Get real billing data from billing service
+	if s.billingService == nil {
+		return &BillingInfo{
+			Plan:        "free",
+			Balance:     0,
+			Currency:    "AIZC",
+			NextBilling: nil,
+		}, nil
+	}
+
+	wallet, err := s.billingService.GetWallet(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get wallet: %w", err)
+	}
+
 	return &BillingInfo{
 		Plan:        "free",
-		Balance:     0,
+		Balance:     wallet.AIZCBalance,
 		Currency:    "AIZC",
 		NextBilling: nil,
 	}, nil
@@ -499,8 +515,7 @@ type UsageMetric struct {
 
 // GetUsage gets user usage statistics
 func (s *V2Service) GetUsage(ctx context.Context, userID string) (*UsageInfo, error) {
-	// TODO: Get real usage data from monitoring service
-	return &UsageInfo{
+	info := &UsageInfo{
 		Compute: UsageMetric{
 			Used:  0,
 			Limit: 100,
@@ -517,7 +532,32 @@ func (s *V2Service) GetUsage(ctx context.Context, userID string) (*UsageInfo, er
 			Unit:  "calls",
 		},
 		Period: "monthly",
-	}, nil
+	}
+
+	if s.billingService == nil {
+		return info, nil
+	}
+
+	charges, err := s.billingService.ListCharges(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list charges: %w", err)
+	}
+
+	for _, c := range charges {
+		if c.Status != "success" {
+			continue
+		}
+		switch string(c.ResourceType) {
+		case "compute":
+			info.Compute.Used += int64(c.UsageAmount)
+		case "storage":
+			info.Storage.Used += int64(c.UsageAmount)
+		case "api":
+			info.APICalls.Used += int64(c.UsageAmount)
+		}
+	}
+
+	return info, nil
 }
 
 // Invoice represents a billing invoice
@@ -533,8 +573,46 @@ type Invoice struct {
 
 // GetInvoices gets user invoices
 func (s *V2Service) GetInvoices(ctx context.Context, userID string, page, pageSize int) ([]Invoice, int64, error) {
-	// TODO: Get real invoices from billing service
-	return []Invoice{}, 0, nil
+	if s.billingService == nil {
+		return []Invoice{}, 0, nil
+	}
+
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 {
+		pageSize = 20
+	}
+
+	transactions, total, err := s.billingService.ListTransactions(ctx, userID, page, pageSize)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to list transactions: %w", err)
+	}
+
+	invoices := make([]Invoice, 0, len(transactions))
+	for _, tx := range transactions {
+		status := "pending"
+		if tx.Amount < 0 {
+			status = "paid"
+		}
+
+		var paidAt *time.Time
+		if tx.Amount < 0 {
+			paidAt = &tx.CreatedAt
+		}
+
+		invoices = append(invoices, Invoice{
+			ID:          tx.ID,
+			Amount:      tx.Amount,
+			Currency:    tx.Currency,
+			Status:      status,
+			Description: tx.Description,
+			CreatedAt:   tx.CreatedAt,
+			PaidAt:      paidAt,
+		})
+	}
+
+	return invoices, total, nil
 }
 
 // Wallet represents a user wallet

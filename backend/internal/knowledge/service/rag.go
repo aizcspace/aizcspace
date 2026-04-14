@@ -2,9 +2,14 @@
 package service
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"log/slog"
+	"net/http"
+	"os"
 	"time"
 
 	"gaas-platform/backend/internal/knowledge/domain"
@@ -25,6 +30,8 @@ type EmbeddingService interface {
 	GenerateEmbedding(ctx context.Context, text string) ([]float32, error)
 	// GenerateEmbeddings generates embeddings for multiple texts
 	GenerateEmbeddings(ctx context.Context, texts []string) ([][]float32, error)
+	// Dimensions returns the embedding vector dimensions
+	Dimensions() int
 }
 
 // NewRAGService creates a new RAG service
@@ -344,6 +351,123 @@ func buildContext(results []*SearchResultItem) string {
 	return context
 }
 
+// LiteLLMEmbeddingService calls LiteLLM gateway for BGE-M3 embeddings
+type LiteLLMEmbeddingService struct {
+	baseURL    string
+	apiKey     string
+	model      string
+	dimensions int
+	client     *http.Client
+}
+
+// NewLiteLLMEmbeddingService creates a LiteLLM embedding service with BGE-M3 defaults
+func NewLiteLLMEmbeddingService() *LiteLLMEmbeddingService {
+	baseURL := os.Getenv("LITELLM_BASE_URL")
+	if baseURL == "" {
+		baseURL = "http://192.168.15.239:4000/v1"
+	}
+	apiKey := os.Getenv("LITELLM_API_KEY")
+	if apiKey == "" {
+		apiKey = "sk-49483041aAxa"
+	}
+	return &LiteLLMEmbeddingService{
+		baseURL:    baseURL,
+		apiKey:     apiKey,
+		model:      "bge-m3",
+		dimensions: 1024,
+		client:     &http.Client{Timeout: 60 * time.Second},
+	}
+}
+
+// GenerateEmbedding generates embedding via LiteLLM BGE-M3
+func (s *LiteLLMEmbeddingService) GenerateEmbedding(ctx context.Context, text string) ([]float32, error) {
+	embeddings, err := s.GenerateEmbeddings(ctx, []string{text})
+	if err != nil {
+		return nil, err
+	}
+	if len(embeddings) == 0 {
+		return nil, fmt.Errorf("no embedding generated")
+	}
+	return embeddings[0], nil
+}
+
+// GenerateEmbeddings generates embeddings for multiple texts via LiteLLM
+func (s *LiteLLMEmbeddingService) GenerateEmbeddings(ctx context.Context, texts []string) ([][]float32, error) {
+	if len(texts) == 0 {
+		return nil, nil
+	}
+
+	type liteLLMEmbeddingRequest struct {
+		Model          string   `json:"model"`
+		Input          []string `json:"input"`
+		EncodingFormat string   `json:"encoding_format"`
+	}
+	type liteLLMEmbeddingResponse struct {
+		Data []struct {
+			Embedding []float32 `json:"embedding"`
+			Index     int       `json:"index"`
+		} `json:"data"`
+		Error *struct {
+			Message string `json:"message"`
+		} `json:"error,omitempty"`
+	}
+
+	reqBody := liteLLMEmbeddingRequest{
+		Model:          s.model,
+		Input:          texts,
+		EncodingFormat: "float",
+	}
+
+	jsonBody, err := json.Marshal(reqBody)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal embedding request: %w", err)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, "POST", s.baseURL+"/embeddings", bytes.NewBuffer(jsonBody))
+	if err != nil {
+		return nil, fmt.Errorf("failed to create embedding request: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+s.apiKey)
+
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("failed to send embedding request: %w", err)
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read embedding response: %w", err)
+	}
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("embedding API returned status %d: %s", resp.StatusCode, string(body))
+	}
+
+	var embedResp liteLLMEmbeddingResponse
+	if err := json.Unmarshal(body, &embedResp); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal embedding response: %w", err)
+	}
+
+	if embedResp.Error != nil {
+		return nil, fmt.Errorf("embedding API error: %s", embedResp.Error.Message)
+	}
+
+	embeddings := make([][]float32, len(texts))
+	for _, data := range embedResp.Data {
+		if data.Index < len(embeddings) {
+			embeddings[data.Index] = data.Embedding
+		}
+	}
+	return embeddings, nil
+}
+
+// Dimensions returns embedding dimensions
+func (s *LiteLLMEmbeddingService) Dimensions() int {
+	return s.dimensions
+}
+
 // SimpleEmbeddingService provides simple embedding generation (placeholder)
 type SimpleEmbeddingService struct{}
 
@@ -381,6 +505,11 @@ func (s *SimpleEmbeddingService) GenerateEmbedding(ctx context.Context, text str
 	return vector, nil
 }
 
+// Dimensions returns the embedding dimensions (OpenAI default)
+func (s *SimpleEmbeddingService) Dimensions() int {
+	return 1536
+}
+
 // GenerateEmbeddings generates embeddings for multiple texts
 func (s *SimpleEmbeddingService) GenerateEmbeddings(ctx context.Context, texts []string) ([][]float32, error) {
 	embeddings := make([][]float32, 0, len(texts))
@@ -414,5 +543,6 @@ func sqrt(x float64) float64 {
 	return z
 }
 
-// Ensure SimpleEmbeddingService implements EmbeddingService
+// Ensure interfaces are implemented
+var _ EmbeddingService = (*LiteLLMEmbeddingService)(nil)
 var _ EmbeddingService = (*SimpleEmbeddingService)(nil)

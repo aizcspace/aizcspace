@@ -101,7 +101,7 @@ func DefaultConfig() *Config {
 		Database:   "gaas",
 		User:       "postgres",
 		Password:   "",
-		Dimensions: 1536, // text-embedding-3-small
+		Dimensions: 1024, // bge-m3
 		SSLMode:    "disable",
 	}
 }
