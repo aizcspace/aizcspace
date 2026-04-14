@@ -381,7 +381,7 @@ func (c *K8sClient) RestoreVMSnapshot(ctx context.Context, snapshotID string) er
 		},
 	}
 
-	_, err = c.dynamicClient.Resource(c.vmRestoreGVR()).Namespace(namespace).Create(ctx, restore, metav1.UpdateOptions{})
+	_, err = c.dynamicClient.Resource(c.vmRestoreGVR()).Namespace(namespace).Create(ctx, restore, metav1.CreateOptions{})
 	if err != nil {
 		return fmt.Errorf("failed to restore VM snapshot: %w", err)
 	}

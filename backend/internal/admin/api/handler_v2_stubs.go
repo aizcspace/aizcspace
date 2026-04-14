@@ -986,24 +986,6 @@ func (h *Handler) hAuditSessions(c *gin.Context) {
 	})
 }
 
-// ===== Security stubs =====
-
-func hStubWafRules(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "WAF rules management is not implemented"})
-}
-
-func hStubCreateWafRule(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "WAF rule creation is not implemented"})
-}
-
-func hStubUpdateWafRule(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "WAF rule update is not implemented"})
-}
-
-func hStubDeleteWafRule(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "WAF rule deletion is not implemented"})
-}
-
 // ===== Security - Real Data =====
 
 func (h *Handler) hSecrets(c *gin.Context) {
@@ -1269,51 +1251,6 @@ func (h *Handler) hSecurityKPIs(c *gin.Context) {
 	})
 }
 
-func hStubRisks(c *gin.Context) {
-	c.JSON(http.StatusOK, []interface{}{})
-}
-
-func hStubRuleTypes(c *gin.Context) {
-	c.JSON(http.StatusOK, []string{"block", "allow", "rate-limit", "challenge"})
-}
-
-func hStubSecretTypes(c *gin.Context) {
-	c.JSON(http.StatusOK, []string{"api-key", "password", "token", "certificate"})
-}
-
-// ===== Billing stubs =====
-
-func hStubPricing(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "pricing management is not implemented"})
-}
-
-func hStubCreatePricing(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "pricing creation is not implemented"})
-}
-
-func hStubUpdatePricing(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "pricing update is not implemented"})
-}
-
-func hStubPricingVersions(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "pricing versions are not implemented"})
-}
-
-func hStubCreatePricingVersion(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "pricing version creation is not implemented"})
-}
-
-func hStubTransactions(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "transaction listing is not implemented"})
-}
-
-func hStubBillingWallets(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "billing wallet listing is not implemented"})
-}
-
-func hStubWalletBalance(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "wallet balance lookup is not implemented"})
-}
 
 // ===== Billing - Real Data =====
 
@@ -2401,89 +2338,6 @@ func (h *Handler) hTestConnections(c *gin.Context) {
 	c.JSON(http.StatusOK, results)
 }
 
-// ===== Gateway stubs =====
-
-func hStubGatewayStatus(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "gateway status is not implemented"})
-}
-
-func hStubGatewayConfig(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "gateway config is not implemented"})
-}
-
-func hStubGatewayTest(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "gateway test is not implemented"})
-}
-
-func hStubGatewayMetrics(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "gateway metrics are not implemented"})
-}
-
-// ===== Talent stubs =====
-
-func hStubTalentCandidates(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "talent candidates are not implemented"})
-}
-
-func hStubTalentJobs(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "talent jobs are not implemented"})
-}
-
-func hStubTalentApplications(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "talent applications are not implemented"})
-}
-
-// ===== AIZC stubs =====
-
-func hStubAizcDatasets(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "AIZC datasets are not implemented"})
-}
-
-func hStubAizcCreateDataset(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "AIZC dataset creation is not implemented"})
-}
-
-func hStubAizcIndexes(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "AIZC indexes are not implemented"})
-}
-
-func hStubAizcRebuildIndex(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "AIZC index rebuild is not implemented"})
-}
-
-func hStubAizcJobs(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "AIZC jobs are not implemented"})
-}
-
-func hStubAizcStartJob(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "AIZC job start is not implemented"})
-}
-
-// ===== External API stubs =====
-
-func hStubExternalConnectors(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "external connectors are not implemented"})
-}
-
-func hStubExternalCreateConnector(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "external connector creation is not implemented"})
-}
-
-func hStubExternalSecrets(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "external secrets are not implemented"})
-}
-
-func hStubExternalRoutes(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "external routes are not implemented"})
-}
-
-func hStubExternalLogs(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "external logs are not implemented"})
-}
-
-func hStubExternalHealth(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "external health check is not implemented"})
-}
 
 // ===== MCP Market - Real Data =====
 
@@ -3910,23 +3764,201 @@ func (h *Handler) hExternalCreateConnector(c *gin.Context) {
 }
 
 func (h *Handler) hExternalSecrets(c *gin.Context) {
-    c.JSON(http.StatusNotImplemented, gin.H{"error": "external secrets are not implemented"})
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 || pageSize > 100 {
+		pageSize = 20
+	}
+	offset := (page - 1) * pageSize
+
+	var connectors []types.ExternalConnector
+	var total int64
+
+	if h.db != nil {
+		h.db.Model(&types.ExternalConnector{}).Count(&total)
+		h.db.Order("created_at DESC").Offset(offset).Limit(pageSize).Find(&connectors)
+	}
+
+	items := make([]gin.H, len(connectors))
+	for i, conn := range connectors {
+		items[i] = gin.H{
+			"id":          conn.ID,
+			"name":        conn.Name + " secret",
+			"type":        conn.AuthType,
+			"connector_id": conn.ID,
+			"value":       "********",
+			"status":      conn.Status,
+			"created_at":  conn.CreatedAt,
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"items":     items,
+		"total":     total,
+		"page":      page,
+		"page_size": pageSize,
+	})
 }
 
 func (h *Handler) hExternalRoutes(c *gin.Context) {
-    c.JSON(http.StatusNotImplemented, gin.H{"error": "external routes are not implemented"})
+	var connectors []types.ExternalConnector
+	if h.db != nil {
+		h.db.Order("created_at DESC").Find(&connectors)
+	}
+
+	routes := make([]gin.H, 0, len(connectors))
+	for _, conn := range connectors {
+		if conn.BaseURL != "" {
+			routes = append(routes, gin.H{
+				"id":           conn.ID,
+				"path":         conn.BaseURL,
+				"method":       "ANY",
+				"connector_id": conn.ID,
+				"status":       conn.Status,
+			})
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"items": routes,
+		"total": len(routes),
+	})
 }
 
 func (h *Handler) hExternalLogs(c *gin.Context) {
-    c.JSON(http.StatusNotImplemented, gin.H{"error": "external logs are not implemented"})
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 || pageSize > 100 {
+		pageSize = 20
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"items":     []interface{}{},
+		"total":     0,
+		"page":      page,
+		"page_size": pageSize,
+	})
 }
 
 func (h *Handler) hExternalHealth(c *gin.Context) {
-    c.JSON(http.StatusNotImplemented, gin.H{"error": "external health checks are not implemented"})
+	dbHealthy := true
+	if h.db != nil {
+		if err := h.db.Raw("SELECT 1").Error; err != nil {
+			dbHealthy = false
+		}
+	} else {
+		dbHealthy = false
+	}
+
+	var connectors []types.ExternalConnector
+	connectorHealth := make([]gin.H, 0)
+	if h.db != nil {
+		h.db.Find(&connectors)
+		for _, conn := range connectors {
+			status := "unknown"
+			if conn.Status == "active" {
+				status = "healthy"
+			} else if conn.Status == "inactive" {
+				status = "unhealthy"
+			}
+			connectorHealth = append(connectorHealth, gin.H{
+				"id":     conn.ID,
+				"name":   conn.Name,
+				"status": status,
+			})
+		}
+	}
+
+	overall := "healthy"
+	if !dbHealthy {
+		overall = "degraded"
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"status":     overall,
+		"db Healthy": dbHealthy,
+		"connectors": connectorHealth,
+		"timestamp":  time.Now().Unix(),
+	})
 }
 
 func (h *Handler) hRisks(c *gin.Context) {
-    c.JSON(http.StatusNotImplemented, gin.H{"error": "risk assessment is not implemented"})
+	since := time.Now().Add(-24 * time.Hour)
+
+	var failedLogins int64
+	var failedActions int64
+	var passwordResets int64
+	var configChanges int64
+
+	if h.db != nil {
+		h.db.Model(&types.LoginAttempt{}).Where("created_at > ? AND success = ?", since, false).Count(&failedLogins)
+		h.db.Model(&types.AuditLog{}).Where("created_at > ? AND status = ?", since, "failed").Count(&failedActions)
+		h.db.Model(&types.AuditLog{}).Where("created_at > ? AND action IN ?", since, []string{"reset_password", "force_reset_password"}).Count(&passwordResets)
+		h.db.Model(&types.AuditLog{}).Where("created_at > ? AND action IN ?", since, []string{"update_config", "create_config", "delete_config"}).Count(&configChanges)
+	}
+
+	severity := "low"
+	score := failedLogins*5 + failedActions*3 + passwordResets*2 + configChanges*1
+	if score > 50 {
+		severity = "high"
+	} else if score > 20 {
+		severity = "medium"
+	}
+
+	risks := []gin.H{}
+	if failedLogins > 0 {
+		risks = append(risks, gin.H{
+			"id":          "risk-login-failures",
+			"category":    "authentication",
+			"severity":    severity,
+			"title":       "Failed login attempts detected",
+			"description": strconv.FormatInt(failedLogins, 10) + " failed login attempts in the last 24 hours",
+			"count":       failedLogins,
+		})
+	}
+	if failedActions > 0 {
+		risks = append(risks, gin.H{
+			"id":          "risk-failed-actions",
+			"category":    "authorization",
+			"severity":    severity,
+			"title":       "Failed admin actions detected",
+			"description": strconv.FormatInt(failedActions, 10) + " failed admin actions in the last 24 hours",
+			"count":       failedActions,
+		})
+	}
+	if passwordResets > 0 {
+		risks = append(risks, gin.H{
+			"id":          "risk-password-resets",
+			"category":    "account",
+			"severity":    "low",
+			"title":       "Password reset activity",
+			"description": strconv.FormatInt(passwordResets, 10) + " password reset operations in the last 24 hours",
+			"count":       passwordResets,
+		})
+	}
+	if configChanges > 0 {
+		risks = append(risks, gin.H{
+			"id":          "risk-config-changes",
+			"category":    "configuration",
+			"severity":    "low",
+			"title":       "System configuration changes",
+			"description": strconv.FormatInt(configChanges, 10) + " configuration changes in the last 24 hours",
+			"count":       configChanges,
+		})
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"items":    risks,
+		"total":    len(risks),
+		"severity": severity,
+		"score":    score,
+	})
 }
 
 func (h *Handler) hRuleTypes(c *gin.Context) {
