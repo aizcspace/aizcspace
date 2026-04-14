@@ -16,12 +16,10 @@ type DefaultHarvesterClient struct {
 // NewHarvesterClient creates a new Harvester client
 func NewHarvesterClient(apiURL, apiKey, namespace string) *DefaultHarvesterClient {
 	if apiURL == "" {
-		// Return mock client for development
-		return &DefaultHarvesterClient{
-			apiURL:    "http://mock-harvester",
-			apiKey:    "mock-key",
-			namespace: namespace,
-		}
+		apiURL = "http://mock-harvester"
+	}
+	if apiKey == "" {
+		apiKey = "mock-key"
 	}
 	return &DefaultHarvesterClient{
 		apiURL:    apiURL,
@@ -32,50 +30,27 @@ func NewHarvesterClient(apiURL, apiKey, namespace string) *DefaultHarvesterClien
 
 // CreateVM creates a new VM in Harvester
 func (c *DefaultHarvesterClient) CreateVM(ctx context.Context, vm *VirtualMachine) error {
-	// In a real implementation, this would:
-	// 1. Create a VirtualMachine CRD in Harvester
-	// 2. Wait for the VM to be provisioned
-	// 3. Get the VM's IP address
-	// 4. Configure FRP tunnel if needed
-
-	fmt.Printf("[HARVESTER] Creating VM %s (mode: %s)\n", vm.ID, vm.Mode)
-	fmt.Printf("  CPU: %d cores\n", vm.CPU)
-	fmt.Printf("  Memory: %d GB\n", vm.MemoryGB)
-	fmt.Printf("  Storage: %d GB\n", vm.StorageGB)
-	if vm.GPU > 0 {
-		fmt.Printf("  GPU: %d x %s\n", vm.GPU, vm.GPUType)
-	}
-
-	// Mock: Simulate VM creation
-	vm.IPAddress = fmt.Sprintf("192.168.1.%d", 100+len(vm.ID)%100)
-	vm.Domain = fmt.Sprintf("%s.miner.gaas.local", vm.ID)
-
-	return nil
+	return fmt.Errorf("not implemented: Harvester VM creation requires Harvester API integration")
 }
 
 // DeleteVM deletes a VM from Harvester
 func (c *DefaultHarvesterClient) DeleteVM(ctx context.Context, vmID string) error {
-	fmt.Printf("[HARVESTER] Deleting VM %s\n", vmID)
-	return nil
+	return fmt.Errorf("not implemented: Harvester VM deletion requires Harvester API integration")
 }
 
 // StartVM starts a stopped VM
 func (c *DefaultHarvesterClient) StartVM(ctx context.Context, vmID string) error {
-	fmt.Printf("[HARVESTER] Starting VM %s\n", vmID)
-	return nil
+	return fmt.Errorf("not implemented: Harvester VM start requires Harvester API integration")
 }
 
 // StopVM stops a running VM
 func (c *DefaultHarvesterClient) StopVM(ctx context.Context, vmID string) error {
-	fmt.Printf("[HARVESTER] Stopping VM %s\n", vmID)
-	return nil
+	return fmt.Errorf("not implemented: Harvester VM stop requires Harvester API integration")
 }
 
 // GetVMStatus gets the status of a VM
 func (c *DefaultHarvesterClient) GetVMStatus(ctx context.Context, vmID string) (string, error) {
-	// In a real implementation, this would query the Harvester API
-	// For now, return a mock status
-	return "Running", nil
+	return "", fmt.Errorf("not implemented: Harvester VM status requires Harvester API integration")
 }
 
 // Ensure DefaultHarvesterClient implements HarvesterClient interface
