@@ -12,6 +12,7 @@ import (
 // IMemoryRepository defines memory repository interface
 type IMemoryRepository interface {
 	Create(ctx context.Context, m *types.Memory) error
+	GetByID(ctx context.Context, userID, id string) (*types.Memory, error)
 	GetByKey(ctx context.Context, userID, key string) (*types.Memory, error)
 	ListByUser(ctx context.Context, userID string) ([]*types.Memory, error)
 	ListByWorkbench(ctx context.Context, userID, workbenchID string) ([]*types.Memory, error)
@@ -30,6 +31,14 @@ func NewMemoryRepository(db *gorm.DB) IMemoryRepository {
 
 func (r *MemoryRepository) Create(ctx context.Context, m *types.Memory) error {
 	return r.db.WithContext(ctx).Create(m).Error
+}
+
+func (r *MemoryRepository) GetByID(ctx context.Context, userID, id string) (*types.Memory, error) {
+	var mem types.Memory
+	err := r.db.WithContext(ctx).
+		Where("user_id = ? AND id = ?", userID, id).
+		First(&mem).Error
+	return &mem, err
 }
 
 func (r *MemoryRepository) GetByKey(ctx context.Context, userID, key string) (*types.Memory, error) {

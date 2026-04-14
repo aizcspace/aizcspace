@@ -4,6 +4,7 @@ package api
 import (
 	"net/http"
 	"strconv"
+	"time"
 
 	"gaas-platform/backend/internal/hub/service"
 	"gaas-platform/backend/internal/hub/types"
@@ -380,7 +381,7 @@ func (h *Handler) ListMemoriesBySource(c *gin.Context) {
 }
 
 func (h *Handler) SyncMemory(c *gin.Context) {
-	// userID := getUserID(c) // Will be used when sync logic is implemented
+	userID := getUserID(c)
 	var req struct {
 		WorkbenchID string   `json:"workbench_id" binding:"required"`
 		MemoryIDs   []string `json:"memory_ids" binding:"required"`
@@ -390,11 +391,33 @@ func (h *Handler) SyncMemory(c *gin.Context) {
 		return
 	}
 
-	// TODO: Implement actual sync logic
+	var syncedCount int
+	var failedIDs []string
+
+	for _, memID := range req.MemoryIDs {
+		mem, err := h.MemoryService.GetByID(c.Request.Context(), userID, memID)
+		if err != nil {
+			failedIDs = append(failedIDs, memID)
+			continue
+		}
+
+		// Update workbench_id to sync to target workbench
+		mem.WorkbenchID = req.WorkbenchID
+		mem.UpdatedAt = time.Now()
+
+		if err := h.MemoryService.Store(c.Request.Context(), mem); err != nil {
+			failedIDs = append(failedIDs, memID)
+			continue
+		}
+		syncedCount++
+	}
+
 	c.JSON(http.StatusOK, gin.H{
-		"message":      "sync initiated",
+		"message":      "sync completed",
 		"workbench_id": req.WorkbenchID,
-		"memory_count": len(req.MemoryIDs),
+		"synced_count": syncedCount,
+		"failed_count": len(failedIDs),
+		"failed_ids":   failedIDs,
 	})
 }
 

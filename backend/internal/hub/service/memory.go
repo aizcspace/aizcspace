@@ -21,6 +21,10 @@ func (s *MemoryService) Store(ctx context.Context, mem *types.Memory) error {
 	return s.repo.Create(ctx, mem)
 }
 
+func (s *MemoryService) GetByID(ctx context.Context, userID, id string) (*types.Memory, error) {
+	return s.repo.GetByID(ctx, userID, id)
+}
+
 func (s *MemoryService) Get(ctx context.Context, userID, key string) (*types.Memory, error) {
 	return s.repo.GetByKey(ctx, userID, key)
 }

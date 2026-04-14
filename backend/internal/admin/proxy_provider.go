@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
+	"net/http"
 	"time"
 
 	"gaas-platform/backend/internal/miner/v2/proxy"
@@ -170,21 +172,55 @@ type ProviderTestResult struct {
 
 // TestProvider tests provider connectivity
 func (s *ProxyProviderService) TestProvider(ctx context.Context, providerID string) (*ProviderTestResult, error) {
-	_, err := s.GetProvider(ctx, providerID)
+	provider, err := s.GetProvider(ctx, providerID)
 	if err != nil {
 		return nil, err
 	}
 
-	// TODO: Implement actual connectivity test to provider
-	// For now, return mock result
 	result := &ProviderTestResult{
-		ProviderID:   providerID,
-		Success:      true,
-		LatencyMs:    150,
-		TestIP:       "192.168.1.100",
-		TestCountry:  "US",
-		ErrorMessage: "",
-		TestedAt:     time.Now(),
+		ProviderID: providerID,
+		TestedAt:   time.Now(),
+	}
+
+	start := time.Now()
+
+	if provider.APIEndpoint != "" {
+		client := &http.Client{Timeout: 10 * time.Second}
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, provider.APIEndpoint, nil)
+		if err != nil {
+			result.ErrorMessage = fmt.Sprintf("failed to create request: %v", err)
+			return result, nil
+		}
+		if provider.APIKey != "" {
+			apiKey, _ := base64.StdEncoding.DecodeString(provider.APIKey)
+			req.Header.Set("Authorization", "Bearer "+string(apiKey))
+		}
+
+		resp, err := client.Do(req)
+		if err != nil {
+			result.ErrorMessage = fmt.Sprintf("connection failed: %v", err)
+			return result, nil
+		}
+		defer resp.Body.Close()
+
+		result.LatencyMs = int(time.Since(start).Milliseconds())
+		result.Success = resp.StatusCode >= 200 && resp.StatusCode < 300
+		if !result.Success {
+			result.ErrorMessage = fmt.Sprintf("unexpected status code: %d", resp.StatusCode)
+		}
+	} else if provider.Host != "" && provider.Port > 0 {
+		addr := fmt.Sprintf("%s:%d", provider.Host, provider.Port)
+		conn, err := net.DialTimeout("tcp", addr, 10*time.Second)
+		if err != nil {
+			result.ErrorMessage = fmt.Sprintf("tcp connection failed: %v", err)
+			return result, nil
+		}
+		conn.Close()
+
+		result.LatencyMs = int(time.Since(start).Milliseconds())
+		result.Success = true
+	} else {
+		result.ErrorMessage = "no API endpoint or host configured for testing"
 	}
 
 	return result, nil
