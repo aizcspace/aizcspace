@@ -41,6 +41,7 @@ import (
 	"gaas-platform/backend/internal/aizc/task"
 	"gaas-platform/backend/internal/aizc/types"
 	"gaas-platform/backend/internal/insights"
+	"gaas-platform/backend/internal/realtime"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -65,7 +66,7 @@ type Module struct {
 }
 
 // NewModule creates a new AIZC module
-func NewModule(db *gorm.DB) (*Module, error) {
+func NewModule(db *gorm.DB, hub *realtime.Hub) (*Module, error) {
 	// Initialize pod manager
 	podManager, err := pod.NewManager()
 	if err != nil {
@@ -112,7 +113,7 @@ func NewModule(db *gorm.DB) (*Module, error) {
 
 	// Initialize session manager and stream reporter
 	sessionManager := session.NewGormManager(db)
-	streamReporter := stream.NewHubReporter(nil, taskQueue)
+	streamReporter := stream.NewHubReporter(hub, taskQueue)
 
 	module := &Module{
 		db:                db,

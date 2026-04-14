@@ -63,6 +63,9 @@ const APIKeysPage = lazy(() => import('./api-keys/ApiKeysPage').then(m => ({ def
 // Agent 进化模块
 const AgentEvolutionPage = lazy(() => import('./agent-evolution/pages/AgentEvolutionPage'));
 
+// Skills 编辑器模块 (Multica)
+const SkillsEditorPage = lazy(() => import('./skills').then(m => ({ default: m.SkillsEditorPage })));
+
 // 虚拟手机投屏模块
 const VPhoneStreamingPage = lazy(() => Promise.resolve({ default: () => <PlaceholderPage title="虚拟手机" /> }));
 
@@ -119,6 +122,7 @@ export const consoleRoutes: RouteObject[] = [
       // 系统
       { path: 'workflows/*', element: withSuspense(WorkflowsPage) },
       { path: 'knowledge/*', element: withSuspense(KnowledgePage) },
+      { path: 'skills', element: withSuspense(SkillsEditorPage) },
       { path: 'billing/*', element: withSuspense(BillingPage) },
       { path: 'monitoring', element: withSuspense(MonitoringPage) },
       { path: 'settings/*', element: withSuspense(SettingsPage) },

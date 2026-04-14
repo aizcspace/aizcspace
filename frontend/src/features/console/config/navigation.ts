@@ -47,6 +47,7 @@ import {
   Wifi,
   WifiOff,
   Dna,
+  Wrench,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -190,6 +191,16 @@ export const consoleNavigation: NavItem[] = [
     icon: Megaphone,
     color: 'from-purple-500 to-pink-500',
     description: '营销活动和内容管理',
+  },
+  {
+    id: 'skills',
+    category: 'workbench',
+    name: '技能编辑器',
+    nameEn: 'Skills Editor',
+    href: '/console/skills',
+    icon: Wrench,
+    color: 'from-lime-500 to-green-500',
+    description: '编辑和管理 AI 技能',
   },
   {
     id: 'workflows',
@@ -381,4 +392,5 @@ export const iconMap: Record<string, LucideIcon> = {
   ChevronRight,
   Wifi,
   Dna,
+  Wrench,
 };
