@@ -13,16 +13,16 @@ func TestNewCalculator(t *testing.T) {
 	}
 
 	// Check default rates
-	if calc.BaseCPURate != 1000 {
-		t.Errorf("expected CPU rate 1000, got %d", calc.BaseCPURate)
+	if calc.BaseCPURate != 500 {
+		t.Errorf("expected CPU rate 500, got %d", calc.BaseCPURate)
 	}
 
-	if calc.BaseMemoryRate != 200 {
-		t.Errorf("expected memory rate 200, got %d", calc.BaseMemoryRate)
+	if calc.BaseMemoryRate != 300 {
+		t.Errorf("expected memory rate 300, got %d", calc.BaseMemoryRate)
 	}
 
-	if calc.BaseStorageRate != 10 {
-		t.Errorf("expected storage rate 10, got %d", calc.BaseStorageRate)
+	if calc.BaseStorageRate != 50 {
+		t.Errorf("expected storage rate 50, got %d", calc.BaseStorageRate)
 	}
 
 	if calc.BaseIPRate != 1000 {

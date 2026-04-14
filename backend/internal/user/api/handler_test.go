@@ -66,16 +66,11 @@ func TestGetUserHeader(t *testing.T) {
 			},
 		},
 		{
-			name:           "without authentication - returns mock data",
+			name:           "without authentication - returns 401",
 			userID:         "",
-			expectedStatus: http.StatusOK,
+			expectedStatus: http.StatusUnauthorized,
 			checkResponse: func(t *testing.T, resp *UserHeaderResponse) {
-				// Should return mock data
-				assert.Equal(t, int64(10), resp.Projects.Total)
-				assert.Equal(t, int64(5), resp.Projects.ApprovedCount)
-				assert.Equal(t, int64(3), resp.Projects.PendingCount)
-				assert.Equal(t, "AIZC", resp.Wallet.Currency)
-				assert.True(t, resp.System.GPUAvailable)
+				// No response body to check for 401
 			},
 		},
 	}
@@ -94,19 +89,21 @@ func TestGetUserHeader(t *testing.T) {
 
 			// Create router
 			router := gin.New()
+
+			// Add user ID to context if provided
+			if tt.userID != "" {
+				router.Use(func(c *gin.Context) {
+					c.Set("userID", tt.userID)
+					c.Next()
+				})
+			}
+
 			v1 := router.Group("/api/v1")
 			handler.RegisterRoutes(v1)
 
 			// Create request
 			w := httptest.NewRecorder()
 			req, _ := http.NewRequest("GET", "/api/v1/user/header", nil)
-
-			// Add user ID to context if provided
-			if tt.userID != "" {
-				router.Use(func(c *gin.Context) {
-					c.Set("userID", tt.userID)
-				})
-			}
 
 			// Perform request
 			router.ServeHTTP(w, req)
@@ -138,6 +135,10 @@ func TestGetUserHeaderResponseStructure(t *testing.T) {
 	mockWallet := &MockWalletService{balance: 100.0, currency: "AIZC"}
 	handler := NewHandler(mockService, mockWallet)
 	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		c.Set("userID", "user_123")
+		c.Next()
+	})
 	v1 := router.Group("/api/v1")
 	handler.RegisterRoutes(v1)
 

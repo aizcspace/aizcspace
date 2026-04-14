@@ -517,18 +517,20 @@ func TestVariableResolver_Resolve(t *testing.T) {
 
 // TestVariableResolver_ResolveTemplate tests template resolution
 func TestVariableResolver_ResolveTemplate(t *testing.T) {
-	execCtx := models.NewExecutionContext("exec-1", "wf-1", nil, models.DefaultWorkflowSettings())
+	execCtx := models.NewExecutionContext("exec-1", "wf-1", map[string]interface{}{
+		"name": "World",
+	}, models.DefaultWorkflowSettings())
 	resolver := NewVariableResolver(execCtx)
 
-	// Current implementation just returns the template
 	template := "Hello {{name}}"
 	result, err := resolver.ResolveTemplate(template)
 	if err != nil {
 		t.Errorf("expected no error, got: %v", err)
 	}
 
-	if result != template {
-		t.Errorf("expected '%s', got '%s'", template, result)
+	expected := "Hello World"
+	if result != expected {
+		t.Errorf("expected '%s', got '%s'", expected, result)
 	}
 }
 

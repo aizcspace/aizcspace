@@ -162,7 +162,6 @@ func TestSecurityService_ScanResource_NoContentOrDependencies(t *testing.T) {
 	// No content or dependencies, so no scanning
 	reportRepo.On("Update", ctx, mock.AnythingOfType("*models.SecurityReport")).Return(nil)
 	resourceRepo.On("UpdateSecurityScore", ctx, "resource-1", mock.AnythingOfType("int")).Return(nil)
-	resourceRepo.On("UpdateSecurityReportID", ctx, "resource-1", mock.AnythingOfType("string")).Return(nil)
 
 	report, err := service.ScanResource(ctx, "resource-1", models.ResourceTypeSkill, nil)
 
@@ -242,7 +241,7 @@ func TestSecurityService_ScanResource_CodeScanError(t *testing.T) {
 	scanner.AssertExpectations(t)
 }
 
-func TestSecurityService_ScanResource_DependencyScanError(t *testing.T) {
+func TestSecurityService_ScanResource_SecretScanError(t *testing.T) {
 	service, reportRepo, resourceRepo, scanner := setupSecurityService()
 	ctx := context.Background()
 
@@ -252,19 +251,18 @@ func TestSecurityService_ScanResource_DependencyScanError(t *testing.T) {
 	}
 
 	content := []byte("package main")
-	dependencies := []string{"dep1"}
 
 	resourceRepo.On("GetByID", ctx, "resource-1").Return(resource, nil)
 	reportRepo.On("Create", ctx, mock.AnythingOfType("*models.SecurityReport")).Return(nil)
 	scanner.On("ScanCode", ctx, content, models.ResourceTypeSkill).Return(&models.CodeScanResult{Findings: []models.CodeFinding{}}, nil)
-	scanner.On("CheckDependencies", ctx, dependencies).Return(nil, errors.New("dependency scan error"))
+	scanner.On("ScanSecrets", ctx, content).Return(nil, errors.New("secret scan error"))
 	reportRepo.On("Update", ctx, mock.AnythingOfType("*models.SecurityReport")).Return(nil)
 
 	report, err := service.ScanResource(ctx, "resource-1", models.ResourceTypeSkill, content)
 
 	assert.Error(t, err)
 	assert.Nil(t, report)
-	assert.Contains(t, err.Error(), "dependency scan failed")
+	assert.Contains(t, err.Error(), "secret scan failed")
 
 	reportRepo.AssertExpectations(t)
 	resourceRepo.AssertExpectations(t)

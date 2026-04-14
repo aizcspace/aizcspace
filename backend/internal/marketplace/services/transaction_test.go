@@ -159,11 +159,18 @@ func TestTransactionService_GetResourceStats(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("valid resource ID", func(t *testing.T) {
+		repo.On("GetResourceStats", ctx, "resource-1").Return(&models.TransactionResourceStats{
+			ResourceID:    "resource-1",
+			TotalSales:    10,
+			TotalRevenue:  10000,
+		}, nil).Once()
+
 		stats, err := service.GetResourceStats(ctx, "resource-1")
 
 		assert.NoError(t, err)
 		assert.NotNil(t, stats)
 		assert.Equal(t, "resource-1", stats.ResourceID)
+		repo.AssertExpectations(t)
 	})
 
 	t.Run("empty resource ID", func(t *testing.T) {
@@ -181,11 +188,22 @@ func TestTransactionService_GetDeveloperStats(t *testing.T) {
 
 	t.Run("valid developer ID", func(t *testing.T) {
 		now := time.Now()
+		repo.On("GetDeveloperStats", ctx, "developer-1", &now, &now).Return(&DeveloperStats{
+			DeveloperID:      "developer-1",
+			TotalSales:       5,
+			TotalRevenue:     5000,
+			PlatformRevenue:  1000,
+			DeveloperRevenue: 4000,
+			PeriodStart:      now,
+			PeriodEnd:        now,
+		}, nil).Once()
+
 		stats, err := service.GetDeveloperStats(ctx, "developer-1", &now, &now)
 
 		assert.NoError(t, err)
 		assert.NotNil(t, stats)
 		assert.Equal(t, "developer-1", stats.DeveloperID)
+		repo.AssertExpectations(t)
 	})
 
 	t.Run("empty developer ID", func(t *testing.T) {
@@ -202,10 +220,22 @@ func TestTransactionService_GetPlatformStats(t *testing.T) {
 	ctx := context.Background()
 
 	now := time.Now()
+	repo.On("GetPlatformStats", ctx, &now, &now).Return(&PlatformStats{
+		TotalTransactions:  100,
+		TotalVolume:        100000,
+		TotalPlatformFee:   20000,
+		TotalDeveloperFee:  80000,
+		TotalRefunds:       0,
+		TotalRefundAmount:  0,
+		PeriodStart:        now,
+		PeriodEnd:          now,
+	}, nil).Once()
+
 	stats, err := service.GetPlatformStats(ctx, &now, &now)
 
 	assert.NoError(t, err)
 	assert.NotNil(t, stats)
+	repo.AssertExpectations(t)
 }
 
 func TestTransactionService_CancelTransaction(t *testing.T) {
@@ -337,12 +367,18 @@ func TestTransactionService_ListTransactions(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			if tt.wantErr {
+				repo.On("ListByFilter", ctx, mock.AnythingOfType("TransactionFilter")).Return(nil, int64(0), errors.New("list error")).Once()
+			}
+
 			_, err := service.ListTransactions(ctx, tt.options)
 			if tt.wantErr {
 				assert.Error(t, err)
 			} else {
 				assert.NoError(t, err)
 			}
+
+			repo.AssertExpectations(t)
 		})
 	}
 }
