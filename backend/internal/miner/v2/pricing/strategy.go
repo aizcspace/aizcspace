@@ -148,20 +148,42 @@ func (e *Engine) GetPrice(model string) (float64, error) {
 	return getOfficialPrice(model), nil
 }
 
-// getOfficialPrice returns the official price for a model (placeholder)
+// getOfficialPrice returns the official price for a model (per 1M tokens in USD)
 func getOfficialPrice(model string) float64 {
-	// These should come from an oracle
 	prices := map[string]float64{
-		"gpt-4":           30.0,
-		"gpt-3.5-turbo":   2.0,
-		"claude-3-opus":   15.0,
-		"claude-3-sonnet": 3.0,
-		"gemini-pro":      1.25,
+		"gpt-4":                   30.0,
+		"gpt-4-turbo":             10.0,
+		"gpt-4o":                  2.5,
+		"gpt-4o-mini":             0.15,
+		"gpt-3.5-turbo":           2.0,
+		"claude-3-opus":           15.0,
+		"claude-3-sonnet":         3.0,
+		"claude-3-5-sonnet":       3.0,
+		"claude-3-haiku":          0.25,
+		"gemini-pro":              1.25,
+		"gemini-1.5-pro":          3.5,
+		"gemini-1.5-flash":        0.35,
+		"text-embedding-3-small":  0.02,
+		"text-embedding-3-large":  0.13,
+		"text-embedding-ada-002":  0.10,
+		"kimi-k2.5":               1.0,
+		"deepseek-v3":             0.14,
+		"deepseek-r1":             0.55,
+		"qwen-3.5-122b":           1.6,
+		"glm-4.7":                 0.5,
 	}
 
 	if price, ok := prices[model]; ok {
 		return price
 	}
+
+	// Prefix matching for variants
+	for key, price := range prices {
+		if len(model) > len(key) && model[:len(key)] == key {
+			return price
+		}
+	}
+
 	return 10.0 // default
 }
 

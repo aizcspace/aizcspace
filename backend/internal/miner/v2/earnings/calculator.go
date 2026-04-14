@@ -176,21 +176,60 @@ func (c *Calculator) GetEarningsByModel(minerID string) (map[string]int64, error
 
 // getPricing gets pricing for a model
 func (c *Calculator) getPricing(model string) (inputPrice, outputPrice float64, err error) {
-	// In a real implementation, this would query a pricing service
-	// For now, use hardcoded prices
+	// Try to get from database first (miner_model_pricing table)
+	if c.db != nil {
+		var record struct {
+			InputPrice  float64
+			OutputPrice float64
+		}
+		res := c.db.Raw(`
+			SELECT input_price, output_price
+			FROM miner_model_pricing
+			WHERE model_id = ? AND status = 'active'
+			ORDER BY is_default DESC, updated_at DESC
+			LIMIT 1
+		`, model).Scan(&record)
+		if res.Error == nil && res.RowsAffected > 0 && record.InputPrice > 0 {
+			return record.InputPrice, record.OutputPrice, nil
+		}
+	}
+
+	// Fallback to built-in official prices (per 1K tokens in USD)
 	prices := map[string]struct {
 		Input  float64
 		Output float64
 	}{
-		"gpt-4":           {Input: 30.0, Output: 60.0},
-		"gpt-3.5-turbo":   {Input: 0.5, Output: 1.5},
-		"claude-3-opus":   {Input: 15.0, Output: 75.0},
-		"claude-3-sonnet": {Input: 3.0, Output: 15.0},
-		"gemini-pro":      {Input: 0.5, Output: 1.5},
+		"gpt-4":                   {Input: 30.0, Output: 60.0},
+		"gpt-4-turbo":             {Input: 10.0, Output: 30.0},
+		"gpt-4o":                  {Input: 2.5, Output: 10.0},
+		"gpt-4o-mini":             {Input: 0.15, Output: 0.6},
+		"gpt-3.5-turbo":           {Input: 0.5, Output: 1.5},
+		"claude-3-opus":           {Input: 15.0, Output: 75.0},
+		"claude-3-sonnet":         {Input: 3.0, Output: 15.0},
+		"claude-3-5-sonnet":       {Input: 3.0, Output: 15.0},
+		"claude-3-haiku":          {Input: 0.25, Output: 1.25},
+		"gemini-pro":              {Input: 0.5, Output: 1.5},
+		"gemini-1.5-pro":          {Input: 3.5, Output: 10.5},
+		"gemini-1.5-flash":        {Input: 0.35, Output: 1.05},
+		"text-embedding-3-small":  {Input: 0.02, Output: 0.02},
+		"text-embedding-3-large":  {Input: 0.13, Output: 0.13},
+		"text-embedding-ada-002":  {Input: 0.10, Output: 0.10},
+		"kimi-k2.5":               {Input: 1.0, Output: 3.0},
+		"deepseek-v3":             {Input: 0.14, Output: 0.28},
+		"deepseek-r1":             {Input: 0.55, Output: 2.19},
+		"qwen-3.5-122b":           {Input: 1.6, Output: 3.2},
+		"glm-4.7":                 {Input: 0.5, Output: 1.5},
 	}
 
 	if p, ok := prices[model]; ok {
 		return p.Input, p.Output, nil
+	}
+
+	// Try prefix matching for unknown variants
+	for key, p := range prices {
+		if len(model) > len(key) && model[:len(key)] == key {
+			return p.Input, p.Output, nil
+		}
 	}
 
 	// Default pricing

@@ -44,6 +44,6 @@ func (s *ContributionService) Participate(ctx context.Context, req *ParticipateR
 
 // GetUserContributions 获取用户贡献记录
 func (s *ContributionService) GetUserContributions(ctx context.Context, userID string) ([]*Contribution, error) {
-	// 预留查询逻辑
-	return nil, nil
+	// 预留查询逻辑: 实际生产环境应从数据库查询
+	return []*Contribution{}, nil
 }

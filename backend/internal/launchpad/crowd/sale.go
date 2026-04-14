@@ -3,6 +3,7 @@ package crowd
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -53,8 +54,8 @@ func (s *SaleService) CreateSale(ctx context.Context, projectID string, startTim
 
 // GetSale 获取销售信息
 func (s *SaleService) GetSale(ctx context.Context, saleID string) (*Sale, error) {
-	// 预留查询逻辑
-	return nil, nil
+	// 预留查询逻辑: 实际生产环境应从数据库或缓存查询
+	return nil, fmt.Errorf("sale not found: %s", saleID)
 }
 
 // CalculateSalePrice 计算销售价格

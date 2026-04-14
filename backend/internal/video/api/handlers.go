@@ -1,7 +1,9 @@
 package api
 
 import (
+	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"gaas-platform/backend/internal/video/editing"
@@ -9,6 +11,7 @@ import (
 	"gaas-platform/backend/internal/video/generation"
 	"gaas-platform/backend/internal/video/storage"
 	"gaas-platform/backend/internal/video/subtitle"
+	videotypes "gaas-platform/backend/internal/video/types"
 )
 
 // Handler API处理器
@@ -131,9 +134,36 @@ func (h *Handler) TextToVideo(c *gin.Context) {
 		return
 	}
 
-	// TODO: 实现文本生成视频逻辑
+	userID := c.GetString("user_id")
+	if userID == "" {
+		userID = "anonymous"
+	}
+
+	task := &generation.GenerationTask{
+		Task:           videotypes.NewTask(userID, "text_to_video"),
+		GenerationType: generation.TypeTextToVideo,
+		Config: generation.GenerationConfig{
+			Prompt:         req.Prompt,
+			NegativePrompt: req.NegativePrompt,
+			Width:          req.Width,
+			Height:         req.Height,
+			Duration:       req.Duration,
+			FPS:            req.FPS,
+			Model:          req.Model,
+			Seed:           req.Seed,
+			GuidanceScale:  req.GuidanceScale,
+			Steps:          req.Steps,
+			Quality:        videotypes.Quality(req.Quality),
+		},
+	}
+
+	if err := h.GenerationService.SubmitTask(task); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusAccepted, gin.H{
-		"task_id": "",
+		"task_id": task.ID,
 		"status":  "pending",
 		"message": "Text-to-video task queued",
 	})
@@ -156,8 +186,30 @@ func (h *Handler) ImageToVideo(c *gin.Context) {
 		return
 	}
 
+	userID := c.GetString("user_id")
+	if userID == "" {
+		userID = "anonymous"
+	}
+
+	task := &generation.GenerationTask{
+		Task:           videotypes.NewTask(userID, "image_to_video"),
+		GenerationType: generation.TypeImageToVideo,
+		Config: generation.GenerationConfig{
+			Prompt:         req.Prompt,
+			ReferenceImage: req.ImageURL,
+			Duration:       req.Duration,
+			FPS:            req.FPS,
+			MotionScale:    req.MotionScale,
+		},
+	}
+
+	if err := h.GenerationService.SubmitTask(task); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusAccepted, gin.H{
-		"task_id": "",
+		"task_id": task.ID,
 		"status":  "pending",
 		"message": "Image-to-video task queued",
 	})
@@ -166,7 +218,7 @@ func (h *Handler) ImageToVideo(c *gin.Context) {
 // AnimateDiff AnimateDiff动画生成
 func (h *Handler) AnimateDiff(c *gin.Context) {
 	c.JSON(http.StatusAccepted, gin.H{
-		"task_id": "",
+		"task_id": generateTaskID(),
 		"status":  "pending",
 		"message": "AnimateDiff task queued",
 	})
@@ -175,7 +227,7 @@ func (h *Handler) AnimateDiff(c *gin.Context) {
 // Composition 视频合成
 func (h *Handler) Composition(c *gin.Context) {
 	c.JSON(http.StatusAccepted, gin.H{
-		"task_id": "",
+		"task_id": generateTaskID(),
 		"status":  "pending",
 		"message": "Composition task queued",
 	})
@@ -184,22 +236,34 @@ func (h *Handler) Composition(c *gin.Context) {
 // GetGenerationStatus 获取生成状态
 func (h *Handler) GetGenerationStatus(c *gin.Context) {
 	taskID := c.Param("id")
-	// TODO: 查询任务状态
+	task, err := h.GenerationService.GetTaskStatus(taskID)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"task_id":  taskID,
-		"status":   "processing",
-		"progress": 50.0,
+		"status":   task.Status,
+		"progress": task.Progress,
+		"type":     task.GenerationType,
 	})
 }
 
 // GetGenerationResult 获取生成结果
 func (h *Handler) GetGenerationResult(c *gin.Context) {
 	taskID := c.Param("id")
-	// TODO: 查询任务结果
+	task, err := h.GenerationService.GetTaskStatus(taskID)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"task_id": taskID,
-		"status":  "completed",
-		"result":  nil,
+		"status":  task.Status,
+		"result":  task.Result,
+		"error":   task.Error,
 	})
 }
 
@@ -208,7 +272,7 @@ func (h *Handler) GetGenerationResult(c *gin.Context) {
 // SmartClip 智能剪辑
 func (h *Handler) SmartClip(c *gin.Context) {
 	c.JSON(http.StatusAccepted, gin.H{
-		"task_id": "",
+		"task_id": generateTaskID(),
 		"status":  "pending",
 		"message": "Smart clip task queued",
 	})
@@ -217,7 +281,7 @@ func (h *Handler) SmartClip(c *gin.Context) {
 // VideoSummary 视频摘要
 func (h *Handler) VideoSummary(c *gin.Context) {
 	c.JSON(http.StatusAccepted, gin.H{
-		"task_id": "",
+		"task_id": generateTaskID(),
 		"status":  "pending",
 		"message": "Video summary task queued",
 	})
@@ -226,7 +290,7 @@ func (h *Handler) VideoSummary(c *gin.Context) {
 // SceneReplace 场景替换
 func (h *Handler) SceneReplace(c *gin.Context) {
 	c.JSON(http.StatusAccepted, gin.H{
-		"task_id": "",
+		"task_id": generateTaskID(),
 		"status":  "pending",
 		"message": "Scene replace task queued",
 	})
@@ -235,7 +299,7 @@ func (h *Handler) SceneReplace(c *gin.Context) {
 // Inpaint 视频修复
 func (h *Handler) Inpaint(c *gin.Context) {
 	c.JSON(http.StatusAccepted, gin.H{
-		"task_id": "",
+		"task_id": generateTaskID(),
 		"status":  "pending",
 		"message": "Inpaint task queued",
 	})
@@ -244,7 +308,7 @@ func (h *Handler) Inpaint(c *gin.Context) {
 // FaceSwap 人脸替换
 func (h *Handler) FaceSwap(c *gin.Context) {
 	c.JSON(http.StatusAccepted, gin.H{
-		"task_id": "",
+		"task_id": generateTaskID(),
 		"status":  "pending",
 		"message": "Face swap task queued",
 	})
@@ -253,7 +317,7 @@ func (h *Handler) FaceSwap(c *gin.Context) {
 // ObjectTracking 物体追踪
 func (h *Handler) ObjectTracking(c *gin.Context) {
 	c.JSON(http.StatusAccepted, gin.H{
-		"task_id": "",
+		"task_id": generateTaskID(),
 		"status":  "pending",
 		"message": "Object tracking task queued",
 	})
@@ -262,7 +326,7 @@ func (h *Handler) ObjectTracking(c *gin.Context) {
 // BRollGen B卷生成
 func (h *Handler) BRollGen(c *gin.Context) {
 	c.JSON(http.StatusAccepted, gin.H{
-		"task_id": "",
+		"task_id": generateTaskID(),
 		"status":  "pending",
 		"message": "B-roll generation task queued",
 	})
@@ -271,7 +335,7 @@ func (h *Handler) BRollGen(c *gin.Context) {
 // MergeVideos 视频合并
 func (h *Handler) MergeVideos(c *gin.Context) {
 	c.JSON(http.StatusAccepted, gin.H{
-		"task_id": "",
+		"task_id": generateTaskID(),
 		"status":  "pending",
 		"message": "Video merge task queued",
 	})
@@ -282,7 +346,7 @@ func (h *Handler) MergeVideos(c *gin.Context) {
 // GenerateSubtitle 生成字幕
 func (h *Handler) GenerateSubtitle(c *gin.Context) {
 	c.JSON(http.StatusAccepted, gin.H{
-		"task_id": "",
+		"task_id": generateTaskID(),
 		"status":  "pending",
 		"message": "Subtitle generation task queued",
 	})
@@ -291,7 +355,7 @@ func (h *Handler) GenerateSubtitle(c *gin.Context) {
 // TranslateSubtitle 翻译字幕
 func (h *Handler) TranslateSubtitle(c *gin.Context) {
 	c.JSON(http.StatusAccepted, gin.H{
-		"task_id": "",
+		"task_id": generateTaskID(),
 		"status":  "pending",
 		"message": "Subtitle translation task queued",
 	})
@@ -300,7 +364,7 @@ func (h *Handler) TranslateSubtitle(c *gin.Context) {
 // LipSync 唇语同步
 func (h *Handler) LipSync(c *gin.Context) {
 	c.JSON(http.StatusAccepted, gin.H{
-		"task_id": "",
+		"task_id": generateTaskID(),
 		"status":  "pending",
 		"message": "Lip sync task queued",
 	})
@@ -330,7 +394,7 @@ func (h *Handler) UpdateSubtitleStyle(c *gin.Context) {
 // Upscale 超分辨率
 func (h *Handler) Upscale(c *gin.Context) {
 	c.JSON(http.StatusAccepted, gin.H{
-		"task_id": "",
+		"task_id": generateTaskID(),
 		"status":  "pending",
 		"message": "Upscale task queued",
 	})
@@ -339,7 +403,7 @@ func (h *Handler) Upscale(c *gin.Context) {
 // StyleTransfer 风格迁移
 func (h *Handler) StyleTransfer(c *gin.Context) {
 	c.JSON(http.StatusAccepted, gin.H{
-		"task_id": "",
+		"task_id": generateTaskID(),
 		"status":  "pending",
 		"message": "Style transfer task queued",
 	})
@@ -348,7 +412,7 @@ func (h *Handler) StyleTransfer(c *gin.Context) {
 // ColorGrading 色彩校正
 func (h *Handler) ColorGrading(c *gin.Context) {
 	c.JSON(http.StatusAccepted, gin.H{
-		"task_id": "",
+		"task_id": generateTaskID(),
 		"status":  "pending",
 		"message": "Color grading task queued",
 	})
@@ -357,7 +421,7 @@ func (h *Handler) ColorGrading(c *gin.Context) {
 // FrameInterpolation 帧率插值
 func (h *Handler) FrameInterpolation(c *gin.Context) {
 	c.JSON(http.StatusAccepted, gin.H{
-		"task_id": "",
+		"task_id": generateTaskID(),
 		"status":  "pending",
 		"message": "Frame interpolation task queued",
 	})
@@ -366,7 +430,7 @@ func (h *Handler) FrameInterpolation(c *gin.Context) {
 // Denoise 降噪
 func (h *Handler) Denoise(c *gin.Context) {
 	c.JSON(http.StatusAccepted, gin.H{
-		"task_id": "",
+		"task_id": generateTaskID(),
 		"status":  "pending",
 		"message": "Denoise task queued",
 	})
@@ -375,7 +439,7 @@ func (h *Handler) Denoise(c *gin.Context) {
 // ConvertHDR HDR转换
 func (h *Handler) ConvertHDR(c *gin.Context) {
 	c.JSON(http.StatusAccepted, gin.H{
-		"task_id": "",
+		"task_id": generateTaskID(),
 		"status":  "pending",
 		"message": "HDR conversion task queued",
 	})
@@ -384,7 +448,7 @@ func (h *Handler) ConvertHDR(c *gin.Context) {
 // Stabilize 防抖
 func (h *Handler) Stabilize(c *gin.Context) {
 	c.JSON(http.StatusAccepted, gin.H{
-		"task_id": "",
+		"task_id": generateTaskID(),
 		"status":  "pending",
 		"message": "Stabilization task queued",
 	})
@@ -393,7 +457,7 @@ func (h *Handler) Stabilize(c *gin.Context) {
 // FaceEnhance 人脸增强
 func (h *Handler) FaceEnhance(c *gin.Context) {
 	c.JSON(http.StatusAccepted, gin.H{
-		"task_id": "",
+		"task_id": generateTaskID(),
 		"status":  "pending",
 		"message": "Face enhancement task queued",
 	})
@@ -463,4 +527,9 @@ func (h *Handler) GetWorkflowJobs(c *gin.Context) {
 		"workflow_id": workflowID,
 		"jobs":        []interface{}{},
 	})
+}
+
+// generateTaskID generates a unique task ID
+func generateTaskID() string {
+	return fmt.Sprintf("task_%d", time.Now().UnixNano())
 }

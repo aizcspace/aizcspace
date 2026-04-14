@@ -2,6 +2,7 @@ package generation
 
 import (
 	"context"
+	"fmt"
 	"sync"
 
 	videotypes "gaas-platform/backend/internal/video/types"
@@ -216,17 +217,39 @@ func (s *VideoGenerationService) processGenerationTask(ctx context.Context, task
 
 // SubmitTask submits a generation task to the queue
 func (s *VideoGenerationService) SubmitTask(task *GenerationTask) error {
+	s.mu.Lock()
+	s.tasks[task.ID] = task
+	s.mu.Unlock()
 	return s.TaskQueue.Push(task.Task)
 }
 
 // GetTaskStatus returns the status of a task
 func (s *VideoGenerationService) GetTaskStatus(taskID string) (*GenerationTask, error) {
-	// Implementation to retrieve task from database
-	return nil, nil
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	task, exists := s.tasks[taskID]
+	if !exists {
+		return nil, fmt.Errorf("task not found: %s", taskID)
+	}
+	return task, nil
 }
 
 // CancelTask cancels a running task
 func (s *VideoGenerationService) CancelTask(taskID string) error {
-	// Implementation to cancel task
-	return nil
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	task, exists := s.tasks[taskID]
+	if !exists {
+		return fmt.Errorf("task not found: %s", taskID)
+	}
+	if task.Status == videotypes.TaskStatusPending {
+		task.Status = videotypes.TaskStatusCancelled
+		return nil
+	}
+	if task.Status == videotypes.TaskStatusRunning {
+		// For running tasks, mark as cancelled; the worker will check this flag
+		task.Status = videotypes.TaskStatusCancelled
+		return nil
+	}
+	return fmt.Errorf("task cannot be cancelled in status: %s", task.Status)
 }
