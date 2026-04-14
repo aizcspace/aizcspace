@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -10,6 +11,8 @@ import (
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )
+
+var testDBCounter int64
 
 // MockVestingContractClient 模拟Vesting合约客户端
 type MockVestingContractClient struct {
@@ -45,7 +48,9 @@ func (m *MockVestingContractClient) GetVestingProgress(ctx context.Context, sche
 }
 
 func setupTestDB() *gorm.DB {
-	db, err := gorm.Open(sqlite.Open("file::memory:?cache=shared"), &gorm.Config{})
+	testDBCounter++
+	dbName := fmt.Sprintf("file:memdb%d?mode=memory&cache=shared", testDBCounter)
+	db, err := gorm.Open(sqlite.Open(dbName), &gorm.Config{})
 	if err != nil {
 		panic(err)
 	}

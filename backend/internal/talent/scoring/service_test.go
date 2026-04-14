@@ -2,6 +2,7 @@ package scoring
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -11,8 +12,12 @@ import (
 	"gorm.io/gorm/logger"
 )
 
+var testDBCounter int64
+
 func setupTestDB(t *testing.T) *gorm.DB {
-	db, err := gorm.Open(sqlite.Open("file::memory:?cache=shared"), &gorm.Config{
+	testDBCounter++
+	dbName := fmt.Sprintf("file:memdb%d?mode=memory&cache=shared", testDBCounter)
+	db, err := gorm.Open(sqlite.Open(dbName), &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Silent),
 	})
 	if err != nil {
@@ -45,8 +50,8 @@ func TestTalentScore_CalculateOverallScore(t *testing.T) {
 	weights := DefaultScoreWeights()
 	overall := score.CalculateOverallScore(weights)
 
-	// Expected: 80*0.25 + 70*0.20 + 90*0.20 + 85*0.25 + 75*0.10 = 80.25
-	assert.InDelta(t, 80.25, overall, 0.01)
+	// Expected: 80*0.25 + 70*0.20 + 90*0.20 + 85*0.25 + 75*0.10 = 80.75
+	assert.InDelta(t, 80.75, overall, 0.01)
 }
 
 func TestTalentScore_UpdateLevel(t *testing.T) {
@@ -123,7 +128,7 @@ func TestService_SubmitReview(t *testing.T) {
 	assert.NoError(t, err)
 	assert.NotNil(t, review)
 	assert.Equal(t, req.Title, review.Title)
-	assert.Equal(t, 88, review.OverallScore) // Calculated weighted score
+	assert.Equal(t, 89, review.OverallScore) // Calculated weighted score: 4*0.25*20 + 5*0.20*20 + 4*0.20*20 + 5*0.25*20 + 4*0.10*20 = 89
 
 	// Check talent score was updated
 	score, err := service.GetTalentScore(ctx, "talent-1")

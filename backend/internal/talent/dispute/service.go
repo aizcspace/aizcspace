@@ -17,6 +17,9 @@ type Service struct {
 
 // NewService creates a new dispute service
 func NewService(db *gorm.DB, logger *slog.Logger) *Service {
+	if logger == nil {
+		logger = slog.Default()
+	}
 	return &Service{
 		db:     db,
 		logger: logger,

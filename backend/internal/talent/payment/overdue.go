@@ -66,7 +66,7 @@ func (OverdueRecord) TableName() string {
 
 // IsActive checks if the overdue record is still active
 func (r *OverdueRecord) IsActive() bool {
-	return r.Status != OverdueStatusResolved && r.Status != OverdueStatusWrittenOff
+	return r.Status != OverdueStatusNone && r.Status != OverdueStatusResolved && r.Status != OverdueStatusWrittenOff
 }
 
 // DaysOverdue returns the number of days the payment is overdue
@@ -90,12 +90,15 @@ func (r *OverdueRecord) DaysOverdue() int {
 
 // NewOverdueDetector creates a new overdue detector
 func NewOverdueDetector(db *gorm.DB, logger *slog.Logger) *OverdueDetector {
+	if logger == nil {
+		logger = slog.Default()
+	}
 	return &OverdueDetector{
 		db:                 db,
 		logger:             logger,
-		warningThreshold:   3 * 24 * time.Hour,  // 3 days before due
-		overdueThreshold:   7 * 24 * time.Hour,  // 7 days after due
-		collectionInterval: 7 * 24 * time.Hour,  // Weekly collection attempts
+		warningThreshold:   3 * 24 * time.Hour, // 3 days before due
+		overdueThreshold:   7 * 24 * time.Hour, // 7 days after due
+		collectionInterval: 7 * 24 * time.Hour, // Weekly collection attempts
 	}
 }
 
