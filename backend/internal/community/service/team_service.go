@@ -202,10 +202,12 @@ func (s *TeamService) GetTeamStats(ctx context.Context, teamID string) (*model.T
 		return nil, err
 	}
 
+	lastActivityAt, _ := s.store.GetLastPostTimeByTeam(ctx, teamID)
+
 	return &model.TeamStats{
 		TeamID:         team.ID,
 		MemberCount:    team.MemberCount,
 		ChannelCount:   team.ChannelCount,
-		LastActivityAt: 0, // TODO: calculate from posts
+		LastActivityAt: lastActivityAt,
 	}, nil
 }

@@ -105,6 +105,10 @@ type ForumRepository interface {
 
 	// Content moderation
 	CheckSensitiveContent(ctx context.Context, content string) ([]string, error)
+
+	// Mention operations
+	CreateMention(ctx context.Context, mention *types.Mention) error
+	GetUserIDByName(ctx context.Context, name string) (string, error)
 }
 
 // GormForumRepository implements ForumRepository using GORM
@@ -850,4 +854,25 @@ func (r *GormForumRepository) CheckSensitiveContent(ctx context.Context, content
 	}
 
 	return violations, nil
+}
+
+// CreateMention creates a mention record
+func (r *GormForumRepository) CreateMention(ctx context.Context, mention *types.Mention) error {
+	return r.db.WithContext(ctx).Create(mention).Error
+}
+
+// GetUserIDByName gets user ID by name from the users table
+func (r *GormForumRepository) GetUserIDByName(ctx context.Context, name string) (string, error) {
+	type userRecord struct {
+		ID string
+	}
+	var user userRecord
+	err := r.db.WithContext(ctx).Table("users").Where("name = ?", name).Select("id").Scan(&user).Error
+	if err != nil {
+		return "", err
+	}
+	if user.ID == "" {
+		return "", gorm.ErrRecordNotFound
+	}
+	return user.ID, nil
 }

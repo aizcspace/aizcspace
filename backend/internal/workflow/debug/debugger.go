@@ -3,6 +3,7 @@ package debug
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -381,7 +382,12 @@ func (d *Debugger) CheckBreakpoint(nodeID string, variables map[string]interface
 			continue
 		}
 
-		// TODO: Check condition expression if set
+		// Check condition expression if set
+		if bp.Condition != "" {
+			if !evaluateBreakpointCondition(bp.Condition, variables) {
+				continue
+			}
+		}
 
 		return true, bp
 	}
@@ -560,4 +566,131 @@ func (d *Debugger) EvaluateExpression(expression string, variables map[string]in
 	}
 
 	return expression, nil
+}
+
+// evaluateBreakpointCondition evaluates a simple condition expression against variables.
+func evaluateBreakpointCondition(condition string, variables map[string]interface{}) bool {
+	condition = strings.TrimSpace(condition)
+	if condition == "" {
+		return true
+	}
+
+	// Resolve simple {{var}} references
+	resolved := resolveConditionVars(condition, variables)
+	resolved = strings.TrimSpace(strings.ToLower(resolved))
+
+	// Boolean/numeric literals
+	switch resolved {
+	case "true", "1", "yes":
+		return true
+	case "false", "0", "no", "", "null", "undefined":
+		return false
+	}
+
+	// Logical OR
+	if strings.Contains(resolved, "||") {
+		parts := strings.Split(resolved, "||")
+		for _, p := range parts {
+			if evaluateBreakpointCondition(strings.TrimSpace(p), variables) {
+				return true
+			}
+		}
+		return false
+	}
+
+	// Logical AND
+	if strings.Contains(resolved, "&&") {
+		parts := strings.Split(resolved, "&&")
+		for _, p := range parts {
+			if !evaluateBreakpointCondition(strings.TrimSpace(p), variables) {
+				return false
+			}
+		}
+		return true
+	}
+
+	// Comparison operators (check longer operators first)
+	for _, op := range []string{"!=", "==", ">=", "<=", ">", "<"} {
+		if strings.Contains(resolved, op) {
+			parts := strings.SplitN(resolved, op, 2)
+			if len(parts) == 2 {
+				left := strings.TrimSpace(parts[0])
+				right := strings.TrimSpace(parts[1])
+				return compareConditionValues(left, right, op)
+			}
+		}
+	}
+
+	// Fallback: truthy check
+	return resolved != "" && resolved != "false" && resolved != "0" && resolved != "null" && resolved != "undefined"
+}
+
+// resolveConditionVars replaces {{var}} references with variable values.
+func resolveConditionVars(expr string, variables map[string]interface{}) string {
+	for {
+		start := strings.Index(expr, "{{")
+		if start == -1 {
+			break
+		}
+		end := strings.Index(expr[start:], "}}")
+		if end == -1 {
+			break
+		}
+		end += start
+		path := strings.TrimSpace(expr[start+2 : end])
+		parts := strings.Split(path, ".")
+		var val interface{} = variables
+		for _, part := range parts {
+			if val == nil {
+				val = nil
+				break
+			}
+			switch v := val.(type) {
+			case map[string]interface{}:
+				val = v[part]
+			default:
+				val = nil
+			}
+		}
+		expr = expr[:start] + fmt.Sprintf("%v", val) + expr[end+2:]
+	}
+	return expr
+}
+
+// compareConditionValues compares two values using the given operator.
+func compareConditionValues(left, right, op string) bool {
+	if lNum, lErr := strconv.ParseFloat(left, 64); lErr == nil {
+		if rNum, rErr := strconv.ParseFloat(right, 64); rErr == nil {
+			switch op {
+			case "==":
+				return lNum == rNum
+			case "!=":
+				return lNum != rNum
+			case ">":
+				return lNum > rNum
+			case "<":
+				return lNum < rNum
+			case ">=":
+				return lNum >= rNum
+			case "<=":
+				return lNum <= rNum
+			}
+		}
+	}
+
+	switch op {
+	case "==":
+		return left == right
+	case "!=":
+		return left != right
+	case ">":
+		return left > right
+	case "<":
+		return left < right
+	case ">=":
+		return left >= right
+	case "<=":
+		return left <= right
+	}
+	return false
 }

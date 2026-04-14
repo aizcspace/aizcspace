@@ -457,15 +457,39 @@ func (s *forumService) CreateComment(ctx context.Context, userID, userName, user
 		return nil, err
 	}
 
-	// Create mention records
-	for _, mention := range mentions {
-		// TODO: Get user ID from username
-		// For now, skip creating mention records
-		_ = mention
+	// Create mention records and notifications
+	mentionedUserIDs := make(map[string]bool)
+	for _, mentionUserName := range mentions {
+		mentionedUserID, err := s.repo.GetUserIDByName(ctx, mentionUserName)
+		if err != nil || mentionedUserID == "" || mentionedUserID == userID {
+			continue
+		}
+		if mentionedUserIDs[mentionedUserID] {
+			continue
+		}
+		mentionedUserIDs[mentionedUserID] = true
+
+		mention := &types.Mention{
+			CommentID: comment.ID,
+			UserID:    mentionedUserID,
+			UserName:  mentionUserName,
+		}
+		_ = s.repo.CreateMention(ctx, mention)
+
+		// Create notification for mentioned user
+		notification := &types.Notification{
+			UserID:     mentionedUserID,
+			Type:       "mention",
+			Title:      "You were mentioned in a comment",
+			Content:    fmt.Sprintf("%s mentioned you in a comment on \"%s\"", userName, post.Title),
+			TargetID:   comment.ID,
+			TargetType: "comment",
+		}
+		_ = s.repo.CreateNotification(ctx, notification)
 	}
 
-	// Create notification for post author
-	if post.AuthorID != userID {
+	// Create notification for post author (if not already mentioned)
+	if post.AuthorID != userID && !mentionedUserIDs[post.AuthorID] {
 		notification := &types.Notification{
 			UserID:     post.AuthorID,
 			Type:       "comment",
@@ -1008,7 +1032,21 @@ func (s *forumService) HandleReport(ctx context.Context, reportID, handlerID, no
 	switch action {
 	case "ban_user":
 		// Ban the content author
-		// TODO: Get author ID from target
+		var authorID string
+		if report.TargetType == "post" {
+			post, err := s.repo.GetPostByID(ctx, report.TargetID)
+			if err == nil && post != nil {
+				authorID = post.AuthorID
+			}
+		} else if report.TargetType == "comment" {
+			comment, err := s.repo.GetCommentByID(ctx, report.TargetID)
+			if err == nil && comment != nil {
+				authorID = comment.AuthorID
+			}
+		}
+		if authorID != "" {
+			_ = s.BanUser(ctx, authorID, "Banned due to report #"+report.ID, handlerID, nil)
+		}
 	case "delete_content":
 		// Delete the reported content
 		if report.TargetType == "post" {

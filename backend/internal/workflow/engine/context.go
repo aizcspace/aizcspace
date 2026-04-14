@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"regexp"
+	"strings"
 	"sync"
 	"time"
 
@@ -296,9 +298,32 @@ func (vr *VariableResolver) Resolve(ref string) (interface{}, error) {
 	return vr.context.ResolveValue(ref)
 }
 
+var templateVarRegex = regexp.MustCompile(`\{\{\s*([^}]+)\s*\}\}`)
+
 // ResolveTemplate resolves all variable references in a template
 func (vr *VariableResolver) ResolveTemplate(template string) (string, error) {
-	return template, nil // TODO: Implement proper template resolution
+	matches := templateVarRegex.FindAllStringSubmatchIndex(template, -1)
+	if len(matches) == 0 {
+		return template, nil
+	}
+
+	var result strings.Builder
+	lastEnd := 0
+	for _, match := range matches {
+		fullStart, fullEnd := match[0], match[1]
+		varStart, varEnd := match[2], match[3]
+
+		result.WriteString(template[lastEnd:fullStart])
+		ref := strings.TrimSpace(template[varStart:varEnd])
+		resolved, err := vr.context.ResolveValue(ref)
+		if err != nil {
+			return "", fmt.Errorf("failed to resolve %q: %w", ref, err)
+		}
+		result.WriteString(fmt.Sprintf("%v", resolved))
+		lastEnd = fullEnd
+	}
+	result.WriteString(template[lastEnd:])
+	return result.String(), nil
 }
 
 // ResolveMap resolves variables in a map

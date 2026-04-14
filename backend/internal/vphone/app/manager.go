@@ -5,7 +5,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
+	"net/http"
+	"os"
 	"time"
 
 	"gaas-platform/backend/internal/vphone/client"
@@ -215,8 +218,36 @@ func (m *manager) InstallApp(ctx context.Context, instanceID string, appID strin
 	}
 
 	// Download and install APK
-	// TODO: Download APK from app.APKURL to local temp file
 	apkPath := "/tmp/" + app.PackageName + ".apk"
+	if app.APKURL != "" {
+		resp, err := http.Get(app.APKURL)
+		if err != nil {
+			instanceApp.Status = InstallStatusError
+			m.repo.UpdateInstanceApp(ctx, instanceApp)
+			return fmt.Errorf("failed to download APK: %w", err)
+		}
+		defer resp.Body.Close()
+
+		if resp.StatusCode != http.StatusOK {
+			instanceApp.Status = InstallStatusError
+			m.repo.UpdateInstanceApp(ctx, instanceApp)
+			return fmt.Errorf("failed to download APK: status %d", resp.StatusCode)
+		}
+
+		out, err := os.Create(apkPath)
+		if err != nil {
+			instanceApp.Status = InstallStatusError
+			m.repo.UpdateInstanceApp(ctx, instanceApp)
+			return fmt.Errorf("failed to create APK file: %w", err)
+		}
+		_, err = io.Copy(out, resp.Body)
+		out.Close()
+		if err != nil {
+			instanceApp.Status = InstallStatusError
+			m.repo.UpdateInstanceApp(ctx, instanceApp)
+			return fmt.Errorf("failed to save APK file: %w", err)
+		}
+	}
 
 	// Install via ADB
 	if err := m.adbClient.InstallApp(serial, apkPath); err != nil {
