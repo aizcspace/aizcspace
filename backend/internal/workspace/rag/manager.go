@@ -6,17 +6,22 @@ import (
 	"fmt"
 	"time"
 
+	ragservice "gaas-platform/backend/internal/rag/service"
+	ragtypes "gaas-platform/backend/internal/rag/types"
 	"gaas-platform/backend/internal/workspace/repository"
 	"gaas-platform/backend/internal/workspace/types"
 )
+
 type Manager struct {
 	configRepo repository.RAGConfigRepository
+	ragService ragservice.RAGService
 }
 
 // NewManager creates a new RAG manager
-func NewManager(configRepo repository.RAGConfigRepository) *Manager {
+func NewManager(configRepo repository.RAGConfigRepository, ragService ragservice.RAGService) *Manager {
 	return &Manager{
 		configRepo: configRepo,
+		ragService: ragService,
 	}
 }
 
@@ -179,7 +184,7 @@ type SearchResponse struct {
 	Total   int            `json:"total"`
 }
 
-// Search performs RAG search (placeholder - would integrate with actual RAG engine)
+// Search performs RAG search using the configured RAG engine
 func (m *Manager) Search(ctx context.Context, req *SearchRequest) (*SearchResponse, error) {
 	// Get RAG config
 	config, err := m.configRepo.GetByWorkspace(ctx, req.WorkspaceID)
@@ -192,6 +197,9 @@ func (m *Manager) Search(ctx context.Context, req *SearchRequest) (*SearchRespon
 	if !config.Enabled {
 		return nil, fmt.Errorf("RAG is disabled for this workspace")
 	}
+	if m.ragService == nil {
+		return nil, fmt.Errorf("RAG engine not initialized")
+	}
 
 	// Apply config defaults
 	topK := req.TopK
@@ -199,22 +207,45 @@ func (m *Manager) Search(ctx context.Context, req *SearchRequest) (*SearchRespon
 		topK = config.TopK
 	}
 
-	// This is a placeholder implementation
-	// In a real implementation, this would:
-	// 1. Embed the query using the configured embed model
-	// 2. Search the vector database
-	// 3. Return relevant chunks
+	// Build collection filter if specified
+	filters := req.Filters
+	if filters == nil {
+		filters = make(map[string]interface{})
+	}
+	filters["workspace_id"] = req.WorkspaceID
 
-	// Placeholder response
-	return &SearchResponse{
-		Results: []SearchResult{
-			{
-				Content: "This is a placeholder result. Integrate with actual RAG engine.",
-				Score:   0.95,
-				Source:  "placeholder",
+	searchReq := &ragtypes.SearchRequest{
+		KnowledgeBaseID:     req.WorkspaceID,
+		Query:               req.Query,
+		TopK:                topK,
+		SimilarityThreshold: config.ScoreThreshold,
+		Filters:             filters,
+	}
+
+	result, err := m.ragService.Search(ctx, searchReq)
+	if err != nil {
+		return nil, fmt.Errorf("RAG search failed: %w", err)
+	}
+
+	// Map internal RAG results to workspace RAG response
+	results := make([]SearchResult, len(result.Chunks))
+	for i, chunk := range result.Chunks {
+		results[i] = SearchResult{
+			Content:    chunk.Content,
+			Score:      chunk.Score,
+			Source:     chunk.Source,
+			ChunkIndex: chunk.Rank,
+			Metadata: map[string]interface{}{
+				"chunk_id":       chunk.ChunkID,
+				"document_id":    chunk.DocumentID,
+				"document_title": chunk.DocumentTitle,
 			},
-		},
-		Total: 1,
+		}
+	}
+
+	return &SearchResponse{
+		Results: results,
+		Total:   result.Total,
 	}, nil
 }
 
@@ -227,16 +258,12 @@ type IndexDocumentRequest struct {
 	Metadata     map[string]interface{} `json:"metadata"`
 }
 
-// IndexDocument indexes a document (placeholder)
+// IndexDocument indexes a document into the RAG system
 func (m *Manager) IndexDocument(ctx context.Context, req *IndexDocumentRequest) error {
-	// This is a placeholder implementation
-	// In a real implementation, this would:
-	// 1. Get the RAG config
-	// 2. Chunk the document
-	// 3. Generate embeddings
-	// 4. Store in vector database
+	if m.ragService == nil {
+		return fmt.Errorf("RAG engine not initialized")
+	}
 
-	// For now, just increment document count
 	collection, err := m.configRepo.GetCollection(ctx, req.CollectionID)
 	if err != nil {
 		return fmt.Errorf("failed to get collection: %w", err)
@@ -245,8 +272,34 @@ func (m *Manager) IndexDocument(ctx context.Context, req *IndexDocumentRequest) 
 		return fmt.Errorf("collection not found")
 	}
 
+	// Build metadata from request
+	metadata := req.Metadata
+	if metadata == nil {
+		metadata = make(map[string]interface{})
+	}
+	metadata["collection_id"] = req.CollectionID
+	metadata["workspace_id"] = req.WorkspaceID
+
+	ingestReq := &ragtypes.IngestRequest{
+		KnowledgeBaseID: req.WorkspaceID,
+		Title:           req.Source,
+		Content:         req.Content,
+		Source:          req.Source,
+		DocType:         "text",
+		Metadata:        metadata,
+	}
+
+	_, err = m.ragService.IngestDocument(ctx, ingestReq)
+	if err != nil {
+		return fmt.Errorf("failed to ingest document: %w", err)
+	}
+
 	collection.DocumentCount++
-	return m.configRepo.UpdateCollection(ctx, collection)
+	if err := m.configRepo.UpdateCollection(ctx, collection); err != nil {
+		return fmt.Errorf("failed to update collection count: %w", err)
+	}
+
+	return nil
 }
 
 // generateID generates a unique ID with prefix

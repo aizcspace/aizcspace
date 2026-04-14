@@ -2,6 +2,9 @@
 package workspace
 
 import (
+	ragmodule "gaas-platform/backend/internal/rag"
+	"gaas-platform/backend/internal/rag/generation"
+	ragservice "gaas-platform/backend/internal/rag/service"
 	"gaas-platform/backend/internal/workspace/api"
 	"gaas-platform/backend/internal/workspace/manager"
 	"gaas-platform/backend/internal/workspace/mcp"
@@ -48,8 +51,17 @@ func NewModule(db *gorm.DB) *Module {
 		mcpServerRepo,
 		skillRepo,
 	)
+
+	// Initialize RAG module for workspace integration
+	ragLLMProvider := generation.NewSimpleLLMProvider()
+	ragMod, _ := ragmodule.NewModuleWithConfig(db, ragLLMProvider, nil)
+	var ragService ragservice.RAGService
+	if ragMod != nil {
+		ragService = ragMod.Service
+	}
+
 	cliRouter := router.NewCLIRouter(cliConfigRepo)
-	ragManager := rag.NewManager(ragConfigRepo)
+	ragManager := rag.NewManager(ragConfigRepo, ragService)
 	mcpManager := mcp.NewManager(mcpServerRepo)
 	skillManager := skill.NewManager(skillRepo)
 

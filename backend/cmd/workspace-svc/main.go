@@ -21,6 +21,8 @@ import (
 	gormlogger "gorm.io/gorm/logger"
 
 	"gaas-platform/backend/api/proto/workspacepb"
+	ragmodule "gaas-platform/backend/internal/rag"
+	"gaas-platform/backend/internal/rag/generation"
 	"gaas-platform/backend/internal/workspace/api"
 	workspacegrpc "gaas-platform/backend/internal/workspace/grpc"
 	"gaas-platform/backend/internal/workspace/manager"
@@ -75,10 +77,18 @@ func main() {
 	mcpServerRepo := repository.NewGormMCPServerRepository(db)
 	skillRepo := repository.NewGormSkillRepository(db)
 
+	// 初始化 RAG 模块
+	ragLLMProvider := generation.NewSimpleLLMProvider()
+	ragMod, err := ragmodule.NewModuleWithConfig(db, ragLLMProvider, nil)
+	if err != nil {
+		log.Fatalf("Failed to initialize RAG module: %v", err)
+	}
+	defer ragMod.Close()
+
 	// 创建服务
 	workspaceManager := manager.NewService(workspaceRepo, cliConfigRepo, ragConfigRepo, mcpServerRepo, skillRepo)
 	cliRouter := router.NewCLIRouter(cliConfigRepo)
-	ragManager := rag.NewManager(ragConfigRepo)
+	ragManager := rag.NewManager(ragConfigRepo, ragMod.Service)
 	mcpManager := mcp.NewManager(mcpServerRepo)
 	skillManager := skill.NewManager(skillRepo)
 
