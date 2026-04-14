@@ -136,6 +136,11 @@ func NewHandler(
 // Join 客户端加入联邦学习
 // POST /api/v1/federated/join
 func (h *Handler) Join(c *gin.Context) {
+	if h.clientManager == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "client manager not initialized"})
+		return
+	}
+
 	var req struct {
 		UserID         string             `json:"user_id" binding:"required"`
 		MinerID        string             `json:"miner_id"`
@@ -192,6 +197,11 @@ func (h *Handler) Join(c *gin.Context) {
 // Leave 客户端离开联邦学习
 // POST /api/v1/federated/leave
 func (h *Handler) Leave(c *gin.Context) {
+	if h.clientManager == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "client manager not initialized"})
+		return
+	}
+
 	var req struct {
 		ClientID string `json:"client_id" binding:"required"`
 	}
@@ -212,6 +222,11 @@ func (h *Handler) Leave(c *gin.Context) {
 // Heartbeat 客户端心跳
 // POST /api/v1/federated/heartbeat
 func (h *Handler) Heartbeat(c *gin.Context) {
+	if h.clientManager == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "client manager not initialized"})
+		return
+	}
+
 	var req struct {
 		ClientID string `json:"client_id" binding:"required"`
 	}
@@ -232,6 +247,11 @@ func (h *Handler) Heartbeat(c *gin.Context) {
 // GetClients 获取客户端列表
 // GET /api/v1/federated/clients
 func (h *Handler) GetClients(c *gin.Context) {
+	if h.clientManager == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "client manager not initialized"})
+		return
+	}
+
 	userID := c.Query("user_id")
 	minerID := c.Query("miner_id")
 
@@ -251,6 +271,11 @@ func (h *Handler) GetClients(c *gin.Context) {
 // GetClientStats 获取客户端统计
 // GET /api/v1/federated/clients/stats
 func (h *Handler) GetClientStats(c *gin.Context) {
+	if h.clientManager == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "client manager not initialized"})
+		return
+	}
+
 	stats := h.clientManager.GetClientStats()
 	c.JSON(http.StatusOK, stats)
 }

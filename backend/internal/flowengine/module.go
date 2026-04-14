@@ -49,8 +49,8 @@ func NewModule(config *Config) (*Module, error) {
 	// Note: These are placeholders - actual implementations needed
 	eng := engine.NewEngine(nil, nil)
 
-	// Create API handler
-	handler := api.NewHandler(nil, sched)
+	// Create API handler with stub implementations to avoid nil panics
+	handler := api.NewHandler(api.NewStubWorkflowEngine(), api.NewStubScheduler())
 
 	module := &Module{
 		config:    config,

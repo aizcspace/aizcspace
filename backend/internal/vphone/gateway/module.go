@@ -42,7 +42,7 @@ func NewModule(db *gorm.DB, walletSvc service.WalletService, config *service.Con
 	// Create services
 	gatewaySvc := service.NewGatewayService(instanceRepo, taskRepo, billingRepo, walletSvc, config, nil)
 
-	aiSvc := service.NewAIService(nil, nil, nil)
+	aiSvc := service.NewAIService(service.NewMockControlClient(), service.NewMockVisionModel(nil), nil)
 
 	taskSvc := service.NewTaskService(taskRepo, instanceRepo, gatewaySvc, aiSvc, nil)
 	// Start task scheduler
