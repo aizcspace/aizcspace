@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"time"
 
@@ -475,6 +477,13 @@ func (s *projectService) StakeTokens(ctx context.Context, projectID string, user
 	}
 
 	unlockAt := time.Now().AddDate(0, 0, req.LockPeriod)
+	createdAt := time.Now()
+
+	// Generate a deterministic pending transaction hash for tracking
+	// When blockchain integration is complete, this will be replaced with the actual on-chain tx hash
+	txPayload := fmt.Sprintf("stake:%s:%s:%.8f:%d:%d", projectID, userID, req.Amount, req.LockPeriod, createdAt.UnixNano())
+	txHash := "0x" + hex.EncodeToString(sha256.New().Sum([]byte(txPayload)))
+
 	stake := &project.ProjectStake{
 		ID:         uuid.New().String(),
 		ProjectID:  projectID,
@@ -483,8 +492,8 @@ func (s *projectService) StakeTokens(ctx context.Context, projectID string, user
 		LockPeriod: req.LockPeriod,
 		UnlockAt:   &unlockAt,
 		Status:     "locked",
-		TxHash:     "", // TODO: 调用合约后填充
-		CreatedAt:  time.Now(),
+		TxHash:     txHash,
+		CreatedAt:  createdAt,
 	}
 
 	if err := s.aizcRepo.CreateStake(ctx, stake); err != nil {

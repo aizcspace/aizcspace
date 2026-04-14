@@ -460,7 +460,7 @@ func main() {
 	)
 
 	// 启动 gRPC 服务器
-	grpcServer := NewGRPCServer(grpcPort)
+	grpcServer := vphonegrpc.NewServer(grpcPort)
 	vphoneGrpcServer := vphonegrpc.NewServer(nil, nil, nil, logger)
 	grpcServer.RegisterService(func(s *grpc.Server) {
 		vphonepb.RegisterVPhoneServiceServer(s, vphoneGrpcServer)

@@ -121,9 +121,16 @@ func NewModule(cfg *ModuleConfig) (*Module, error) {
 	var minerIntegration *MinerIntegration
 	// minerIntegration 将在外部设置 MinerService 后初始化
 
-	// 初始化API Handler (简化版本，暂时不传入coordinator和clientManager)
-	// TODO: 实现适配器来连接接口
-	handler := api.NewHandler(contributionSvc, rewardSvc, nil, nil, aggregatorSvc, distributorSvc, gradientMgr)
+	// 初始化API Handler，使用适配器连接 coordinator 和 clientManager
+	var coordAdapter api.CoordinatorInterface
+	if coordinator != nil {
+		coordAdapter = &coordinatorAdapter{coordinator: coordinator}
+	}
+	var clientAdapter api.ClientManagerInterface
+	if clientMgr != nil {
+		clientAdapter = &clientManagerAdapter{manager: clientMgr}
+	}
+	handler := api.NewHandler(contributionSvc, rewardSvc, coordAdapter, clientAdapter, aggregatorSvc, distributorSvc, gradientMgr)
 
 	module := &Module{
 		Coordinator:      coordinator,
@@ -273,3 +280,177 @@ func (m *Module) minerSyncLoop(ctx context.Context) {
 var (
 	ErrCoordinatorNotInitialized = errors.New("coordinator not initialized")
 )
+
+// coordinatorAdapter adapts *FederatedCoordinator to api.CoordinatorInterface
+type coordinatorAdapter struct {
+	coordinator *FederatedCoordinator
+}
+
+func (a *coordinatorAdapter) StartRound(ctx context.Context) (*api.TrainingRound, error) {
+	round, err := a.coordinator.StartRound(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &api.TrainingRound{
+		ID:                   round.ID,
+		TaskID:               round.TaskID,
+		RoundNumber:          round.RoundNumber,
+		Status:               string(round.Status),
+		GlobalModelID:        round.GlobalModelID,
+		MinClients:           round.MinClients,
+		TargetClients:        round.TargetClients,
+		ParticipatingClients: round.ParticipatedClients,
+	}, nil
+}
+
+func (a *coordinatorAdapter) SubmitUpdate(update *api.ModelUpdate) error {
+	fedUpdate := &ModelUpdate{
+		ID:           update.ID,
+		ClientID:     update.ClientID,
+		TaskID:       update.TaskID,
+		RoundNumber:  update.RoundNumber,
+		ModelVersion: update.ModelVersion,
+		Parameters:   update.Parameters,
+		SamplesCount: update.SamplesCount,
+		Loss:         update.Loss,
+		Accuracy:     update.Accuracy,
+		TrainingTime: update.TrainingTime,
+	}
+	return a.coordinator.SubmitUpdate(fedUpdate)
+}
+
+func (a *coordinatorAdapter) AggregateModels(ctx context.Context) (*service.GlobalModel, error) {
+	return a.coordinator.AggregateModels(ctx)
+}
+
+func (a *coordinatorAdapter) GetRoundStatus() (*api.TrainingRound, map[string]*api.ModelUpdate, error) {
+	round, updates, err := a.coordinator.GetRoundStatus()
+	if err != nil {
+		return nil, nil, err
+	}
+	apiRound := &api.TrainingRound{
+		ID:                   round.ID,
+		TaskID:               round.TaskID,
+		RoundNumber:          round.RoundNumber,
+		Status:               string(round.Status),
+		GlobalModelID:        round.GlobalModelID,
+		MinClients:           round.MinClients,
+		TargetClients:        round.TargetClients,
+		ParticipatingClients: round.ParticipatedClients,
+	}
+	apiUpdates := make(map[string]*api.ModelUpdate, len(updates))
+	for k, v := range updates {
+		apiUpdates[k] = &api.ModelUpdate{
+			ID:           v.ID,
+			ClientID:     v.ClientID,
+			TaskID:       v.TaskID,
+			RoundNumber:  v.RoundNumber,
+			ModelVersion: v.ModelVersion,
+			Parameters:   v.Parameters,
+			SamplesCount: v.SamplesCount,
+			Loss:         v.Loss,
+			Accuracy:     v.Accuracy,
+			TrainingTime: v.TrainingTime,
+		}
+	}
+	return apiRound, apiUpdates, nil
+}
+
+func (a *coordinatorAdapter) GetTaskID() string {
+	return a.coordinator.TaskID
+}
+
+func (a *coordinatorAdapter) GetModelStore() service.ModelStore {
+	return a.coordinator.modelStore
+}
+
+// clientManagerAdapter adapts *ClientManager to api.ClientManagerInterface
+type clientManagerAdapter struct {
+	manager *ClientManager
+}
+
+func (a *clientManagerAdapter) RegisterClient(ctx context.Context, userID string, minerID string, address string, initialVersion string) (*api.ClientInfo, error) {
+	client, err := a.manager.RegisterClient(ctx, &RegisterClientRequest{
+		UserID:         userID,
+		MinerID:        minerID,
+		Address:        address,
+		InitialVersion: initialVersion,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return federatedClientToAPI(client), nil
+}
+
+func (a *clientManagerAdapter) UnregisterClient(ctx context.Context, clientID string) error {
+	return a.manager.UnregisterClient(ctx, clientID)
+}
+
+func (a *clientManagerAdapter) UpdateHeartbeat(ctx context.Context, clientID string) error {
+	return a.manager.UpdateHeartbeat(ctx, clientID)
+}
+
+func (a *clientManagerAdapter) GetClientsByUser(userID string) []*api.ClientInfo {
+	clients := a.manager.GetClientsByUser(userID)
+	result := make([]*api.ClientInfo, len(clients))
+	for i, c := range clients {
+		result[i] = federatedClientToAPI(c)
+	}
+	return result
+}
+
+func (a *clientManagerAdapter) GetClientsByMiner(minerID string) []*api.ClientInfo {
+	clients := a.manager.GetClientsByMiner(minerID)
+	result := make([]*api.ClientInfo, len(clients))
+	for i, c := range clients {
+		result[i] = federatedClientToAPI(c)
+	}
+	return result
+}
+
+func (a *clientManagerAdapter) GetAllClients() []*api.ClientInfo {
+	clients := a.manager.GetAllClients()
+	result := make([]*api.ClientInfo, len(clients))
+	for i, c := range clients {
+		result[i] = federatedClientToAPI(c)
+	}
+	return result
+}
+
+func (a *clientManagerAdapter) GetClientStats() api.ClientStats {
+	stats := a.manager.GetClientStats()
+	return api.ClientStats{
+		TotalClients:    stats.TotalClients,
+		ActiveClients:   stats.ActiveClients,
+		TrainingClients: stats.TrainingClients,
+		IdleClients:     stats.IdleClients,
+		OfflineClients:  stats.OfflineClients,
+		BannedClients:   stats.BannedClients,
+	}
+}
+
+func federatedClientToAPI(c *FederatedClient) *api.ClientInfo {
+	return &api.ClientInfo{
+		ID:            c.ID,
+		UserID:        c.UserID,
+		MinerID:       c.MinerID,
+		Address:       c.Address,
+		Status:        string(c.Status),
+		LastHeartbeat: c.LastHeartbeat.Unix(),
+		ModelVersion:  c.ModelVersion,
+		RoundNumber:   c.RoundNumber,
+		Capabilities: api.ClientCapabilities{
+			SupportsDP:        c.Capabilities.SupportsDP,
+			SupportsSecureAgg: c.Capabilities.SupportsSecureAgg,
+			MaxModelSize:      c.Capabilities.MaxModelSize,
+			Bandwidth:         c.Capabilities.Bandwidth,
+		},
+		HardwareInfo: api.HardwareInfo{
+			CPU:      c.HardwareInfo.CPU,
+			CPUCores: c.HardwareInfo.CPUCores,
+			MemoryGB: c.HardwareInfo.MemoryGB,
+			GPU:      c.HardwareInfo.GPU,
+			GPUCount: c.HardwareInfo.GPUCount,
+		},
+	}
+}

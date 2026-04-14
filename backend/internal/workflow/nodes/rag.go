@@ -2,21 +2,30 @@
 package nodes
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
+	"time"
 
 	"gaas-platform/backend/internal/workflow/models"
 )
 
 // RAGNodeExecutor executes RAG (Retrieval-Augmented Generation) nodes
 type RAGNodeExecutor struct {
-	base *models.BaseNodeExecutor
+	baseURL    string
+	httpClient *http.Client
 }
 
 // NewRAGNodeExecutor creates a new RAG node executor
 func NewRAGNodeExecutor() *RAGNodeExecutor {
 	return &RAGNodeExecutor{
-		base: &models.BaseNodeExecutor{},
+		baseURL: "http://localhost:8051", // GAAS Gateway default URL
+		httpClient: &http.Client{
+			Timeout: 30 * time.Second,
+		},
 	}
 }
 
@@ -27,6 +36,8 @@ func (e *RAGNodeExecutor) GetType() models.NodeType {
 
 // Execute executes the RAG node
 func (e *RAGNodeExecutor) Execute(ctx context.Context, execCtx *models.ExecutionContext, node *models.Node, config map[string]interface{}) *models.ExecutionResult {
+	startTime := time.Now()
+
 	// Get query
 	query, err := models.GetConfigString(config, "query", true)
 	if err != nil {
@@ -59,26 +70,105 @@ func (e *RAGNodeExecutor) Execute(ctx context.Context, execCtx *models.Execution
 		filters = make(map[string]interface{})
 	}
 
-	// For now, return a placeholder result
-	// In production, this would query the RAG service
-	return models.NewExecutionResult(map[string]interface{}{
-		"query": query,
+	// Build and execute search request to RAG service
+	reqBody := map[string]interface{}{
 		"knowledge_base_id": kbID,
-		"top_k": topK,
+		"query":             query,
+		"top_k":             int(topK),
 		"similarity_threshold": threshold,
-		"filters": filters,
-		"documents": []map[string]interface{}{
-			{
-				"content": "Sample retrieved document content",
-				"source": "sample_source.pdf",
-				"score": 0.95,
-				"metadata": map[string]interface{}{
-					"page": 1,
-				},
-			},
-		},
-		"note": "RAG retrieval requires connection to a vector database",
-	})
+		"filters":           filters,
+	}
+
+	jsonBody, err := json.Marshal(reqBody)
+	if err != nil {
+		return models.NewExecutionFailure(node.ID, "REQUEST_BUILD_ERROR", err.Error()).WithDuration(time.Since(startTime))
+	}
+
+	req, err := http.NewRequestWithContext(ctx, "POST", e.baseURL+"/api/v1/rag/search", bytes.NewBuffer(jsonBody))
+	if err != nil {
+		return models.NewExecutionFailure(node.ID, "REQUEST_BUILD_ERROR", err.Error()).WithDuration(time.Since(startTime))
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+
+	resp, err := e.httpClient.Do(req)
+	if err != nil {
+		return models.NewExecutionFailure(node.ID, "HTTP_ERROR", err.Error()).WithDuration(time.Since(startTime))
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		return models.NewExecutionFailure(node.ID, "HTTP_ERROR", fmt.Sprintf("HTTP %d: %s", resp.StatusCode, string(body))).WithDuration(time.Since(startTime))
+	}
+
+	var apiResp map[string]interface{}
+	if err := json.NewDecoder(resp.Body).Decode(&apiResp); err != nil {
+		return models.NewExecutionFailure(node.ID, "RESPONSE_PARSE_ERROR", err.Error()).WithDuration(time.Since(startTime))
+	}
+
+	// Extract data from GAAS standard response format {code: 0, data: ...}
+	var searchResult map[string]interface{}
+	if data, ok := apiResp["data"].(map[string]interface{}); ok {
+		searchResult = data
+	} else {
+		searchResult = apiResp
+	}
+
+	documents := []map[string]interface{}{}
+	if chunks, ok := searchResult["chunks"].([]interface{}); ok {
+		for _, chunk := range chunks {
+			if c, ok := chunk.(map[string]interface{}); ok {
+				doc := map[string]interface{}{
+					"content":  getStringField(c, "content"),
+					"chunk_id": getStringField(c, "chunk_id"),
+					"score":    getFloatField(c, "score"),
+				}
+				if docID := getStringField(c, "document_id"); docID != "" {
+					doc["document_id"] = docID
+				}
+				documents = append(documents, doc)
+			}
+		}
+	}
+
+	if len(documents) == 0 {
+		// Fallback: if no documents found via API, return empty result
+		documents = []map[string]interface{}{}
+	}
+
+	duration := time.Since(startTime)
+
+	return models.NewExecutionResult(map[string]interface{}{
+		"query":              query,
+		"knowledge_base_id":  kbID,
+		"top_k":              topK,
+		"similarity_threshold": threshold,
+		"filters":            filters,
+		"documents":          documents,
+		"total":              len(documents),
+	}).WithDuration(duration)
+}
+
+func getStringField(m map[string]interface{}, key string) string {
+	if v, ok := m[key].(string); ok {
+		return v
+	}
+	return ""
+}
+
+func getFloatField(m map[string]interface{}, key string) float64 {
+	switch v := m[key].(type) {
+	case float64:
+		return v
+	case float32:
+		return float64(v)
+	case int:
+		return float64(v)
+	case int64:
+		return float64(v)
+	}
+	return 0
 }
 
 // ValidateConfig validates the node configuration

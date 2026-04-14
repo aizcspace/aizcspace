@@ -2,21 +2,28 @@
 package nodes
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
+	"time"
 
 	"gaas-platform/backend/internal/workflow/models"
 )
 
 // MCPNodeExecutor executes MCP (Model Context Protocol) tool nodes
 type MCPNodeExecutor struct {
-	base *models.BaseNodeExecutor
+	httpClient *http.Client
 }
 
 // NewMCPNodeExecutor creates a new MCP node executor
 func NewMCPNodeExecutor() *MCPNodeExecutor {
 	return &MCPNodeExecutor{
-		base: &models.BaseNodeExecutor{},
+		httpClient: &http.Client{
+			Timeout: 30 * time.Second,
+		},
 	}
 }
 
@@ -27,6 +34,8 @@ func (e *MCPNodeExecutor) GetType() models.NodeType {
 
 // Execute executes the MCP node
 func (e *MCPNodeExecutor) Execute(ctx context.Context, execCtx *models.ExecutionContext, node *models.Node, config map[string]interface{}) *models.ExecutionResult {
+	startTime := time.Now()
+
 	// Get server URL
 	serverURL, err := models.GetConfigString(config, "server_url", true)
 	if err != nil {
@@ -55,21 +64,81 @@ func (e *MCPNodeExecutor) Execute(ctx context.Context, execCtx *models.Execution
 	}
 
 	// Get timeout
-	timeout, _ := models.GetConfigInt(config, "timeout", false, 30)
+	timeoutSec, _ := models.GetConfigInt(config, "timeout", false, 30)
+	timeout := time.Duration(timeoutSec) * time.Second
+	if timeout < 5*time.Second {
+		timeout = 5 * time.Second
+	}
+	if timeout > 300*time.Second {
+		timeout = 300 * time.Second
+	}
 
-	// For now, return a placeholder result
-	// In production, this would call the MCP server
+	// Build JSON-RPC request for MCP tool call
+	reqBody := map[string]interface{}{
+		"jsonrpc": "2.0",
+		"method":  "tools/call",
+		"params": map[string]interface{}{
+			"name":      toolName,
+			"arguments": parameters,
+		},
+		"id": node.ID + "_" + fmt.Sprintf("%d", time.Now().Unix()),
+	}
+
+	jsonBody, err := json.Marshal(reqBody)
+	if err != nil {
+		return models.NewExecutionFailure(node.ID, "REQUEST_BUILD_ERROR", err.Error()).WithDuration(time.Since(startTime))
+	}
+
+	reqCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	req, err := http.NewRequestWithContext(reqCtx, "POST", serverURL, bytes.NewBuffer(jsonBody))
+	if err != nil {
+		return models.NewExecutionFailure(node.ID, "REQUEST_BUILD_ERROR", err.Error()).WithDuration(time.Since(startTime))
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+
+	resp, err := e.httpClient.Do(req)
+	if err != nil {
+		return models.NewExecutionFailure(node.ID, "HTTP_ERROR", err.Error()).WithDuration(time.Since(startTime))
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		return models.NewExecutionFailure(node.ID, "HTTP_ERROR", fmt.Sprintf("HTTP %d: %s", resp.StatusCode, string(body))).WithDuration(time.Since(startTime))
+	}
+
+	var rpcResp map[string]interface{}
+	if err := json.NewDecoder(resp.Body).Decode(&rpcResp); err != nil {
+		return models.NewExecutionFailure(node.ID, "RESPONSE_PARSE_ERROR", err.Error()).WithDuration(time.Since(startTime))
+	}
+
+	// Check for JSON-RPC error
+	if rpcErr, ok := rpcResp["error"].(map[string]interface{}); ok {
+		code := getFloatField(rpcErr, "code")
+		msg := getStringField(rpcErr, "message")
+		return models.NewExecutionFailure(node.ID, "MCP_ERROR", fmt.Sprintf("code=%.0f: %s", code, msg)).WithDuration(time.Since(startTime))
+	}
+
+	// Extract result from JSON-RPC response
+	var resultData map[string]interface{}
+	if result, ok := rpcResp["result"].(map[string]interface{}); ok {
+		resultData = result
+	} else {
+		resultData = map[string]interface{}{"raw": rpcResp["result"]}
+	}
+
+	duration := time.Since(startTime)
+
 	return models.NewExecutionResult(map[string]interface{}{
 		"server_url": serverURL,
-		"tool_name": toolName,
+		"tool_name":  toolName,
 		"parameters": parameters,
-		"timeout": timeout,
-		"result": map[string]interface{}{
-			"status": "success",
-			"data": fmt.Sprintf("MCP tool '%s' execution placeholder", toolName),
-		},
-		"note": "MCP tool execution requires connection to an MCP server",
-	})
+		"timeout":    timeoutSec,
+		"result":     resultData,
+	}).WithDuration(duration)
 }
 
 // ValidateConfig validates the node configuration

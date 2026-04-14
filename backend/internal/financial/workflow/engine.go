@@ -7,6 +7,8 @@ import (
 	"log"
 	"sync"
 	"time"
+
+	"gaas-platform/backend/internal/financial/aizc"
 )
 
 // Engine manages financial AI workflows
@@ -14,7 +16,7 @@ type Engine struct {
 	mu         sync.RWMutex
 	templates  map[string]*Template
 	executions map[string]*Execution
-	aizcClient interface{} // Placeholder for AIZC client
+	aizcClient *aizc.Client
 }
 
 // Template defines a reusable workflow template
@@ -108,6 +110,13 @@ func NewEngine() *Engine {
 		templates:  make(map[string]*Template),
 		executions: make(map[string]*Execution),
 	}
+}
+
+// SetAIZCClient sets the AIZC client for AIZC task execution
+func (e *Engine) SetAIZCClient(client *aizc.Client) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.aizcClient = client
 }
 
 // RegisterTemplate registers a workflow template
@@ -327,12 +336,58 @@ func (e *Engine) executeExecuteStep(ctx context.Context, step Step, inputs map[s
 
 // executeAIZCStep executes an AIZC task
 func (e *Engine) executeAIZCStep(ctx context.Context, step Step, inputs map[string]interface{}) (map[string]interface{}, error) {
-	// This would call AIZC CLI
-	// For now, return a placeholder
-	return map[string]interface{}{
-		"aizc_result": "success",
+	e.mu.RLock()
+	client := e.aizcClient
+	e.mu.RUnlock()
+
+	if client == nil {
+		return nil, fmt.Errorf("AIZC client not configured")
+	}
+
+	taskType, _ := step.Config["task_type"].(string)
+	if taskType == "" {
+		taskType = "financial_analysis"
+	}
+
+	timeout := 30
+	if t, ok := step.Config["timeout"].(int); ok && t > 0 {
+		timeout = t
+	}
+
+	task := &aizc.TaskRequest{
+		TaskType: taskType,
+		Input:    inputs,
+		Context: map[string]interface{}{
+			"step_id":    step.ID,
+			"step_name":  step.Name,
+			"config":     step.Config,
+		},
+		Timeout: timeout,
+	}
+
+	response, err := client.ExecuteTask(ctx, task)
+	if err != nil {
+		return nil, fmt.Errorf("AIZC task execution failed: %w", err)
+	}
+
+	result := map[string]interface{}{
+		"aizc_result": response.Result,
+		"success":     response.Success,
 		"output":      inputs,
-	}, nil
+	}
+
+	if response.Data != nil {
+		for k, v := range response.Data {
+			result[k] = v
+		}
+	}
+
+	if response.Error != "" {
+		result["error"] = response.Error
+		return result, fmt.Errorf("AIZC task error: %s", response.Error)
+	}
+
+	return result, nil
 }
 
 // executeConditionStep evaluates a condition

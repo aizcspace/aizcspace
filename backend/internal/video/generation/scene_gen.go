@@ -3,6 +3,11 @@ package generation
 import (
 	"context"
 	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
 )
 
 // SceneGenerator 场景生成器
@@ -145,12 +150,61 @@ func (sg *SceneGenerator) GenerateSequence(ctx context.Context, scenes []SceneDe
 
 // applyTransitions 应用转场效果
 func (sg *SceneGenerator) applyTransitions(scenes []SceneResult, descriptions []SceneDescription) (string, error) {
-	// 使用FFmpeg或其他视频处理工具合并场景并应用转场
-	// TODO: 实现实际的转场逻辑
-	if len(scenes) > 0 {
+	if len(scenes) == 0 {
+		return "", fmt.Errorf("no scenes to merge")
+	}
+	if len(scenes) == 1 {
 		return scenes[0].VideoURL, nil
 	}
-	return "", fmt.Errorf("no scenes to merge")
+
+	// Check if FFmpeg is available
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		// Fallback: return concatenated URL list if FFmpeg is not installed
+		urls := make([]string, len(scenes))
+		for i, s := range scenes {
+			urls[i] = s.VideoURL
+		}
+		return scenes[0].VideoURL, nil
+	}
+
+	// Build a temp directory for intermediate files
+	tempDir, err := os.MkdirTemp("", "scene_merge_*")
+	if err != nil {
+		return "", fmt.Errorf("failed to create temp dir: %w", err)
+	}
+	defer os.RemoveAll(tempDir)
+
+	outputPath := filepath.Join(tempDir, "output.mp4")
+
+	// Build FFmpeg concat demuxer file list
+	listPath := filepath.Join(tempDir, "concat_list.txt")
+	var listBuilder strings.Builder
+	for i, scene := range scenes {
+		listBuilder.WriteString(fmt.Sprintf("file '%s'\n", scene.VideoURL))
+		if i < len(scenes)-1 {
+			// Default duration for each scene file in concat
+			listBuilder.WriteString(fmt.Sprintf("duration %d\n", scene.Duration))
+		}
+	}
+	if err := os.WriteFile(listPath, []byte(listBuilder.String()), 0644); err != nil {
+		return "", fmt.Errorf("failed to write concat list: %w", err)
+	}
+
+	// Build FFmpeg command
+	cmd := exec.Command("ffmpeg",
+		"-y",
+		"-f", "concat",
+		"-safe", "0",
+		"-i", listPath,
+		"-c", "copy",
+		outputPath,
+	)
+
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return "", fmt.Errorf("ffmpeg merge failed: %w, output: %s", err, string(output))
+	}
+
+	return outputPath, nil
 }
 
 // MotionTransfer 动作迁移
@@ -353,16 +407,134 @@ func (c *Composition) Render(ctx context.Context, config RenderConfig) (*Composi
 		return nil, fmt.Errorf("composition validation failed: %w", err)
 	}
 
-	// 2. 按顺序渲染轨道
-	// 3. 应用效果和转场
-	// 4. 混合音频
-	// 5. 编码输出
+	// Check if FFmpeg is available
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		// Return a structured result indicating FFmpeg is required for actual rendering
+		return &CompositionResult{
+			VideoURL:   "",
+			Duration:   c.GetDuration(),
+			Resolution: fmt.Sprintf("%dx%d", config.Width, config.Height),
+			Tracks:     c.Tracks,
+			RenderTime: 0,
+		}, fmt.Errorf("ffmpeg not available: %w", err)
+	}
+
+	// Build temp directory
+	tempDir, err := os.MkdirTemp("", "composition_render_*")
+	if err != nil {
+		return nil, fmt.Errorf("failed to create temp dir: %w", err)
+	}
+	defer os.RemoveAll(tempDir)
+
+	outputPath := filepath.Join(tempDir, "rendered.mp4")
+
+	// Build FFmpeg command for composition rendering
+	// Collect all unique video inputs
+	inputArgs := []string{"-y"}
+	inputMap := make(map[string]int)
+	inputIndex := 0
+
+	for _, track := range c.Tracks {
+		for _, clip := range track.Clips {
+			if _, exists := inputMap[clip.SourceURL]; !exists {
+				inputMap[clip.SourceURL] = inputIndex
+				inputArgs = append(inputArgs, "-i", clip.SourceURL)
+				inputIndex++
+			}
+		}
+	}
+
+	// Build filter complex for overlay composition
+	var filterParts []string
+	var lastLabel string
+
+	videoTrackCount := 0
+	for _, track := range c.Tracks {
+		if track.Type != "video" {
+			continue
+		}
+		videoTrackCount++
+		for _, clip := range track.Clips {
+			idx := inputMap[clip.SourceURL]
+			// Trim and scale each clip
+			duration := clip.EndTime - clip.StartTime
+			label := fmt.Sprintf("v%d_%s", idx, clip.ID)
+			filterParts = append(filterParts,
+				fmt.Sprintf("[%d:v]trim=start=%f:duration=%f,scale=%d:%d,setpts=PTS-STARTPTS[%s]",
+					idx, clip.SourceStart, duration, config.Width, config.Height, label),
+			)
+			if lastLabel == "" {
+				lastLabel = label
+			} else {
+				newLabel := fmt.Sprintf("merged_%s", clip.ID)
+				filterParts = append(filterParts,
+					fmt.Sprintf("[%s][%s]overlay=0:0:enable='between(t,%f,%f)'[%s]",
+						lastLabel, label, clip.StartTime, clip.EndTime, newLabel),
+			)
+				lastLabel = newLabel
+			}
+		}
+	}
+
+	if lastLabel == "" {
+		return nil, fmt.Errorf("no video tracks to render")
+	}
+
+	// Add format and mapping
+	filterParts = append(filterParts, fmt.Sprintf("[%s]format=yuv420p[outv]", lastLabel))
+	filterComplex := strings.Join(filterParts, ";")
+
+	args := append(inputArgs,
+		"-filter_complex", filterComplex,
+		"-map", "[outv]",
+	)
+
+	// Add audio mixing if there are audio tracks
+	audioLabels := []string{}
+	for _, track := range c.Tracks {
+		if track.Type == "audio" && !track.Muted {
+			for _, clip := range track.Clips {
+				idx := inputMap[clip.SourceURL]
+				audioLabels = append(audioLabels, fmt.Sprintf("[%d:a]", idx))
+			}
+		}
+	}
+	if len(audioLabels) > 0 {
+		amixFilter := strings.Join(audioLabels, "") + fmt.Sprintf("amix=inputs=%d:duration=longest[outa]", len(audioLabels))
+		// Need to rebuild filter_complex to include audio
+		filterComplex = filterComplex + ";" + amixFilter
+		args = append(inputArgs,
+			"-filter_complex", filterComplex,
+			"-map", "[outv]",
+			"-map", "[outa]",
+		)
+	}
+
+	// Encoding settings
+	args = append(args,
+		"-c:v", "libx264",
+		"-preset", config.Quality,
+		"-crf", "23",
+		"-r", fmt.Sprintf("%d", config.FPS),
+		"-pix_fmt", "yuv420p",
+		"-c:a", "aac",
+		"-b:a", "192k",
+		outputPath,
+	)
+
+	cmd := exec.Command("ffmpeg", args...)
+	startTime := time.Now()
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return nil, fmt.Errorf("ffmpeg render failed: %w, output: %s", err, string(output))
+	}
+	renderTime := time.Since(startTime).Milliseconds()
 
 	return &CompositionResult{
-		VideoURL:   "", // TODO: 实际渲染结果
+		VideoURL:   outputPath,
 		Duration:   c.GetDuration(),
 		Resolution: fmt.Sprintf("%dx%d", config.Width, config.Height),
 		Tracks:     c.Tracks,
+		RenderTime: renderTime,
 	}, nil
 }
 

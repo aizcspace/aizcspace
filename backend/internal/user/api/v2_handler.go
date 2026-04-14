@@ -164,8 +164,8 @@ func (h *V2Handler) RegisterV2Routes(router *gin.RouterGroup) {
 	// Knowledge routes
 	knowledge := router.Group("/knowledge")
 	{
-		knowledge.GET("", h.stubKnowledgeList)
-		knowledge.GET("/namespaces", h.stubKnowledgeNamespaces)
+		knowledge.GET("", h.getKnowledgeList)
+		knowledge.GET("/namespaces", h.getKnowledgeNamespaces)
 		knowledge.GET("/documents", h.getKnowledgeDocuments)
 	}
 
@@ -177,7 +177,7 @@ func (h *V2Handler) RegisterV2Routes(router *gin.RouterGroup) {
 	}
 
 	// Aliases used by frontend
-	router.GET("/knowledges", h.stubKnowledgeList)
+	router.GET("/knowledges", h.getKnowledgeList)
 	router.GET("/workspacehomes", h.getWorkspaceHomes)
 }
 
@@ -1114,9 +1114,9 @@ func (h *V2Handler) VerifyTwoFactor(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ok": true, "verified": true})
 }
 
-// ===== Knowledge stub handlers =====
+// ===== Knowledge handlers =====
 
-func (h *V2Handler) stubKnowledgeList(c *gin.Context) {
+func (h *V2Handler) getKnowledgeList(c *gin.Context) {
 	userID := getUserIDFromContext(c)
 	if userID == "" {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
@@ -1146,7 +1146,7 @@ func (h *V2Handler) stubKnowledgeList(c *gin.Context) {
 	})
 }
 
-func (h *V2Handler) stubKnowledgeNamespaces(c *gin.Context) {
+func (h *V2Handler) getKnowledgeNamespaces(c *gin.Context) {
 	userID := getUserIDFromContext(c)
 	if userID == "" {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
