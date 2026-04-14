@@ -387,9 +387,51 @@ func (s *SubtitleEngine) formatTimeVTT(seconds float64) string {
 
 // breakLines 断行处理
 func (s *SubtitleEngine) breakLines(text string, maxWidth int, maxLines int) string {
-	// 简单的断行逻辑
-	// TODO: 实现基于字符宽度的智能断行
-	return text
+	if maxWidth <= 0 {
+		return text
+	}
+
+	words := strings.Fields(text)
+	if len(words) == 0 {
+		return text
+	}
+
+	var lines []string
+	var currentLine strings.Builder
+
+	for _, word := range words {
+		if currentLine.Len() == 0 {
+			currentLine.WriteString(word)
+			continue
+		}
+
+		// Check if adding this word exceeds maxWidth
+		if currentLine.Len()+1+len(word) > maxWidth {
+			lines = append(lines, currentLine.String())
+			currentLine.Reset()
+			currentLine.WriteString(word)
+		} else {
+			currentLine.WriteString(" ")
+			currentLine.WriteString(word)
+		}
+	}
+
+	if currentLine.Len() > 0 {
+		lines = append(lines, currentLine.String())
+	}
+
+	// Respect maxLines limit
+	if maxLines > 0 && len(lines) > maxLines {
+		lines = lines[:maxLines]
+		// Append ellipsis to the last line if it was truncated
+		last := lines[maxLines-1]
+		if len(last) > maxWidth-3 {
+			last = last[:maxWidth-3]
+		}
+		lines[maxLines-1] = last + "..."
+	}
+
+	return strings.Join(lines, "\n")
 }
 
 // buildTimeline 构建时间轴

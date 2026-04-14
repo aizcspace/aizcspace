@@ -18,6 +18,7 @@ type Monitor struct {
 	scaler       *Scaler
 	eventChan    chan *PodEvent
 	metricsStore *MetricsStore
+	alertHandler func(*Alert)
 
 	// Configuration
 	checkInterval time.Duration
@@ -511,8 +512,9 @@ type Alert struct {
 
 // SetAlertHandler sets a handler for alerts
 func (m *Monitor) SetAlertHandler(handler func(*Alert)) {
-	// In a real implementation, this would set up alerting
-	// For now, it's a placeholder
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.alertHandler = handler
 }
 
 // GenerateReport generates a monitoring report

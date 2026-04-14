@@ -462,6 +462,73 @@ func (o *Orchestrator) executeTrade(ctx context.Context, agent *TradingAgent, de
 	return nil
 }
 
+// AnalyzeMarket performs market analysis for a symbol
+func (o *Orchestrator) AnalyzeMarket(ctx context.Context, symbol string) (*AnalysisResult, error) {
+	data, err := o.getMarketData(ctx, symbol)
+	if err != nil {
+		return nil, err
+	}
+	return o.localAnalysis(data), nil
+}
+
+// AnalyzeSentiment performs sentiment analysis for a symbol
+func (o *Orchestrator) AnalyzeSentiment(ctx context.Context, symbol string) (*SentimentAnalysis, error) {
+	// Try AIZC sentiment analysis first
+	task := &aizc.TaskRequest{
+		TaskType: "sentiment_analysis",
+		Input: map[string]interface{}{
+			"symbol": symbol,
+		},
+	}
+
+	response, err := o.aizcClient.ExecuteTask(ctx, task)
+	if err == nil && response.Result != "" {
+		var sentiment SentimentAnalysis
+		if err := json.Unmarshal([]byte(response.Result), &sentiment); err == nil {
+			return &sentiment, nil
+		}
+	}
+
+	// Fallback to local heuristic based on 24h stats
+	stats, err := o.marketProvider.Get24hStats(ctx, symbol)
+	if err != nil {
+		stats = &market.Stats24h{PriceChangePct: 0}
+	}
+
+	score := 0.5 + (stats.PriceChangePct / 100.0)
+	if score > 1.0 {
+		score = 1.0
+	} else if score < 0.0 {
+		score = 0.0
+	}
+
+	overall := "neutral"
+	if stats.PriceChangePct > 2.0 {
+		overall = "bullish"
+	} else if stats.PriceChangePct < -2.0 {
+		overall = "bearish"
+	}
+
+	return &SentimentAnalysis{
+		Overall:    overall,
+		Score:      score,
+		SocialHeat: math.Abs(stats.PriceChangePct) * 10,
+		NewsImpact: stats.PriceChangePct * 5,
+	}, nil
+}
+
+// GetAgentDecisions returns trading decisions for an agent
+func (o *Orchestrator) GetAgentDecisions(agentID string) ([]*TradeDecision, error) {
+	agent, exists := o.agents[agentID]
+	if !exists {
+		return nil, fmt.Errorf("agent not found: %s", agentID)
+	}
+	if agent.LastDecision == nil {
+		return []*TradeDecision{}, nil
+	}
+	return []*TradeDecision{agent.LastDecision}, nil
+}
+
 // GetAgent gets an agent by ID
 func (o *Orchestrator) GetAgent(agentID string) (*TradingAgent, error) {
 	agent, exists := o.agents[agentID]

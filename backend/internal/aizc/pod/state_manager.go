@@ -9,7 +9,11 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 
 	"gaas-platform/backend/internal/aizc/types"
@@ -221,12 +225,13 @@ func (sm *StateManager) HibernatePod(ctx context.Context, podName string) error 
 	}
 
 	// 2. 创建PVC快照（保存状态）
-	if err := sm.createVolumeSnapshot(ctx, pod); err != nil {
+	snapshotName, err := sm.createVolumeSnapshot(ctx, pod)
+	if err != nil {
 		return fmt.Errorf("failed to create volume snapshot: %w", err)
 	}
 
 	// 3. 保存Pod配置到ConfigMap
-	if err := sm.savePodState(ctx, pod); err != nil {
+	if err := sm.savePodState(ctx, pod, snapshotName); err != nil {
 		return fmt.Errorf("failed to save pod state: %w", err)
 	}
 
@@ -350,26 +355,93 @@ func (sm *StateManager) checkAndHibernate() {
 }
 
 // createVolumeSnapshot 创建PVC快照
-func (sm *StateManager) createVolumeSnapshot(ctx context.Context, pod *corev1.Pod) error {
-	// TODO: 实现PVC快照逻辑
-	// 使用 VolumeSnapshot API 创建快照
-	// 需要安装 CSI snapshotter
-	fmt.Printf("Creating volume snapshot for pod %s\n", pod.Name)
-	return nil
+func (sm *StateManager) createVolumeSnapshot(ctx context.Context, pod *corev1.Pod) (string, error) {
+	// Find PVCs referenced by the pod
+	var pvcNames []string
+	for _, vol := range pod.Spec.Volumes {
+		if vol.PersistentVolumeClaim != nil && vol.PersistentVolumeClaim.ClaimName != "" {
+			pvcNames = append(pvcNames, vol.PersistentVolumeClaim.ClaimName)
+		}
+	}
+
+	if len(pvcNames) == 0 {
+		fmt.Printf("Pod %s has no PVCs to snapshot\n", pod.Name)
+		return "", nil
+	}
+
+	config := sm.k8sManager.Config()
+	if config == nil {
+		return "", fmt.Errorf("k8s config not available")
+	}
+
+	dynClient, err := dynamic.NewForConfig(config)
+	if err != nil {
+		return "", fmt.Errorf("failed to create dynamic client: %w", err)
+	}
+
+	gvr := schema.GroupVersionResource{
+		Group:    "snapshot.storage.k8s.io",
+		Version:  "v1",
+		Resource: "volumesnapshots",
+	}
+
+	snapshotName := fmt.Sprintf("aizc-snapshot-%s-%d", pod.Name, time.Now().Unix())
+
+	for _, pvcName := range pvcNames {
+		snapshot := &unstructured.Unstructured{
+			Object: map[string]interface{}{
+				"apiVersion": "snapshot.storage.k8s.io/v1",
+				"kind":       "VolumeSnapshot",
+				"metadata": map[string]interface{}{
+					"name":      snapshotName,
+					"namespace": sm.namespace,
+					"labels": map[string]interface{}{
+						"app":       "aizc",
+						"pod-name":  pod.Name,
+						"user":      pod.Labels["user"],
+						"managed-by": "aizc-state-manager",
+					},
+				},
+				"spec": map[string]interface{}{
+					"volumeSnapshotClassName": snapshotClassName,
+					"source": map[string]interface{}{
+						"persistentVolumeClaimName": pvcName,
+					},
+				},
+			},
+		}
+
+		_, err := dynClient.Resource(gvr).Namespace(sm.namespace).Create(ctx, snapshot, metav1.CreateOptions{})
+		if err != nil {
+			return "", fmt.Errorf("failed to create volume snapshot for PVC %s: %w", pvcName, err)
+		}
+		fmt.Printf("Created volume snapshot %s for PVC %s\n", snapshotName, pvcName)
+	}
+
+	return snapshotName, nil
 }
 
 // savePodState 保存Pod状态到ConfigMap
-func (sm *StateManager) savePodState(ctx context.Context, pod *corev1.Pod) error {
+func (sm *StateManager) savePodState(ctx context.Context, pod *corev1.Pod, snapshotName string) error {
 	state := &SavedPodState{
-		PodName:     pod.Name,
-		UserID:      pod.Labels["user"],
-		WorkspaceID: pod.Labels["workspace"],
+		PodName:      pod.Name,
+		UserID:       pod.Labels["user"],
+		WorkspaceID:  pod.Labels["workspace"],
+		SnapshotName: snapshotName,
+		Labels:       pod.Labels,
+		Annotations:  pod.Annotations,
+		NodeSelector: pod.Spec.NodeSelector,
+		Tolerations:  pod.Spec.Tolerations,
+		Volumes:      pod.Spec.Volumes,
+		Domain:       pod.Annotations["gaas.io/domain"],
 	}
 
 	// Serialize resources if present
 	if len(pod.Spec.Containers) > 0 {
-		state.Resources = pod.Spec.Containers[0].Resources
-		state.Env = pod.Spec.Containers[0].Env
+		container := pod.Spec.Containers[0]
+		state.Resources = container.Resources
+		state.Env = container.Env
+		state.VolumeMounts = container.VolumeMounts
 	}
 
 	stateJSON, err := json.Marshal(state)
@@ -429,16 +501,142 @@ func (sm *StateManager) loadPodState(ctx context.Context, podName string) (*Save
 
 // restoreVolumeFromSnapshot 从快照恢复PVC
 func (sm *StateManager) restoreVolumeFromSnapshot(ctx context.Context, podName string, state *SavedPodState) error {
-	// TODO: 实现PVC恢复逻辑 (requires CSI snapshotter)
-	fmt.Printf("Restoring volume for pod %s from snapshot\n", podName)
+	if state.SnapshotName == "" {
+		fmt.Printf("No snapshot to restore for pod %s\n", podName)
+		return nil
+	}
+
+	config := sm.k8sManager.Config()
+	if config == nil {
+		return fmt.Errorf("k8s config not available")
+	}
+
+	dynClient, err := dynamic.NewForConfig(config)
+	if err != nil {
+		return fmt.Errorf("failed to create dynamic client: %w", err)
+	}
+
+	gvr := schema.GroupVersionResource{
+		Group:    "snapshot.storage.k8s.io",
+		Version:  "v1",
+		Resource: "volumesnapshots",
+	}
+
+	// Verify the snapshot exists
+	snapshotObj, err := dynClient.Resource(gvr).Namespace(sm.namespace).Get(ctx, state.SnapshotName, metav1.GetOptions{})
+	if err != nil {
+		return fmt.Errorf("failed to get volume snapshot %s: %w", state.SnapshotName, err)
+	}
+
+	// Extract restore size from snapshot status
+	restoreSize, found, err := unstructured.NestedString(snapshotObj.Object, "status", "restoreSize")
+	if err != nil || !found {
+		restoreSize = "10Gi" // Default size if not available
+	}
+
+	// Determine storage class from snapshot spec
+	storageClassName, _, _ := unstructured.NestedString(snapshotObj.Object, "spec", "volumeSnapshotClassName")
+
+	// Create a new PVC from the snapshot
+	pvcName := fmt.Sprintf("aizc-pvc-%s", podName)
+	apiGroup := "snapshot.storage.k8s.io"
+	pvc := &corev1.PersistentVolumeClaim{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      pvcName,
+			Namespace: sm.namespace,
+			Labels: map[string]string{
+				"app":        "aizc",
+				"pod-name":   podName,
+				"user":       state.UserID,
+				"managed-by": "aizc-state-manager",
+			},
+		},
+		Spec: corev1.PersistentVolumeClaimSpec{
+			StorageClassName: &storageClassName,
+			DataSource: &corev1.TypedLocalObjectReference{
+				APIGroup: &apiGroup,
+				Kind:     "VolumeSnapshot",
+				Name:     state.SnapshotName,
+			},
+			AccessModes: []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce},
+			Resources: corev1.VolumeResourceRequirements{
+				Requests: corev1.ResourceList{
+					corev1.ResourceStorage: resource.MustParse(restoreSize),
+				},
+			},
+		},
+	}
+
+	// Delete existing PVC if present to allow restoration
+	_ = sm.k8sClient.CoreV1().PersistentVolumeClaims(sm.namespace).Delete(ctx, pvcName, metav1.DeleteOptions{})
+
+	_, err = sm.k8sClient.CoreV1().PersistentVolumeClaims(sm.namespace).Create(ctx, pvc, metav1.CreateOptions{})
+	if err != nil {
+		return fmt.Errorf("failed to create PVC %s from snapshot: %w", pvcName, err)
+	}
+
+	fmt.Printf("Restored volume for pod %s from snapshot %s as PVC %s\n", podName, state.SnapshotName, pvcName)
 	return nil
 }
 
 // recreatePod 重建Pod
 func (sm *StateManager) recreatePod(ctx context.Context, state *SavedPodState) error {
 	fmt.Printf("Recreating pod %s for user %s workspace %s\n", state.PodName, state.UserID, state.WorkspaceID)
-	_, err := sm.podManager.CreateUserPod(ctx, state.UserID, state.WorkspaceID)
-	return err
+
+	// Check if pod already exists
+	_, err := sm.podManager.GetPod(ctx, state.PodName)
+	if err == nil {
+		fmt.Printf("Pod %s already exists, skipping recreation\n", state.PodName)
+		return nil
+	}
+
+	// Build pod from saved state
+	pod := &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:        state.PodName,
+			Namespace:   sm.namespace,
+			Labels:      state.Labels,
+			Annotations: state.Annotations,
+		},
+		Spec: corev1.PodSpec{
+			Containers: []corev1.Container{
+				{
+					Name:         "aizc-runtime",
+					Image:        "gaas/aizc-runtime:latest",
+					Resources:    state.Resources,
+					Env:          state.Env,
+					VolumeMounts: state.VolumeMounts,
+					Ports: []corev1.ContainerPort{
+						{
+							Name:          "http",
+							ContainerPort: 8000,
+							Protocol:      corev1.ProtocolTCP,
+						},
+					},
+				},
+			},
+			Volumes:       state.Volumes,
+			NodeSelector:  state.NodeSelector,
+			Tolerations:   state.Tolerations,
+			RestartPolicy: corev1.RestartPolicyAlways,
+		},
+	}
+
+	// Ensure required labels are present
+	if pod.Labels == nil {
+		pod.Labels = make(map[string]string)
+	}
+	pod.Labels["app"] = "aizc"
+	pod.Labels["user"] = state.UserID
+	pod.Labels["workspace"] = state.WorkspaceID
+
+	_, err = sm.k8sClient.CoreV1().Pods(sm.namespace).Create(ctx, pod, metav1.CreateOptions{})
+	if err != nil {
+		return fmt.Errorf("failed to recreate pod: %w", err)
+	}
+
+	// Wait for pod to be ready
+	return sm.podManager.waitForPodReady(ctx, state.PodName)
 }
 
 // getWorkspaceIDFromPodName 从Pod名称获取WorkspaceID
@@ -456,13 +654,20 @@ func (sm *StateManager) getWorkspaceIDFromPodName(podName string) string {
 
 // SavedPodState 保存的Pod状态
 type SavedPodState struct {
-	PodName     string
-	UserID      string
-	WorkspaceID string
-	GPUConfig   types.GPUConfig
-	Resources   corev1.ResourceRequirements
-	Env         []corev1.EnvVar
-	SnapshotName string
+	PodName       string
+	UserID        string
+	WorkspaceID   string
+	GPUConfig     types.GPUConfig
+	Resources     corev1.ResourceRequirements
+	Env           []corev1.EnvVar
+	Volumes       []corev1.Volume
+	VolumeMounts  []corev1.VolumeMount
+	NodeSelector  map[string]string
+	Tolerations   []corev1.Toleration
+	Labels        map[string]string
+	Annotations   map[string]string
+	Domain        string
+	SnapshotName  string
 }
 
 // HandleOpenClawPing 处理OpenClaw心跳

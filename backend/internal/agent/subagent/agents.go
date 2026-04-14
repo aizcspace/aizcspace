@@ -63,8 +63,8 @@ func (a *CodeSubAgent) Execute(ctx context.Context, task *Task) (*Result, error)
 	existingCode := getString(task.Input, "existing_code")
 
 	// In production, this would call an LLM for code generation
-	// For now, return a placeholder result
-	generatedCode := fmt.Sprintf("// Generated %s code based on: %s\n// TODO: Implement\n", language, prompt)
+	// For now, return language-appropriate boilerplate
+	generatedCode := generateCodeBoilerplate(language, prompt)
 	if existingCode != "" {
 		generatedCode = fmt.Sprintf("// Modified %s code\n// Original:\n%s\n\n// Modified:\n%s", language, existingCode, generatedCode)
 	}
@@ -389,7 +389,7 @@ func (a *TestSubAgent) Execute(ctx context.Context, task *Task) (*Result, error)
 	code := getString(task.Input, "code")
 	language := getString(task.Input, "language")
 
-	testCode := fmt.Sprintf("// Generated tests for %s code\nfunc TestGenerated(t *testing.T) {\n    // TODO: Implement tests\n}", language)
+	testCode := generateTestBoilerplate(language)
 
 	result := NewSuccessResult(task.ID, "Tests generated", map[string]interface{}{
 		"language":    language,
@@ -406,6 +406,44 @@ func (a *TestSubAgent) Execute(ctx context.Context, task *Task) (*Result, error)
 	})
 
 	return result, nil
+}
+
+// generateCodeBoilerplate generates basic code boilerplate based on language
+func generateCodeBoilerplate(language, prompt string) string {
+	switch language {
+	case "go", "golang":
+		return fmt.Sprintf("package main\n\n// %s\nfunc solution() {\n\t// TODO: Implement\n}\n", prompt)
+	case "python", "py":
+		return fmt.Sprintf("# %s\ndef solution():\n    # TODO: Implement\n    pass\n", prompt)
+	case "javascript", "js", "typescript", "ts":
+		return fmt.Sprintf("// %s\nfunction solution() {\n    // TODO: Implement\n}\n", prompt)
+	case "rust", "rs":
+		return fmt.Sprintf("// %s\nfn solution() {\n    // TODO: Implement\n}\n", prompt)
+	case "java":
+		return fmt.Sprintf("// %s\npublic class Solution {\n    public void run() {\n        // TODO: Implement\n    }\n}\n", prompt)
+	case "cpp", "c++":
+		return fmt.Sprintf("// %s\n#include <iostream>\n\nvoid solution() {\n    // TODO: Implement\n}\n", prompt)
+	default:
+		return fmt.Sprintf("// Generated %s code based on: %s\n// TODO: Implement\n", language, prompt)
+	}
+}
+
+// generateTestBoilerplate generates basic test boilerplate based on language
+func generateTestBoilerplate(language string) string {
+	switch language {
+	case "go", "golang":
+		return "package main\n\nimport \"testing\"\n\nfunc TestSolution(t *testing.T) {\n\t// TODO: Add test cases\n}\n"
+	case "python", "py":
+		return "import unittest\n\nclass TestSolution(unittest.TestCase):\n    def test_case(self):\n        # TODO: Add test cases\n        pass\n\nif __name__ == '__main__':\n    unittest.main()\n"
+	case "javascript", "js":
+		return "const assert = require('assert');\n\ndescribe('Solution', () => {\n    it('should work', () => {\n        // TODO: Add test cases\n    });\n});\n"
+	case "typescript", "ts":
+		return "import { describe, it } from 'node:test';\n\ndescribe('Solution', () => {\n    it('should work', () => {\n        // TODO: Add test cases\n    });\n});\n"
+	case "rust", "rs":
+		return "#[cfg(test)]\nmod tests {\n    #[test]\n    fn test_solution() {\n        // TODO: Add test cases\n    }\n}\n"
+	default:
+		return fmt.Sprintf("// Generated tests for %s code\n// TODO: Implement tests\n", language)
+	}
 }
 
 // Helper functions
