@@ -46,11 +46,11 @@ func NewModule(config *Config) (*Module, error) {
 	sched := scheduler.New(schedConfig)
 
 	// Create engine with dispatcher and storage interfaces
-	// Note: These are placeholders - actual implementations needed
+	// Note: Storage and dispatcher are nil for now - in-memory only
 	eng := engine.NewEngine(nil, nil)
 
-	// Create API handler with stub implementations to avoid nil panics
-	handler := api.NewHandler(api.NewStubWorkflowEngine(), api.NewStubScheduler())
+	// Create API handler with real engine and scheduler
+	handler := api.NewHandler(eng, sched)
 
 	module := &Module{
 		config:    config,

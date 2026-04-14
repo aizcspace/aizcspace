@@ -2,6 +2,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"sync"
@@ -24,7 +25,7 @@ func NewStubWorkflowEngine() WorkflowEngine {
 }
 
 // RegisterDefinition registers a workflow definition in memory
-func (e *StubWorkflowEngine) RegisterDefinition(ctx interface{}, def interface{}) error {
+func (e *StubWorkflowEngine) RegisterDefinition(ctx context.Context, def interface{}) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	m, ok := def.(map[string]interface{})
@@ -42,7 +43,7 @@ func (e *StubWorkflowEngine) RegisterDefinition(ctx interface{}, def interface{}
 }
 
 // GetDefinition returns a workflow definition by ID
-func (e *StubWorkflowEngine) GetDefinition(ctx interface{}, id string) (interface{}, error) {
+func (e *StubWorkflowEngine) GetDefinition(ctx context.Context, id string) (interface{}, error) {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	def, ok := e.definitions[id]
@@ -53,7 +54,7 @@ func (e *StubWorkflowEngine) GetDefinition(ctx interface{}, id string) (interfac
 }
 
 // ListDefinitions lists all workflow definitions
-func (e *StubWorkflowEngine) ListDefinitions(ctx interface{}) ([]interface{}, error) {
+func (e *StubWorkflowEngine) ListDefinitions(ctx context.Context) ([]interface{}, error) {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	list := make([]interface{}, 0, len(e.definitions))
@@ -64,7 +65,7 @@ func (e *StubWorkflowEngine) ListDefinitions(ctx interface{}) ([]interface{}, er
 }
 
 // StartWorkflow starts a stub workflow instance
-func (e *StubWorkflowEngine) StartWorkflow(ctx interface{}, definitionID string, variables map[string]interface{}, triggeredBy string) (interface{}, error) {
+func (e *StubWorkflowEngine) StartWorkflow(ctx context.Context, definitionID string, variables map[string]interface{}, triggeredBy string) (interface{}, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if _, ok := e.definitions[definitionID]; !ok {
@@ -83,7 +84,7 @@ func (e *StubWorkflowEngine) StartWorkflow(ctx interface{}, definitionID string,
 }
 
 // GetInstance returns a workflow instance by ID
-func (e *StubWorkflowEngine) GetInstance(ctx interface{}, id string) (interface{}, error) {
+func (e *StubWorkflowEngine) GetInstance(ctx context.Context, id string) (interface{}, error) {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	inst, ok := e.instances[id]
@@ -94,7 +95,7 @@ func (e *StubWorkflowEngine) GetInstance(ctx interface{}, id string) (interface{
 }
 
 // ListInstances lists workflow instances
-func (e *StubWorkflowEngine) ListInstances(ctx interface{}, filter interface{}) ([]interface{}, error) {
+func (e *StubWorkflowEngine) ListInstances(ctx context.Context, filter interface{}) ([]interface{}, error) {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	list := make([]interface{}, 0, len(e.instances))
@@ -105,7 +106,7 @@ func (e *StubWorkflowEngine) ListInstances(ctx interface{}, filter interface{}) 
 }
 
 // CancelInstance cancels a workflow instance
-func (e *StubWorkflowEngine) CancelInstance(ctx interface{}, id string) error {
+func (e *StubWorkflowEngine) CancelInstance(ctx context.Context, id string) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	inst, ok := e.instances[id]
@@ -119,7 +120,7 @@ func (e *StubWorkflowEngine) CancelInstance(ctx interface{}, id string) error {
 }
 
 // PauseInstance pauses a workflow instance
-func (e *StubWorkflowEngine) PauseInstance(ctx interface{}, id string) error {
+func (e *StubWorkflowEngine) PauseInstance(ctx context.Context, id string) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	inst, ok := e.instances[id]
@@ -132,7 +133,7 @@ func (e *StubWorkflowEngine) PauseInstance(ctx interface{}, id string) error {
 }
 
 // ResumeInstance resumes a workflow instance
-func (e *StubWorkflowEngine) ResumeInstance(ctx interface{}, id string) error {
+func (e *StubWorkflowEngine) ResumeInstance(ctx context.Context, id string) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	inst, ok := e.instances[id]

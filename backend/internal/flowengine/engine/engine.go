@@ -225,8 +225,8 @@ func (e *Engine) RegisterTaskHandler(taskType string, handler TaskHandler) {
 	e.taskHandlers[taskType] = handler
 }
 
-// RegisterDefinition registers a workflow definition
-func (e *Engine) RegisterDefinition(ctx context.Context, def *WorkflowDefinition) error {
+// registerDefinitionInternal registers a workflow definition with concrete type
+func (e *Engine) registerDefinitionInternal(ctx context.Context, def *WorkflowDefinition) error {
 	// Validate the definition
 	if err := e.validateDefinition(def); err != nil {
 		return fmt.Errorf("invalid workflow definition: %w", err)
@@ -256,6 +256,102 @@ func (e *Engine) RegisterDefinition(ctx context.Context, def *WorkflowDefinition
 		}
 	}
 
+	return nil
+}
+
+// RegisterDefinition registers a workflow definition (satisfies api.WorkflowEngine)
+func (e *Engine) RegisterDefinition(ctx context.Context, def interface{}) error {
+	switch d := def.(type) {
+	case *WorkflowDefinition:
+		return e.registerDefinitionInternal(ctx, d)
+	case map[string]interface{}:
+		workflowDef := mapToWorkflowDefinition(d)
+		return e.registerDefinitionInternal(ctx, workflowDef)
+	default:
+		return fmt.Errorf("unsupported definition type: %T", def)
+	}
+}
+
+// mapToWorkflowDefinition converts a map to WorkflowDefinition
+func mapToWorkflowDefinition(m map[string]interface{}) *WorkflowDefinition {
+	def := &WorkflowDefinition{
+		ID:          getString(m, "id"),
+		Name:        getString(m, "name"),
+		Description: getString(m, "description"),
+		Version:     getString(m, "version"),
+		Variables:   getMap(m, "variables"),
+	}
+	if tasksRaw, ok := m["tasks"].([]interface{}); ok {
+		for _, tr := range tasksRaw {
+			if tm, ok := tr.(map[string]interface{}); ok {
+				task := &TaskDefinition{
+					ID:           getString(tm, "id"),
+					Name:         getString(tm, "name"),
+					Type:         getString(tm, "type"),
+					Config:       getMap(tm, "config"),
+					Dependencies: getStringSlice(tm, "dependencies"),
+					Inputs:       getStringMap(tm, "inputs"),
+					Outputs:      getStringSlice(tm, "outputs"),
+				}
+				if timeoutStr := getString(tm, "timeout"); timeoutStr != "" {
+					if dur, err := time.ParseDuration(timeoutStr); err == nil {
+						task.Timeout = dur
+					}
+				}
+				def.Tasks = append(def.Tasks, task)
+			}
+		}
+	}
+	return def
+}
+
+// getString extracts a string value from a map
+func getString(m map[string]interface{}, key string) string {
+	if v, ok := m[key].(string); ok {
+		return v
+	}
+	return ""
+}
+
+// getMap extracts a map value from a map
+func getMap(m map[string]interface{}, key string) map[string]interface{} {
+	if v, ok := m[key].(map[string]interface{}); ok {
+		return v
+	}
+	return nil
+}
+
+// getStringSlice extracts a string slice from a map
+func getStringSlice(m map[string]interface{}, key string) []string {
+	if v, ok := m[key].([]string); ok {
+		return v
+	}
+	if arr, ok := m[key].([]interface{}); ok {
+		result := make([]string, 0, len(arr))
+		for _, item := range arr {
+			if s, ok := item.(string); ok {
+				result = append(result, s)
+			}
+		}
+		return result
+	}
+	return nil
+}
+
+// getStringMap extracts a map[string]string value from a map
+func getStringMap(m map[string]interface{}, key string) map[string]string {
+	if v, ok := m[key].(map[string]string); ok {
+		return v
+	}
+	if raw, ok := m[key].(map[string]interface{}); ok {
+		result := make(map[string]string, len(raw))
+		for k, v := range raw {
+			if s, ok := v.(string); ok {
+				result[k] = s
+			}
+		}
+		return result
+	}
 	return nil
 }
 
@@ -339,7 +435,7 @@ func (e *Engine) checkCircularDependencies(def *WorkflowDefinition, taskID strin
 }
 
 // StartWorkflow starts a new workflow instance
-func (e *Engine) StartWorkflow(ctx context.Context, definitionID string, variables map[string]interface{}, triggeredBy string) (*WorkflowInstance, error) {
+func (e *Engine) StartWorkflow(ctx context.Context, definitionID string, variables map[string]interface{}, triggeredBy string) (interface{}, error) {
 	// Get the definition
 	e.mu.RLock()
 	def, ok := e.definitions[definitionID]
@@ -743,8 +839,8 @@ func (e *Engine) emitEvent(event *WorkflowEvent) {
 	}
 }
 
-// GetInstance gets a workflow instance by ID
-func (e *Engine) GetInstance(ctx context.Context, instanceID string) (*WorkflowInstance, error) {
+// getInstanceInternal gets a workflow instance by ID with concrete type
+func (e *Engine) getInstanceInternal(ctx context.Context, instanceID string) (*WorkflowInstance, error) {
 	e.mu.RLock()
 	instance, ok := e.instances[instanceID]
 	e.mu.RUnlock()
@@ -764,9 +860,117 @@ func (e *Engine) GetInstance(ctx context.Context, instanceID string) (*WorkflowI
 	return instance, nil
 }
 
-// CancelWorkflow cancels a running workflow
-func (e *Engine) CancelWorkflow(ctx context.Context, instanceID string) error {
-	instance, err := e.GetInstance(ctx, instanceID)
+// GetInstance gets a workflow instance by ID (satisfies api.WorkflowEngine)
+func (e *Engine) GetInstance(ctx context.Context, instanceID string) (interface{}, error) {
+	return e.getInstanceInternal(ctx, instanceID)
+}
+
+// GetDefinition gets a workflow definition by ID (satisfies api.WorkflowEngine)
+func (e *Engine) GetDefinition(ctx context.Context, id string) (interface{}, error) {
+	e.mu.RLock()
+	def, ok := e.definitions[id]
+	e.mu.RUnlock()
+
+	if !ok && e.storage != nil {
+		var err error
+		def, err = e.storage.GetDefinition(ctx, id)
+		if err != nil {
+			return nil, fmt.Errorf("workflow definition not found: %w", err)
+		}
+	}
+
+	if def == nil {
+		return nil, fmt.Errorf("workflow definition not found: %s", id)
+	}
+
+	return def, nil
+}
+
+// ListDefinitions lists all workflow definitions (satisfies api.WorkflowEngine)
+func (e *Engine) ListDefinitions(ctx context.Context) ([]interface{}, error) {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+
+	list := make([]interface{}, 0, len(e.definitions))
+	for _, def := range e.definitions {
+		list = append(list, def)
+	}
+
+	return list, nil
+}
+
+// ListInstances lists workflow instances (satisfies api.WorkflowEngine)
+func (e *Engine) ListInstances(ctx context.Context, filter interface{}) ([]interface{}, error) {
+	var instanceFilter InstanceFilter
+
+	if filter != nil {
+		switch f := filter.(type) {
+		case InstanceFilter:
+			instanceFilter = f
+		case map[string]interface{}:
+			if defID, ok := f["definition_id"].(string); ok {
+				instanceFilter.DefinitionID = defID
+			}
+			if status, ok := f["status"].(string); ok {
+				instanceFilter.Status = WorkflowStatus(status)
+			}
+			if limit, ok := f["limit"].(int); ok {
+				instanceFilter.Limit = limit
+			}
+			if offset, ok := f["offset"].(int); ok {
+				instanceFilter.Offset = offset
+			}
+		}
+	}
+
+	var instances []*WorkflowInstance
+
+	if e.storage != nil {
+		var err error
+		instances, err = e.storage.ListInstances(ctx, instanceFilter)
+		if err != nil {
+			return nil, fmt.Errorf("failed to list instances: %w", err)
+		}
+	} else {
+		e.mu.RLock()
+		instances = make([]*WorkflowInstance, 0, len(e.instances))
+		for _, inst := range e.instances {
+			// Apply filter
+			if instanceFilter.DefinitionID != "" && inst.DefinitionID != instanceFilter.DefinitionID {
+				continue
+			}
+			if instanceFilter.Status != "" && inst.Status != instanceFilter.Status {
+				continue
+			}
+			instances = append(instances, inst)
+		}
+		e.mu.RUnlock()
+	}
+
+	// Apply limit and offset in memory if storage didn't
+	if instanceFilter.Offset >= len(instances) {
+		return []interface{}{}, nil
+	}
+	end := len(instances)
+	if instanceFilter.Limit > 0 {
+		end = instanceFilter.Offset + instanceFilter.Limit
+		if end > len(instances) {
+			end = len(instances)
+		}
+	}
+	instances = instances[instanceFilter.Offset:end]
+
+	result := make([]interface{}, len(instances))
+	for i, inst := range instances {
+		result[i] = inst
+	}
+
+	return result, nil
+}
+
+// CancelInstance cancels a running workflow (satisfies api.WorkflowEngine)
+func (e *Engine) CancelInstance(ctx context.Context, instanceID string) error {
+	instance, err := e.getInstanceInternal(ctx, instanceID)
 	if err != nil {
 		return err
 	}
@@ -790,6 +994,64 @@ func (e *Engine) CancelWorkflow(ctx context.Context, instanceID string) error {
 		Type:       "workflow.cancelled",
 		WorkflowID: instance.ID,
 		Timestamp:  now,
+	})
+
+	return nil
+}
+
+// PauseInstance pauses a running workflow (satisfies api.WorkflowEngine)
+func (e *Engine) PauseInstance(ctx context.Context, instanceID string) error {
+	instance, err := e.getInstanceInternal(ctx, instanceID)
+	if err != nil {
+		return err
+	}
+
+	instance.mu.Lock()
+	if instance.Status != WorkflowStatusRunning {
+		instance.mu.Unlock()
+		return fmt.Errorf("workflow is not running: %s", instance.Status)
+	}
+
+	instance.Status = WorkflowStatusPaused
+	instance.mu.Unlock()
+
+	if e.storage != nil {
+		e.storage.SaveInstance(ctx, instance)
+	}
+
+	e.emitEvent(&WorkflowEvent{
+		Type:       "workflow.paused",
+		WorkflowID: instance.ID,
+		Timestamp:  time.Now(),
+	})
+
+	return nil
+}
+
+// ResumeInstance resumes a paused workflow (satisfies api.WorkflowEngine)
+func (e *Engine) ResumeInstance(ctx context.Context, instanceID string) error {
+	instance, err := e.getInstanceInternal(ctx, instanceID)
+	if err != nil {
+		return err
+	}
+
+	instance.mu.Lock()
+	if instance.Status != WorkflowStatusPaused {
+		instance.mu.Unlock()
+		return fmt.Errorf("workflow is not paused: %s", instance.Status)
+	}
+
+	instance.Status = WorkflowStatusRunning
+	instance.mu.Unlock()
+
+	if e.storage != nil {
+		e.storage.SaveInstance(ctx, instance)
+	}
+
+	e.emitEvent(&WorkflowEvent{
+		Type:       "workflow.resumed",
+		WorkflowID: instance.ID,
+		Timestamp:  time.Now(),
 	})
 
 	return nil
