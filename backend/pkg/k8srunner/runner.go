@@ -3,6 +3,7 @@
 package k8srunner
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"time"
@@ -12,7 +13,9 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/kubernetes/scheme"
 	"k8s.io/client-go/rest"
+	"k8s.io/client-go/tools/remotecommand"
 )
 
 // RunnerConfig 运行器配置
@@ -41,8 +44,9 @@ func DefaultConfig() RunnerConfig {
 
 // Runner K8S 运行器
 type Runner struct {
-	client kubernetes.Interface
-	config RunnerConfig
+	client     kubernetes.Interface
+	restConfig *rest.Config
+	config     RunnerConfig
 }
 
 // NewRunner 创建新的 K8S 运行器
@@ -59,8 +63,9 @@ func NewRunner(config RunnerConfig) (*Runner, error) {
 	}
 
 	return &Runner{
-		client: client,
-		config: config,
+		client:     client,
+		restConfig: restConfig,
+		config:     config,
 	}, nil
 }
 
