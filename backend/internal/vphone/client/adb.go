@@ -300,3 +300,62 @@ func (c *ADBClient) GetAppVersion(serial string, packageName string) (string, er
 
 	return "", fmt.Errorf("version not found")
 }
+
+// GetPermissions gets all granted permissions for an app
+func (c *ADBClient) GetPermissions(serial string, packageName string) ([]string, error) {
+	output, err := c.runWithSerial(serial, "shell", "dumpsys", "package", packageName)
+	if err != nil {
+		return nil, err
+	}
+
+	var permissions []string
+	lines := strings.Split(output, "\n")
+	inGranted := false
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if strings.Contains(line, "grantedPermissions:") {
+			inGranted = true
+			continue
+		}
+		if inGranted {
+			if line == "" || !strings.HasPrefix(line, "android.permission.") {
+				// End of granted permissions block
+				if line != "" && !strings.HasPrefix(line, "android.permission.") {
+					inGranted = false
+				}
+				continue
+			}
+			perm := strings.TrimSpace(line)
+			if perm != "" {
+				permissions = append(permissions, perm)
+			}
+		}
+	}
+
+	// Fallback: try pm list permissions for the package
+	if len(permissions) == 0 {
+		output, err = c.runWithSerial(serial, "shell", "pm", "dump", packageName, "|", "grep", "android.permission.")
+		if err == nil {
+			lines = strings.Split(output, "\n")
+			seen := make(map[string]bool)
+			for _, line := range lines {
+				line = strings.TrimSpace(line)
+				// Extract permission names
+				if idx := strings.Index(line, "android.permission."); idx >= 0 {
+					rest := line[idx:]
+					// Take until space or colon
+					parts := strings.Fields(rest)
+					if len(parts) > 0 {
+						perm := strings.TrimSuffix(parts[0], ":")
+						if strings.HasPrefix(perm, "android.permission.") && !seen[perm] {
+							seen[perm] = true
+							permissions = append(permissions, perm)
+						}
+					}
+				}
+			}
+		}
+	}
+
+	return permissions, nil
+}

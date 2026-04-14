@@ -447,8 +447,17 @@ func (m *manager) RevokePermission(ctx context.Context, instanceID string, packa
 
 // GetAppPermissions gets all permissions for an app
 func (m *manager) GetAppPermissions(ctx context.Context, instanceID string, packageName string) ([]string, error) {
-	// TODO: Implement via ADB dumpsys
-	return []string{}, nil
+	serial, err := m.serialResolver(instanceID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to resolve device serial: %w", err)
+	}
+
+	perms, err := m.adbClient.GetPermissions(serial, packageName)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get permissions: %w", err)
+	}
+
+	return perms, nil
 }
 
 // Helper functions

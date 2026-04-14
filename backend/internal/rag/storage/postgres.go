@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -74,11 +76,28 @@ func pgvector(v []float32) string {
 	return val.(string)
 }
 
-// parseVector parses PostgreSQL vector format
+// parseVector parses PostgreSQL vector format (e.g. "[1.0, 2.0, 3.0]")
 func parseVector(s string) []float32 {
-	// Remove brackets and parse
-	var vec []float32
-	// Simple parsing - in production use proper parsing
+	s = strings.TrimSpace(s)
+	if len(s) >= 2 && s[0] == '[' && s[len(s)-1] == ']' {
+		s = s[1 : len(s)-1]
+	}
+	if s == "" {
+		return nil
+	}
+	parts := strings.Split(s, ",")
+	vec := make([]float32, 0, len(parts))
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		f, err := strconv.ParseFloat(p, 32)
+		if err != nil {
+			continue
+		}
+		vec = append(vec, float32(f))
+	}
 	return vec
 }
 

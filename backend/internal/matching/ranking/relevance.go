@@ -22,14 +22,9 @@ func (s *RelevanceScorer) Score(query string, product *vector.Product) float64 {
 		return 0
 	}
 
-	// If product has pre-computed embedding, use it
-	// In production, would compute cosine similarity with query embedding
-	if len(product.Embedding) > 0 {
-		// Placeholder - would use actual embedding similarity
-		return 0.5
-	}
-
-	// Keyword matching bonus
+	// Keyword matching provides the best available relevance signal at this layer.
+	// True embedding cosine similarity would require a query embedding, which is
+	// computed upstream by the vector searcher that already filters candidates.
 	return s.keywordMatchBonus(query, product)
 }
 
