@@ -29,6 +29,14 @@ func NewRAGNodeExecutor() *RAGNodeExecutor {
 	}
 }
 
+// NewRAGNodeExecutorWithClient creates a new RAG node executor with a custom HTTP client and base URL
+func NewRAGNodeExecutorWithClient(baseURL string, client *http.Client) *RAGNodeExecutor {
+	return &RAGNodeExecutor{
+		baseURL:    baseURL,
+		httpClient: client,
+	}
+}
+
 // GetType returns the node type
 func (e *RAGNodeExecutor) GetType() models.NodeType {
 	return models.NodeTypeRAG

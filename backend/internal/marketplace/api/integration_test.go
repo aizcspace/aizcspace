@@ -404,7 +404,16 @@ func (s *IntegrationTestSuite) TestResourcePublishingFlow() {
 			Status:      models.ResourceStatusDraft,
 		}
 
-		s.resourceService.On("CreateResource", mock.Anything, &createReq, s.testUserID).
+		s.resourceService.On("CreateResource", mock.Anything, &services.CreateResourceRequest{
+			Type:        createReq.Type,
+			Name:        createReq.Name,
+			Description: createReq.Description,
+			ShortDesc:   createReq.ShortDesc,
+			PriceModel:  createReq.PriceModel,
+			Price:       createReq.Price,
+			Tags:        createReq.Tags,
+			Categories:  createReq.Categories,
+		}, s.testUserID).
 			Return(createdResource, nil).Once()
 
 		w := s.makeRequest("POST", "/marketplace/resources", createReq)
@@ -440,7 +449,10 @@ func (s *IntegrationTestSuite) TestResourcePublishingFlow() {
 			Price:       1000,
 		}
 
-		s.resourceService.On("UpdateResource", mock.Anything, s.testResourceID, &updateReq, s.testUserID).
+		s.resourceService.On("UpdateResource", mock.Anything, s.testResourceID, &services.UpdateResourceRequest{
+			Name:        updateReq.Name,
+			Description: updateReq.Description,
+		}, s.testUserID).
 			Return(updatedResource, nil).Once()
 
 		w = s.makeRequest("PUT", fmt.Sprintf("/marketplace/resources/%s", s.testResourceID), updateReq)
@@ -994,7 +1006,10 @@ func (s *IntegrationTestSuite) TestResourceTypes() {
 					OwnerID: s.testUserID,
 				}
 
-				s.resourceService.On("CreateResource", mock.Anything, &createReq, s.testUserID).
+				s.resourceService.On("CreateResource", mock.Anything, &services.CreateResourceRequest{
+					Type: createReq.Type,
+					Name: createReq.Name,
+				}, s.testUserID).
 					Return(createdResource, nil).Once()
 
 				w := s.makeRequest("POST", "/marketplace/resources", createReq)
@@ -1155,7 +1170,16 @@ func (s *IntegrationTestSuite) TestEndToEndWorkflow() {
 			Status: models.ResourceStatusDraft,
 		}
 
-		s.resourceService.On("CreateResource", mock.Anything, &createReq, s.testUserID).
+		s.resourceService.On("CreateResource", mock.Anything, &services.CreateResourceRequest{
+			Type:        createReq.Type,
+			Name:        createReq.Name,
+			Description: createReq.Description,
+			ShortDesc:   createReq.ShortDesc,
+			PriceModel:  createReq.PriceModel,
+			Price:       createReq.Price,
+			Tags:        createReq.Tags,
+			Categories:  createReq.Categories,
+		}, s.testUserID).
 			Return(createdResource, nil).Once()
 
 		w := s.makeRequest("POST", "/marketplace/resources", createReq)

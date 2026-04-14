@@ -27,6 +27,13 @@ func NewMCPNodeExecutor() *MCPNodeExecutor {
 	}
 }
 
+// NewMCPNodeExecutorWithClient creates a new MCP node executor with a custom HTTP client
+func NewMCPNodeExecutorWithClient(client *http.Client) *MCPNodeExecutor {
+	return &MCPNodeExecutor{
+		httpClient: client,
+	}
+}
+
 // GetType returns the node type
 func (e *MCPNodeExecutor) GetType() models.NodeType {
 	return models.NodeTypeMCP

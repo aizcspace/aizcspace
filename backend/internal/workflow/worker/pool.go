@@ -310,7 +310,9 @@ func (p *DefaultWorkerPool) Register(worker *Worker) error {
 		worker.ID = uuid.New().String()
 	}
 
-	worker.Status = WorkerStatusActive
+	if worker.Status == "" {
+		worker.Status = WorkerStatusActive
+	}
 	worker.LastHeartbeat = time.Now()
 	worker.RegisteredAt = time.Now()
 	if worker.Stats == nil {
