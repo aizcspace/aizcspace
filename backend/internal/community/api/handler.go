@@ -157,8 +157,22 @@ func (h *Handlers) RemoveTeamMember(c *gin.Context) {
 
 // ListTeamMembers lists members of a team
 func (h *Handlers) ListTeamMembers(c *gin.Context) {
-	// TODO: implement
-	c.JSON(http.StatusOK, gin.H{"members": []interface{}{}})
+	teamID := c.Param("team_id")
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
+
+	members, total, err := h.services.TeamService().ListTeamMembers(c.Request.Context(), teamID, page, pageSize)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"members": members,
+		"total":   total,
+		"page":    page,
+		"page_size": pageSize,
+	})
 }
 
 // GetTeamStats gets team statistics
@@ -293,8 +307,22 @@ func (h *Handlers) RemoveChannelMember(c *gin.Context) {
 
 // ListChannelMembers lists members of a channel
 func (h *Handlers) ListChannelMembers(c *gin.Context) {
-	// TODO: implement
-	c.JSON(http.StatusOK, gin.H{"members": []interface{}{}})
+	channelID := c.Param("channel_id")
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
+
+	members, total, err := h.services.ChannelService().ListChannelMembers(c.Request.Context(), channelID, page, pageSize)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"members":   members,
+		"total":     total,
+		"page":      page,
+		"page_size": pageSize,
+	})
 }
 
 // GetUnreadCount gets unread count for a channel
@@ -663,8 +691,24 @@ func (h *Handlers) HandleIncomingWebhook(c *gin.Context) {
 
 // HandleSlashCommand handles slash command requests
 func (h *Handlers) HandleSlashCommand(c *gin.Context) {
-	// TODO: implement slash command handling
-	c.JSON(http.StatusOK, gin.H{"message": "slash command handled"})
+	var req model.SlashCommandRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	trigger := c.Param("trigger")
+	if trigger != "" && req.Command == "" {
+		req.Command = "/" + trigger
+	}
+
+	resp, err := h.services.BotService().ExecuteSlashCommand(c.Request.Context(), &req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, resp)
 }
 
 // ==================== Search Handlers ====================

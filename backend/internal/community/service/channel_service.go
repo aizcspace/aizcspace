@@ -239,6 +239,11 @@ func (s *ChannelService) IsChannelAdmin(ctx context.Context, channelID, userID s
 	return member.Role == "admin"
 }
 
+// ListChannelMembers lists members of a channel
+func (s *ChannelService) ListChannelMembers(ctx context.Context, channelID string, page, pageSize int) ([]*model.ChannelMember, int64, error) {
+	return s.store.ListChannelMembers(ctx, channelID, page, pageSize)
+}
+
 // CanUserAccessChannel checks if a user can access a channel
 func (s *ChannelService) CanUserAccessChannel(ctx context.Context, channelID, userID string) bool {
 	channel, err := s.store.GetChannelByID(ctx, channelID)

@@ -165,6 +165,23 @@ func (s *Store) RemoveTeamMember(ctx context.Context, teamID, userID string) err
 	return s.db.WithContext(ctx).Where("team_id = ? AND user_id = ?", teamID, userID).Delete(&model.TeamMember{}).Error
 }
 
+// ListTeamMembers lists members of a team
+func (s *Store) ListTeamMembers(ctx context.Context, teamID string, page, pageSize int) ([]*model.TeamMember, int64, error) {
+	var members []*model.TeamMember
+	var total int64
+
+	db := s.db.WithContext(ctx).Where("team_id = ?", teamID)
+	if err := db.Model(&model.TeamMember{}).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	if err := db.Offset((page - 1) * pageSize).Limit(pageSize).Find(&members).Error; err != nil {
+		return nil, 0, err
+	}
+
+	return members, total, nil
+}
+
 // ==================== Channel Store ====================
 
 // CreateChannel creates a new channel
@@ -252,6 +269,23 @@ func (s *Store) UpdateChannelMember(ctx context.Context, member *model.ChannelMe
 // RemoveChannelMember removes a member from a channel
 func (s *Store) RemoveChannelMember(ctx context.Context, channelID, userID string) error {
 	return s.db.WithContext(ctx).Where("channel_id = ? AND user_id = ?", channelID, userID).Delete(&model.ChannelMember{}).Error
+}
+
+// ListChannelMembers lists members of a channel
+func (s *Store) ListChannelMembers(ctx context.Context, channelID string, page, pageSize int) ([]*model.ChannelMember, int64, error) {
+	var members []*model.ChannelMember
+	var total int64
+
+	db := s.db.WithContext(ctx).Where("channel_id = ?", channelID)
+	if err := db.Model(&model.ChannelMember{}).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	if err := db.Offset((page - 1) * pageSize).Limit(pageSize).Find(&members).Error; err != nil {
+		return nil, 0, err
+	}
+
+	return members, total, nil
 }
 
 // ==================== Post Store ====================

@@ -284,6 +284,52 @@ func (s *BotService) GetBotStats(ctx context.Context, botID string) (*model.BotS
 	}, nil
 }
 
+// GetSlashCommandByTrigger gets a slash command by trigger and team
+func (s *BotService) GetSlashCommandByTrigger(ctx context.Context, teamID, trigger string) (*model.SlashCommand, error) {
+	return s.store.GetSlashCommandByTrigger(ctx, teamID, trigger)
+}
+
+// ExecuteSlashCommand executes a slash command and returns a response
+func (s *BotService) ExecuteSlashCommand(ctx context.Context, req *model.SlashCommandRequest) (*model.SlashCommandResponse, error) {
+	// Handle built-in commands
+	switch req.Command {
+	case "/shrug":
+		return &model.SlashCommandResponse{
+			ResponseType: "in_channel",
+			Text:         req.Text + " ¯\\_(ツ)_/¯",
+		}, nil
+	case "/tableflip":
+		return &model.SlashCommandResponse{
+			ResponseType: "in_channel",
+			Text:         "(╯°□°）╯︵ ┻━┻ " + req.Text,
+		}, nil
+	case "/me":
+		return &model.SlashCommandResponse{
+			ResponseType: "in_channel",
+			Text:         "*" + req.Text + "*",
+		}, nil
+	case "/echo":
+		return &model.SlashCommandResponse{
+			ResponseType: "in_channel",
+			Text:         req.Text,
+		}, nil
+	}
+
+	// Try to find custom command
+	cmd, err := s.store.GetSlashCommandByTrigger(ctx, req.TeamID, req.Command)
+	if err != nil {
+		return &model.SlashCommandResponse{
+			ResponseType: "ephemeral",
+			Text:         fmt.Sprintf("Unknown command: %s", req.Command),
+		}, nil
+	}
+
+	return &model.SlashCommandResponse{
+		ResponseType: "ephemeral",
+		Text:         fmt.Sprintf("Command '%s' registered. Callback: %s. Args: %s", cmd.Trigger, cmd.CallbackURL, req.Text),
+	}, nil
+}
+
 // generateSecureToken generates a secure random token
 func generateSecureToken() string {
 	bytes := make([]byte, 32)

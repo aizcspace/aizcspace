@@ -195,6 +195,11 @@ func (s *TeamService) IsTeamAdmin(ctx context.Context, teamID, userID string) bo
 	return member.Role == "admin"
 }
 
+// ListTeamMembers lists members of a team
+func (s *TeamService) ListTeamMembers(ctx context.Context, teamID string, page, pageSize int) ([]*model.TeamMember, int64, error) {
+	return s.store.ListTeamMembers(ctx, teamID, page, pageSize)
+}
+
 // GetTeamStats gets team statistics
 func (s *TeamService) GetTeamStats(ctx context.Context, teamID string) (*model.TeamStats, error) {
 	team, err := s.store.GetTeamByID(ctx, teamID)
