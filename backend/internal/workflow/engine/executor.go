@@ -876,14 +876,53 @@ func (e *TransformExecutor) Execute(ctx context.Context, execCtx *models.Executi
 		}
 	}
 
-	// Simple transformation - just pass through for now
-	// TODO: Implement proper transformation using a scripting engine
+	var result interface{}
+	expression = strings.TrimSpace(expression)
+
+	if expression == "" || expression == "{{input}}" {
+		result = inputData
+	} else if strings.HasPrefix(expression, "{{") && strings.HasSuffix(expression, "}}") {
+		key := strings.TrimSpace(expression[2 : len(expression)-2])
+		if val, ok := execCtx.GetVariable(key); ok {
+			result = val
+		} else if val, ok := execCtx.GetNodeOutput(key); ok {
+			result = val
+		} else {
+			result = execCtx.ResolveTemplate(expression)
+		}
+	} else if strings.HasPrefix(expression, "$.") {
+		result = extractValueByPath(inputData, expression[2:])
+	} else {
+		result = execCtx.ResolveTemplate(expression)
+	}
+
 	output := map[string]interface{}{
-		"result":     inputData,
+		"result":     result,
 		"expression": expression,
 	}
 
 	return models.NewExecutionResult(output)
+}
+
+// extractValueByPath extracts a value from a nested map using a dot-separated path.
+func extractValueByPath(data interface{}, path string) interface{} {
+	if path == "" {
+		return data
+	}
+	parts := strings.Split(path, ".")
+	val := data
+	for _, part := range parts {
+		if val == nil {
+			return nil
+		}
+		switch v := val.(type) {
+		case map[string]interface{}:
+			val = v[part]
+		default:
+			return nil
+		}
+	}
+	return val
 }
 
 // Helper functions

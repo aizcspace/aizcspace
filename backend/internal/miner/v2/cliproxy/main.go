@@ -45,6 +45,7 @@ type CLIPROXY struct {
 	logger    *slog.Logger
 	bifrost   *BifrostClient
 	providers map[string]*ProviderConfig
+	startTime time.Time
 }
 
 // BifrostClient handles communication with Bifrost Gateway
@@ -100,6 +101,7 @@ func NewCLIPROXY(cfg *Config) *CLIPROXY {
 		logger:    logger,
 		bifrost:   bifrost,
 		providers: make(map[string]*ProviderConfig),
+		startTime: time.Now(),
 	}
 }
 
@@ -156,10 +158,24 @@ func (p *CLIPROXY) handleReady(c *gin.Context) {
 
 // handleMetrics returns metrics
 func (p *CLIPROXY) handleMetrics(c *gin.Context) {
-	// TODO: Implement Prometheus metrics
+	providerCount := 0
+	enabledProviderCount := 0
+	modelCount := 0
+	for _, provider := range p.providers {
+		providerCount++
+		if provider.Enabled {
+			enabledProviderCount++
+			modelCount += len(provider.Models)
+		}
+	}
+
 	c.JSON(http.StatusOK, gin.H{
-		"miner_id": p.config.MinerID,
-		"uptime":   time.Since(time.Now()).Seconds(),
+		"miner_id":             p.config.MinerID,
+		"uptime_seconds":       time.Since(p.startTime).Seconds(),
+		"provider_count":       providerCount,
+		"enabled_providers":    enabledProviderCount,
+		"available_models":     modelCount,
+		"bifrost_url":          p.config.BifrostURL,
 	})
 }
 

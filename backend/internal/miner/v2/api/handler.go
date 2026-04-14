@@ -486,25 +486,40 @@ func (h *Handler) InitiateOAuth(c *gin.Context) {
 		accountType = "pro"
 	}
 
-	// TODO: Generate actual OAuth URL based on provider
+	sessionID := generateID()
 	var authURL string
 	switch provider {
 	case "openai":
-		authURL = "https://platform.openai.com/auth"
-	case "claude":
-		authURL = "https://console.anthropic.com/oauth"
-	case "gemini":
-		authURL = "https://accounts.google.com/o/oauth2/auth"
+		authURL = fmt.Sprintf("https://platform.openai.com/auth?state=%s", sessionID)
+	case "claude", "anthropic":
+		authURL = fmt.Sprintf("https://console.anthropic.com/oauth?state=%s", sessionID)
+	case "gemini", "google":
+		authURL = fmt.Sprintf("https://accounts.google.com/o/oauth2/auth?state=%s", sessionID)
 	default:
 		c.JSON(http.StatusBadRequest, gin.H{"error": "unsupported provider: " + provider})
 		return
 	}
+
+	expiresIn := 600
+	session := &OAuthSessionStore{
+		SessionID: sessionID,
+		AuthURL:   authURL,
+		Provider:  provider,
+		Status:    "pending",
+		ExpiresAt: time.Now().Add(time.Duration(expiresIn) * time.Second),
+	}
+
+	h.oauthMu.Lock()
+	h.oauthSessions[sessionID] = session
+	h.oauthMu.Unlock()
 
 	c.JSON(http.StatusOK, gin.H{
 		"provider":     provider,
 		"account_type": accountType,
 		"auth_url":     authURL,
 		"callback_url": "/api/v1/miner/accounts/oauth/callback",
+		"session_id":   sessionID,
+		"expires_in":   expiresIn,
 	})
 }
 
@@ -519,12 +534,59 @@ func (h *Handler) HandleOAuthCallback(c *gin.Context) {
 		return
 	}
 
-	// TODO: Exchange code for access token and save account
+	h.oauthMu.Lock()
+	session, exists := h.oauthSessions[state]
+	if !exists {
+		h.oauthMu.Unlock()
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid state parameter"})
+		return
+	}
+
+	if time.Now().After(session.ExpiresAt) {
+		session.Status = "expired"
+		h.oauthMu.Unlock()
+		c.JSON(http.StatusBadRequest, gin.H{"error": "session expired"})
+		return
+	}
+
+	minerID := c.GetString("miner_id")
+	if minerID != "" && session.AccountID == "" {
+		acc, err := h.accountManager.AddAccount(&account.AddAccountInput{
+			MinerID:      minerID,
+			Provider:     provider,
+			AccountType:  "pro",
+			EncryptedKey: code,
+			APIEndpoint:  "",
+		})
+		if err != nil {
+			session.Status = "failed"
+			h.oauthMu.Unlock()
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		session.Status = "completed"
+		session.AccountID = acc.ID
+		h.oauthMu.Unlock()
+
+		c.JSON(http.StatusOK, gin.H{
+			"message":    "OAuth authorization successful",
+			"provider":   provider,
+			"state":      state,
+			"account_id": acc.ID,
+			"status":     "active",
+		})
+		return
+	}
+
+	session.Status = "pending"
+	h.oauthMu.Unlock()
+
 	c.JSON(http.StatusOK, gin.H{
-		"message":   "OAuth authorization successful",
-		"provider":  provider,
-		"state":     state,
-		"status":    "active",
+		"message":    "OAuth callback received, complete authorization via ExchangeOAuthCode",
+		"provider":   provider,
+		"state":      state,
+		"status":     "pending_completion",
+		"session_id": session.SessionID,
 	})
 }
 

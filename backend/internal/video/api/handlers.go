@@ -373,10 +373,16 @@ func (h *Handler) LipSync(c *gin.Context) {
 // DownloadSubtitle 下载字幕
 func (h *Handler) DownloadSubtitle(c *gin.Context) {
 	subtitleID := c.Param("id")
-	// TODO: 返回字幕文件
+	downloadURL := ""
+	if h.StorageManager != nil {
+		url, err := h.StorageManager.GetVideoURL(c, fmt.Sprintf("subtitles/%s.srt", subtitleID), time.Hour)
+		if err == nil {
+			downloadURL = url
+		}
+	}
 	c.JSON(http.StatusOK, gin.H{
-		"subtitle_id": subtitleID,
-		"download_url": "",
+		"subtitle_id":  subtitleID,
+		"download_url": downloadURL,
 	})
 }
 

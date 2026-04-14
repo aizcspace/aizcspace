@@ -543,9 +543,12 @@ func (d *Debugger) GetEventChannel() <-chan *DebugEvent {
 
 // EvaluateExpression evaluates a variable expression
 func (d *Debugger) EvaluateExpression(expression string, variables map[string]interface{}) (interface{}, error) {
-	// Simple variable access: {{variable.path}}
-	// TODO: Implement full expression evaluation with operators
+	expression = strings.TrimSpace(expression)
+	if expression == "" {
+		return expression, nil
+	}
 
+	// Simple variable access: {{variable.path}}
 	if len(expression) > 4 && expression[:2] == "{{" && expression[len(expression)-2:] == "}}" {
 		path := expression[2 : len(expression)-2]
 		parts := strings.Split(path, ".")
@@ -563,6 +566,21 @@ func (d *Debugger) EvaluateExpression(expression string, variables map[string]in
 			}
 		}
 		return val, nil
+	}
+
+	// If expression contains comparison or logical operators, evaluate as a condition.
+	lower := strings.ToLower(expression)
+	if strings.Contains(lower, "==") || strings.Contains(lower, "!=") ||
+		strings.Contains(lower, ">=") || strings.Contains(lower, "<=") ||
+		strings.Contains(lower, ">") || strings.Contains(lower, "<") ||
+		strings.Contains(lower, "&&") || strings.Contains(lower, "||") {
+		return evaluateBreakpointCondition(expression, variables), nil
+	}
+
+	// Resolve embedded templates and return the resolved string.
+	resolved := resolveConditionVars(expression, variables)
+	if resolved != expression {
+		return resolved, nil
 	}
 
 	return expression, nil

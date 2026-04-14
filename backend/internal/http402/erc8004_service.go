@@ -268,9 +268,16 @@ func (s *ERC8004Service) SubmitFeedback(
 		return 0, fmt.Errorf("failed to generate feedback id: %w", err)
 	}
 
+	fromAgentID := uint64(0)
+	if fromOwner != "" {
+		if agent, err := s.GetAgentByOwner(ctx, fromOwner); err == nil && agent != nil {
+			fromAgentID = agent.AgentID
+		}
+	}
+
 	feedback := &ReputationFeedback{
 		FeedbackID: feedbackID,
-		FromAgent:  0, // TODO: resolve from owner if needed
+		FromAgent:  fromAgentID,
 		ToAgent:    toAgentID,
 		Score:      score,
 		Comment:    comment,
