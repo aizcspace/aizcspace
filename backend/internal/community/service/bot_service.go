@@ -335,11 +335,16 @@ func (s *BotService) GetBotStats(ctx context.Context, botID string) (*model.BotS
 		return nil, err
 	}
 
+	_, mentionTotal, err := s.store.SearchPosts(ctx, "@"+bot.Username, "", "", 0, 1)
+	if err != nil {
+		mentionTotal = 0
+	}
+
 	return &model.BotStats{
 		BotID:        bot.ID,
 		PostCount:    bot.PostCount,
 		LastPostAt:   bot.LastPostAt,
-		MentionCount: 0, // TODO: calculate from mentions
+		MentionCount: mentionTotal,
 	}, nil
 }
 

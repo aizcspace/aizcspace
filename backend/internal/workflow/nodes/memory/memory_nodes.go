@@ -6,8 +6,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync"
 	"text/template"
+	"time"
 
+	"github.com/google/uuid"
 	"gaas-platform/backend/internal/openclaw/memory"
 )
 
@@ -524,7 +527,7 @@ type MemoryService interface {
 
 // getMemoryService returns memory service (placeholder)
 var getMemoryService = func() MemoryService {
-	return &defaultMemoryService{}
+	return defaultMemoryServiceInstance
 }
 
 // SetMemoryService sets the memory service
@@ -534,12 +537,77 @@ func SetMemoryService(service MemoryService) {
 	}
 }
 
-type defaultMemoryService struct{}
+// defaultMemoryService provides a thread-safe in-memory fallback for workflow memory nodes.
+// It is used when no external memory service (e.g. DB-backed) is injected.
+type defaultMemoryService struct {
+	mu       sync.RWMutex
+	memories map[string]*memory.Memory
+}
+
+var defaultMemoryServiceInstance = &defaultMemoryService{
+	memories: make(map[string]*memory.Memory),
+}
 
 func (s *defaultMemoryService) Query(ctx context.Context, req *QueryRequest) ([]*memory.Memory, error) {
-	return nil, fmt.Errorf("not implemented")
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	if req.Limit <= 0 {
+		req.Limit = 10
+	}
+
+	results := make([]*memory.Memory, 0, req.Limit)
+	for _, mem := range s.memories {
+		if mem.UserID != req.UserID {
+			continue
+		}
+		if req.Source != "" && mem.Source != req.Source {
+			continue
+		}
+		if req.SourceID != "" && mem.SourceID != req.SourceID {
+			continue
+		}
+		if len(req.Types) > 0 && !containsString(req.Types, string(mem.Type)) {
+			continue
+		}
+		if req.Query != "" {
+			q := strings.ToLower(req.Query)
+			if !strings.Contains(strings.ToLower(mem.Key), q) && !strings.Contains(strings.ToLower(mem.Value), q) {
+				continue
+			}
+		}
+
+		results = append(results, mem)
+		if len(results) >= req.Limit {
+			break
+		}
+	}
+
+	return results, nil
 }
 
 func (s *defaultMemoryService) Store(ctx context.Context, mem *memory.Memory) (*memory.Memory, error) {
-	return nil, fmt.Errorf("not implemented")
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if mem.ID == "" {
+		mem.ID = uuid.New().String()
+	}
+	now := time.Now()
+	if mem.CreatedAt.IsZero() {
+		mem.CreatedAt = now
+	}
+	mem.UpdatedAt = now
+
+	s.memories[mem.ID] = mem
+	return mem, nil
+}
+
+func containsString(slice []string, item string) bool {
+	for _, s := range slice {
+		if s == item {
+			return true
+		}
+	}
+	return false
 }

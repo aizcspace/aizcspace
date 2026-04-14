@@ -3,6 +3,7 @@ package editing
 import (
 	"context"
 	"fmt"
+	"time"
 
 	videotypes "gaas-platform/backend/internal/video/types"
 )
@@ -225,11 +226,12 @@ func (sr *SceneReplacer) loadVideo(ctx context.Context, url string) ([]byte, err
 
 // VideoInpainter 视频修复器
 type VideoInpainter struct {
-	FrameExtractor   FrameExtractor
-	ImageInpainter   ImageInpainter
-	FlowEstimator    FlowEstimator
+	FrameExtractor    FrameExtractor
+	ImageInpainter    ImageInpainter
+	FlowEstimator     FlowEstimator
 	FrameInterpolator FrameInterpolator
-	VideoEncoder     VideoEncoder
+	VideoEncoder      VideoEncoder
+	Storage           StorageManager
 }
 
 // FrameExtractor 帧提取器接口
@@ -320,15 +322,22 @@ func (vi *VideoInpainter) InpaintRegion(ctx context.Context, videoURL string, re
 	smoothedFrames := vi.temporalSmoothing(framesForSmoothing, flows)
 
 	// 6. 编码视频
-	_, err = vi.VideoEncoder.Encode(ctx, smoothedFrames, EncodeConfig{})
+	encodedData, err := vi.VideoEncoder.Encode(ctx, smoothedFrames, EncodeConfig{})
 	if err != nil {
 		return "", fmt.Errorf("video encoding failed: %w", err)
 	}
 
 	// 7. 存储并返回URL
-	// TODO: 实现存储逻辑
+	if vi.Storage == nil {
+		return "", fmt.Errorf("storage not configured")
+	}
 
-	return "", nil
+	url, err := vi.Storage.Store(ctx, encodedData, fmt.Sprintf("inpaint_%d.mp4", time.Now().UnixNano()))
+	if err != nil {
+		return "", fmt.Errorf("storage failed: %w", err)
+	}
+
+	return url, nil
 }
 
 // generateMasks 生成masks

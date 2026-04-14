@@ -5,7 +5,6 @@ package scheduler
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -14,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
+	"github.com/robfig/cron/v3"
 )
 
 // Scheduler defines the interface for task scheduling
@@ -596,6 +596,11 @@ func NewMemoryScheduler(bufferSize int, logger *slog.Logger) *MemoryScheduler {
 // Start starts the memory scheduler
 func (s *MemoryScheduler) Start(ctx context.Context) error {
 	s.ctx, s.cancel = context.WithCancel(ctx)
+
+	// Start cron job processor
+	s.wg.Add(1)
+	go s.cronScheduler()
+
 	s.logger.Info("Memory scheduler started")
 	return nil
 }
@@ -655,8 +660,29 @@ func (s *MemoryScheduler) ScheduleDelayed(ctx context.Context, task *Task, delay
 }
 
 // ScheduleCron schedules a cron task
-func (s *MemoryScheduler) ScheduleCron(ctx context.Context, scheduleID string, cron string, task *Task) error {
-	return errors.New("cron scheduling not implemented for memory scheduler")
+func (s *MemoryScheduler) ScheduleCron(ctx context.Context, scheduleID string, cronExpr string, task *Task) error {
+	if scheduleID == "" {
+		scheduleID = uuid.New().String()
+	}
+
+	schedule, err := cron.ParseStandard(cronExpr)
+	if err != nil {
+		return fmt.Errorf("invalid cron expression %q: %w", cronExpr, err)
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.cronJobs[scheduleID] = &CronJob{
+		ID:       scheduleID,
+		Schedule: cronExpr,
+		Task:     task,
+		NextRun:  schedule.Next(time.Now()),
+		Active:   true,
+	}
+
+	s.logger.Info("Cron job scheduled (memory)", "schedule_id", scheduleID, "cron", cronExpr)
+	return nil
 }
 
 // Cancel cancels a task
@@ -708,6 +734,59 @@ func (s *MemoryScheduler) ListTasks(ctx context.Context, filters TaskFilters) ([
 	}
 
 	return result, nil
+}
+
+// cronScheduler runs the cron job processor loop
+func (s *MemoryScheduler) cronScheduler() {
+	defer s.wg.Done()
+
+	ticker := time.NewTicker(time.Minute)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-s.ctx.Done():
+			return
+		case <-ticker.C:
+			s.processCronJobs()
+		}
+	}
+}
+
+// processCronJobs checks and executes due cron jobs
+func (s *MemoryScheduler) processCronJobs() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	now := time.Now()
+	for _, job := range s.cronJobs {
+		if !job.Active {
+			continue
+		}
+
+		if now.Before(job.NextRun) {
+			continue
+		}
+
+		schedule, err := cron.ParseStandard(job.Schedule)
+		if err != nil {
+			s.logger.Error("Failed to parse cron for job", "schedule_id", job.ID, "error", err)
+			job.Active = false
+			continue
+		}
+
+		// Create task copy and schedule
+		taskCopy := *job.Task
+		taskCopy.ID = uuid.New().String()
+		go func(t *Task) {
+			if err := s.Schedule(s.ctx, t); err != nil {
+				s.logger.Error("Failed to schedule cron task", "task_id", t.ID, "error", err)
+			}
+		}(&taskCopy)
+
+		// Update next run time
+		job.NextRun = schedule.Next(now)
+	}
 }
 
 // GetQueue returns the task queue channel

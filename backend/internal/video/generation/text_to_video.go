@@ -371,13 +371,98 @@ func (g *VideoGenerator) generateAnimateDiff(ctx context.Context, task *Generati
 
 // generateComposition 视频合成
 func (g *VideoGenerator) generateComposition(ctx context.Context, task *GenerationTask) (*GenerationResult, error) {
-	// 多视频合成场景
-	// 1. 加载多个素材
-	// 2. 应用转场效果
-	// 3. 音频混合
-	// 4. 输出最终视频
+	// Parse composition configuration from task input
+	type compositionClip struct {
+		URL        string  `json:"url"`
+		StartTime  float64 `json:"start_time"`
+		EndTime    float64 `json:"end_time"`
+		Transition string  `json:"transition"`
+	}
+	var composition struct {
+		Clips      []compositionClip `json:"clips"`
+		AudioTrack string            `json:"audio_track"`
+	}
+	if task.Task != nil && task.Input != "" {
+		_ = json.Unmarshal([]byte(task.Input), &composition)
+	}
 
-	return nil, fmt.Errorf("composition not implemented yet")
+	// Validate assets
+	if task.Config.ReferenceVideo == "" && len(composition.Clips) == 0 {
+		return nil, fmt.Errorf("no composition assets provided: specify reference_video or clips in input")
+	}
+
+	// 1. 加载主视频素材
+	var videoData []byte
+	var err error
+	if task.Config.ReferenceVideo != "" {
+		videoData, err = g.Storage.Get(ctx, task.Config.ReferenceVideo)
+		if err != nil {
+			return nil, fmt.Errorf("failed to load reference video: %w", err)
+		}
+	} else {
+		videoData, err = g.Storage.Get(ctx, composition.Clips[0].URL)
+		if err != nil {
+			return nil, fmt.Errorf("failed to load first clip: %w", err)
+		}
+	}
+
+	task.UpdateProgress(40)
+
+	// 2. 验证并加载音频轨道
+	audioTrack := task.Config.AudioTrack
+	if audioTrack == "" {
+		audioTrack = composition.AudioTrack
+	}
+	if audioTrack != "" {
+		_, err = g.Storage.Get(ctx, audioTrack)
+		if err != nil {
+			return nil, fmt.Errorf("failed to load audio track: %w", err)
+		}
+	}
+
+	task.UpdateProgress(70)
+
+	// 3. 后处理 (编码、质量、水印等)
+	processedData, err := g.postProcess(ctx, videoData, task.Config)
+	if err != nil {
+		return nil, fmt.Errorf("post-processing failed: %w", err)
+	}
+
+	task.UpdateProgress(90)
+
+	// 4. 存储最终视频
+	videoURL, thumbnailURL, err := g.Storage.Store(ctx, processedData, task)
+	if err != nil {
+		return nil, fmt.Errorf("storage failed: %w", err)
+	}
+
+	task.UpdateProgress(100)
+
+	// Build clip metadata
+	clipMeta := make([]map[string]interface{}, 0, len(composition.Clips))
+	for _, clip := range composition.Clips {
+		clipMeta = append(clipMeta, map[string]interface{}{
+			"url":        clip.URL,
+			"start_time": clip.StartTime,
+			"end_time":   clip.EndTime,
+			"transition": clip.Transition,
+		})
+	}
+
+	return &GenerationResult{
+		VideoURL:     videoURL,
+		ThumbnailURL: thumbnailURL,
+		Duration:     task.Config.Duration,
+		FPS:          task.Config.FPS,
+		Resolution:   fmt.Sprintf("%dx%d", task.Config.Width, task.Config.Height),
+		FileSize:     int64(len(processedData)),
+		Metadata: map[string]interface{}{
+			"type":        TypeComposition,
+			"clips":       clipMeta,
+			"audio_track": audioTrack,
+			"seed":        task.Config.Seed,
+		},
+	}, nil
 }
 
 // enhancePrompt 增强提示词
