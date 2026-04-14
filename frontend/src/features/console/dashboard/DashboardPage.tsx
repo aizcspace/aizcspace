@@ -494,6 +494,67 @@ export function DashboardPage() {
     },
   });
 
+  // 获取真实项目列表
+  const { data: projectsData, isLoading: projectsLoading } = useQuery({
+    queryKey: ['my-projects'],
+    queryFn: () => listMyProjects({ page: 1, limit: 100 }),
+  });
+
+  // 将真实项目映射为仪表盘格式
+  const realProjects = useMemo(() => {
+    if (!projectsData?.items?.length) return [];
+    const categoryMap: Record<string, string> = {
+      financial: 'financial',
+      quant: 'financial',
+      trading: 'financial',
+      video: 'video',
+      media: 'video',
+      ecommerce: 'ecommerce',
+      shop: 'ecommerce',
+      retail: 'ecommerce',
+      dev: 'dev',
+      development: 'dev',
+      code: 'dev',
+      marketing: 'marketing',
+      market: 'marketing',
+    };
+    const getWorkbench = (category?: string | null) => {
+      if (!category) return 'dev';
+      const key = category.toLowerCase();
+      return categoryMap[key] || 'dev';
+    };
+    const getMetrics = (workbench: string) => {
+      switch (workbench) {
+        case 'financial': return { pnl24h: 0, pnlTotal: 0, trades: 0 };
+        case 'video': return { views: 0, duration: 0, likes: 0 };
+        case 'ecommerce': return { revenue: 0, orders: 0, customers: 0 };
+        case 'marketing': return { leads: 0, conversion: 0, spend: 0 };
+        default: return { commits: 0, issues: 0, prs: 0 };
+      }
+    };
+    return projectsData.items.map((p, index) => {
+      const workbench = getWorkbench(p.category) as WorkbenchType;
+      const status = p.status || 'active';
+      return {
+        id: p.id,
+        name: p.name,
+        description: p.description || '',
+        status,
+        workbench,
+        progress: status === 'completed' ? 100 : status === 'paused' ? 45 : 75,
+        updatedAt: p.updated_at ? p.updated_at.split('T')[0] : new Date().toISOString().split('T')[0],
+        metrics: getMetrics(workbench),
+        contributors: 1 + (index % 4),
+        stars: 5 + (index * 3),
+        forks: 1 + (index % 3),
+        tags: p.category ? [p.category] : ['项目'],
+        runtime: { cpu: '1C 10%', mem: '2G/8G', disk: '15/100G' }
+      };
+    });
+  }, [projectsData]);
+
+  const displayProjects = realProjects.length > 0 ? realProjects : demoProjects;
+
   // 获取工作流统计
   const { data: workflowsData } = useQuery({
     queryKey: ['user-workflows-stats'],
@@ -522,7 +583,7 @@ export function DashboardPage() {
   });
 
   const docsTotal = docsData?.total ?? 156;
-  const loading = headerLoading;
+  const loading = headerLoading || projectsLoading;
 
   // 运行时信息
   const runtime = headerData?.system?.runtime;
@@ -537,7 +598,7 @@ export function DashboardPage() {
       icon: <Flame className="h-5 w-5" />,
       zh: '活跃项目',
       en: 'Active Projects',
-      value: String(demoProjects.filter(p => p.status === 'active').length),
+      value: String(displayProjects.filter(p => p.status === 'active').length),
       delta: '+3',
       accent: 'from-blue-500 to-indigo-500'
     },
@@ -570,8 +631,8 @@ export function DashboardPage() {
   // 根据工作台过滤项目
   const filteredProjects = useMemo(() => {
     let projects = activeWorkbench === 'all'
-      ? demoProjects
-      : demoProjects.filter(p => p.workbench === activeWorkbench);
+      ? displayProjects
+      : displayProjects.filter(p => p.workbench === activeWorkbench);
 
     // 搜索过滤
     if (searchQuery) {
@@ -594,12 +655,12 @@ export function DashboardPage() {
   // 获取工作台统计
   const workbenchStats = useMemo(() => {
     const stats: Record<WorkbenchType, number> = {
-      all: demoProjects.length,
-      financial: demoProjects.filter(p => p.workbench === 'financial').length,
-      video: demoProjects.filter(p => p.workbench === 'video').length,
-      ecommerce: demoProjects.filter(p => p.workbench === 'ecommerce').length,
-      dev: demoProjects.filter(p => p.workbench === 'dev').length,
-      marketing: demoProjects.filter(p => p.workbench === 'marketing').length
+      all: displayProjects.length,
+      financial: displayProjects.filter(p => p.workbench === 'financial').length,
+      video: displayProjects.filter(p => p.workbench === 'video').length,
+      ecommerce: displayProjects.filter(p => p.workbench === 'ecommerce').length,
+      dev: displayProjects.filter(p => p.workbench === 'dev').length,
+      marketing: displayProjects.filter(p => p.workbench === 'marketing').length
     };
     return stats;
   }, []);
