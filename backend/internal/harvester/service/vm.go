@@ -326,6 +326,26 @@ func (s *VMService) GetVM(ctx context.Context, vmID string) (*types.VM, error) {
 	return s.repo.GetByID(ctx, vmID)
 }
 
+// GetVMMetrics gets VM metrics from K8s
+func (s *VMService) GetVMMetrics(ctx context.Context, vmID string) (*client.VMMetricsData, error) {
+	s.logger.Info("getting VM metrics", "id", vmID)
+
+	vm, err := s.repo.GetByID(ctx, vmID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get VM: %w", err)
+	}
+	if vm == nil {
+		return nil, fmt.Errorf("VM not found")
+	}
+
+	metrics, err := s.k8sClient.GetVMMetrics(ctx, vmID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get VM metrics: %w", err)
+	}
+
+	return metrics, nil
+}
+
 // ListVMs lists all VMs with pagination
 func (s *VMService) ListVMs(ctx context.Context, offset, limit int) ([]*types.VM, int64, error) {
 	return s.repo.List(ctx, offset, limit)
@@ -519,6 +539,38 @@ func (s *SnapshotService) DeleteSnapshot(ctx context.Context, snapshotID string)
 
 	s.logger.Info("snapshot deleted", "id", snapshotID)
 	return nil
+}
+
+// ListSnapshots lists snapshots for a VM
+func (s *SnapshotService) ListSnapshots(ctx context.Context, vmID string) ([]*Snapshot, error) {
+	s.logger.Info("listing snapshots", "vm", vmID)
+
+	vm, err := s.repo.GetByID(ctx, vmID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get VM: %w", err)
+	}
+	if vm == nil {
+		return nil, fmt.Errorf("VM not found")
+	}
+
+	snapshots, err := s.k8sClient.ListVMSnapshots(ctx, vmID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list snapshots: %w", err)
+	}
+
+	var result []*Snapshot
+	for _, snap := range snapshots {
+		result = append(result, &Snapshot{
+			ID:          snap.ID,
+			VMID:        snap.VMID,
+			Name:        snap.Name,
+			Description: snap.Description,
+			Status:      snap.Status,
+			CreatedAt:   snap.CreatedAt,
+		})
+	}
+
+	return result, nil
 }
 
 // generateSnapshotID generates a unique snapshot ID

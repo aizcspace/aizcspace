@@ -602,6 +602,34 @@ func generateAllocationID() string {
 	return fmt.Sprintf("alloc-%d", time.Now().UnixNano())
 }
 
+// SnapshotInfo represents a VM snapshot
+type SnapshotInfo struct {
+	ID          string
+	VMID        string
+	Name        string
+	Description string
+	Status      string
+	CreatedAt   time.Time
+}
+
+// ListVMSnapshots lists snapshots for a VM
+func (c *K8sClient) ListVMSnapshots(ctx context.Context, vmID string) ([]*SnapshotInfo, error) {
+	c.logger.Info("listing VM snapshots in K8s", "vm", vmID)
+
+	// In production, this would query VirtualMachineSnapshot objects by label selector
+	// For now, return mock data
+	return []*SnapshotInfo{
+		{
+			ID:          "snap-" + vmID + "-001",
+			VMID:        vmID,
+			Name:        "Initial Snapshot",
+			Description: "Created after initial setup",
+			Status:      "ready",
+			CreatedAt:   time.Now().Add(-24 * time.Hour),
+		},
+	}, nil
+}
+
 // VMMetricsData represents VM metrics from KubeVirt
 type VMMetricsData struct {
 	CPUUsage    float64
