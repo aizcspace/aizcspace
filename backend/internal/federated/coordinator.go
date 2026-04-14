@@ -262,8 +262,14 @@ func (fc *FederatedCoordinator) StartRound(ctx context.Context) (*TrainingRound,
 		return nil, errors.New("a round is already running")
 	}
 
-	// 检查活跃客户端数量
-	activeClients := fc.GetActiveClients()
+	// 检查活跃客户端数量（直接读取，避免在写锁内调用GetActiveClients导致死锁）
+	var activeClients []*FederatedClient
+	threshold := time.Now().Add(-2 * time.Minute)
+	for _, client := range fc.Clients {
+		if client.LastHeartbeat.After(threshold) && client.Status != ClientStatusBanned {
+			activeClients = append(activeClients, client)
+		}
+	}
 	if len(activeClients) < fc.MinClients {
 		return nil, fmt.Errorf("insufficient active clients: %d < %d", len(activeClients), fc.MinClients)
 	}

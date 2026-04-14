@@ -287,8 +287,8 @@ func TestPrivacyManager_BudgetExhausted(t *testing.T) {
 	}
 	manager := NewPrivacyManager(config)
 
-	// 耗尽预算
-	for i := 0; i < 10; i++ {
+	// 耗尽预算（每次查询使用 epsilon/100，需要100次才能耗尽）
+	for i := 0; i < 100; i++ {
 		gradients := []float64{1.0, 2.0, 3.0}
 		manager.ApplyPrivacyToGradients("user_001", gradients, "gradient")
 	}

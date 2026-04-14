@@ -295,7 +295,9 @@ func TestFederatedCoordinator_GetRoundStatus(t *testing.T) {
 	jobStore := service.NewMemoryJobStore()
 	gradientStore := tracker.NewMemoryGradientStore()
 
-	coordinator := NewFederatedCoordinator(DefaultCoordinatorConfig("test-task"), modelStore, jobStore, gradientStore)
+	cfg := DefaultCoordinatorConfig("test-task")
+	cfg.MinClients = 1
+	coordinator := NewFederatedCoordinator(cfg, modelStore, jobStore, gradientStore)
 	defer coordinator.Stop()
 
 	// 无活跃轮次时应返回错误
@@ -309,7 +311,8 @@ func TestFederatedCoordinator_GetRoundStatus(t *testing.T) {
 		Address: "192.168.1.1:8080",
 	}
 	coordinator.RegisterClient(client)
-	coordinator.StartRound(context.Background())
+	_, err = coordinator.StartRound(context.Background())
+	require.NoError(t, err)
 
 	round, updates, err := coordinator.GetRoundStatus()
 	require.NoError(t, err)

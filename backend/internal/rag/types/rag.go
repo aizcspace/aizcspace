@@ -38,13 +38,13 @@ func (j *JSONB) Scan(value interface{}) error {
 
 // Document represents a document in RAG system
 type Document struct {
-	ID          string    `json:"id" gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
+	ID          string    `json:"id" gorm:"primaryKey"`
 	KnowledgeBaseID string `json:"knowledge_base_id" gorm:"not null;index"`
 	Title       string    `json:"title"`
 	Content     string    `json:"content" gorm:"type:text"`
 	Source      string    `json:"source"` // File path or URL
 	DocType     string    `json:"doc_type"` // pdf, txt, md, etc.
-	Metadata    JSONB     `json:"metadata" gorm:"type:jsonb"`
+	Metadata    JSONB     `json:"metadata" gorm:"serializer:json"`
 	ChunkCount  int       `json:"chunk_count" gorm:"default:0"`
 	Status      string    `json:"status" gorm:"default:'pending'"` // pending, processing, completed, error
 	CreatedAt   time.Time `json:"created_at"`
@@ -54,7 +54,7 @@ type Document struct {
 
 // Chunk represents a text chunk with embedding
 type Chunk struct {
-	ID          string    `json:"id" gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
+	ID          string    `json:"id" gorm:"primaryKey"`
 	DocumentID  string    `json:"document_id" gorm:"not null;index"`
 	KnowledgeBaseID string `json:"knowledge_base_id" gorm:"not null;index"`
 	Content     string    `json:"content" gorm:"type:text"`
@@ -62,7 +62,7 @@ type Chunk struct {
 	EmbeddingID string    `json:"embedding_id"`       // ID in vector DB
 	Position    int       `json:"position"`           // Position in document
 	TokenCount  int       `json:"token_count"`
-	Metadata    JSONB     `json:"metadata" gorm:"type:jsonb"`
+	Metadata    JSONB     `json:"metadata" gorm:"serializer:json"`
 	CreatedAt   time.Time `json:"created_at"`
 }
 

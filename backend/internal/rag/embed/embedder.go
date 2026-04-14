@@ -464,7 +464,13 @@ func (c *MemoryCache) Get(ctx context.Context, text string) ([]float32, bool) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	emb, ok := c.cache[text]
-	return emb, ok
+	if !ok {
+		return nil, false
+	}
+	// Return a copy to avoid external modifications
+	embCopy := make([]float32, len(emb))
+	copy(embCopy, emb)
+	return embCopy, true
 }
 
 // Set stores embedding in cache

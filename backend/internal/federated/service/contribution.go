@@ -13,13 +13,20 @@ import (
 // Contribution 贡献记录（从store导入）
 type Contribution = store.Contribution
 
+// ContributionRepository 贡献存储接口
+type ContributionRepository interface {
+	Create(ctx context.Context, contrib *Contribution) error
+	GetByUserID(ctx context.Context, userID string) ([]*Contribution, error)
+	GetRanking(ctx context.Context, limit int) ([]*Contribution, error)
+}
+
 // ContributionService 贡献度服务
 type ContributionService struct {
-	repo *store.ContributionRepository
+	repo ContributionRepository
 }
 
 // NewContributionService 创建贡献度服务
-func NewContributionService(repo *store.ContributionRepository) *ContributionService {
+func NewContributionService(repo ContributionRepository) *ContributionService {
 	return &ContributionService{repo: repo}
 }
 
@@ -77,13 +84,13 @@ type ContributionHistory struct {
 
 // ContributionEvaluator 贡献评估器
 type ContributionEvaluator struct {
-	repo        *store.ContributionRepository
+	repo        ContributionRepository
 	history     map[string][]ContributionHistory
 	mu          sync.RWMutex
 }
 
 // NewContributionEvaluator 创建贡献评估器
-func NewContributionEvaluator(repo *store.ContributionRepository) *ContributionEvaluator {
+func NewContributionEvaluator(repo ContributionRepository) *ContributionEvaluator {
 	return &ContributionEvaluator{
 		repo:    repo,
 		history: make(map[string][]ContributionHistory),

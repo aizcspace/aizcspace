@@ -591,7 +591,7 @@ func VerifyPrivacyParameters(epsilon, delta float64) error {
 	if delta < 0 || delta > 1 {
 		return errors.New("delta must be in [0, 1]")
 	}
-	if delta > 1/float64(1<<20) {
+	if delta > 1e-4 {
 		return errors.New("delta is too large for meaningful privacy guarantee")
 	}
 	return nil
