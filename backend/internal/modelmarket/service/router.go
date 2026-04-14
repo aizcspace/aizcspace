@@ -9,6 +9,7 @@ import (
 	"math"
 	"time"
 
+	"gaas-platform/backend/internal/gateway/bifrost"
 	"gaas-platform/backend/internal/modelmarket/models"
 	"gaas-platform/backend/internal/modelmarket/repository"
 	"github.com/google/uuid"
@@ -71,30 +72,39 @@ var ErrNoModelAvailable = errors.New("no model available for routing")
 
 // modelRouter implements Router
 type modelRouter struct {
-	modelRepo  repository.ModelRepository
-	apiKeyRepo repository.UserAPIKeyRepository
-	modelSvc   ModelService
-	billingSvc BillingService
-	logger     *slog.Logger
+	modelRepo     repository.ModelRepository
+	apiKeyRepo    repository.UserAPIKeyRepository
+	usageRepo     repository.UsageRepository
+	modelSvc      ModelService
+	billingSvc    BillingService
+	bifrostClient *bifrost.Client
+	logger        *slog.Logger
 }
 
 // NewRouter creates a new model router
 func NewRouter(
 	modelRepo repository.ModelRepository,
 	apiKeyRepo repository.UserAPIKeyRepository,
+	usageRepo repository.UsageRepository,
 	modelSvc ModelService,
 	billingSvc BillingService,
+	bifrostClient *bifrost.Client,
 	logger *slog.Logger,
 ) Router {
 	if logger == nil {
 		logger = slog.Default()
 	}
+	if bifrostClient == nil {
+		bifrostClient = bifrost.DefaultClient()
+	}
 	return &modelRouter{
-		modelRepo:  modelRepo,
-		apiKeyRepo: apiKeyRepo,
-		modelSvc:   modelSvc,
-		billingSvc: billingSvc,
-		logger:     logger,
+		modelRepo:     modelRepo,
+		apiKeyRepo:    apiKeyRepo,
+		usageRepo:     usageRepo,
+		modelSvc:      modelSvc,
+		billingSvc:    billingSvc,
+		bifrostClient: bifrostClient,
+		logger:        logger,
 	}
 }
 
