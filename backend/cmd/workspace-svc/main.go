@@ -32,6 +32,8 @@ import (
 	"gaas-platform/backend/internal/workspace/router"
 	"gaas-platform/backend/internal/workspace/skill"
 	"gaas-platform/backend/internal/workspace/types"
+
+	"gaas-platform/backend/internal/agent/subagent"
 )
 
 func main() {
@@ -90,7 +92,14 @@ func main() {
 	cliRouter := router.NewCLIRouter(cliConfigRepo)
 	ragManager := rag.NewManager(ragConfigRepo, ragMod.Service)
 	mcpManager := mcp.NewManager(mcpServerRepo)
-	skillManager := skill.NewManager(skillRepo)
+
+	// Initialize sub-agent system for skill execution
+	subAgentRegistry := subagent.NewRegistry()
+	for _, agent := range subagent.DefaultSubAgents() {
+		subAgentRegistry.Register(agent)
+	}
+	subAgentMgr := subagent.NewManager(subAgentRegistry)
+	skillManager := skill.NewManagerWithSubAgents(skillRepo, subAgentMgr)
 
 	// 创建处理器
 	handler := api.NewHandler(workspaceManager, cliRouter, ragManager, mcpManager, skillManager)

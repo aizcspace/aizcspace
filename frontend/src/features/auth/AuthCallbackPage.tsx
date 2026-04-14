@@ -109,31 +109,26 @@ export function AuthCallbackPage() {
         throw new Error('Invalid user information: missing user ID');
       }
 
-      // OAuth 登录（Google/GitHub）不强制设置密码，用户可以在个人中心设置
-      // 只有钱包登录才强制要求设置密码
+      // 所有用户（包括 OAuth 和钱包）都检查是否需要设置密码
+      // OAuth 用户在首次登录时，Keycloak 中可能没有密码
       const provider = stateData.provider || 'oauth';
-      const isWalletLogin = provider === 'wallet';
+      const needsPasswordSetup = await checkPasswordSetupRequired(userInfo.sub, access_token);
 
-      if (isWalletLogin) {
-        // 钱包登录：检查是否需要设置密码
-        const needsPasswordSetup = await checkPasswordSetupRequired(userInfo.sub, access_token);
-
-        if (needsPasswordSetup) {
-          // 跳转到密码设置页面
-          navigation.push('/auth/password-setup', {
-            state: {
-              userInfo: {
-                id: userInfo.sub,
-                name: userInfo.name || userInfo.preferred_username,
-                email: userInfo.email,
-                provider: provider,
-              },
-              accessToken: access_token,
-              refreshToken: refresh_token,
-            }
-          });
-          return;
-        }
+      if (needsPasswordSetup) {
+        // 跳转到密码设置页面
+        navigation.push('/auth/password-setup', {
+          state: {
+            userInfo: {
+              id: userInfo.sub,
+              name: userInfo.name || userInfo.preferred_username,
+              email: userInfo.email,
+              provider: provider,
+            },
+            accessToken: access_token,
+            refreshToken: refresh_token,
+          }
+        });
+        return;
       }
 
       // 调用后端 sync-user，获取平台 JWT（含 AIZC 钱包地址）

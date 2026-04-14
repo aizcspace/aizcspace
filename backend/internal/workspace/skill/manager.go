@@ -3,22 +3,31 @@ package skill
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
+	"gaas-platform/backend/internal/agent/subagent"
 	"gaas-platform/backend/internal/workspace/repository"
 	"gaas-platform/backend/internal/workspace/types"
 )
 
 // Manager provides skill management functionality
 type Manager struct {
-	skillRepo repository.SkillRepository
+	skillRepo       repository.SkillRepository
+	subAgentManager *subagent.Manager
 }
 
 // NewManager creates a new skill manager
 func NewManager(skillRepo repository.SkillRepository) *Manager {
+	return NewManagerWithSubAgents(skillRepo, nil)
+}
+
+// NewManagerWithSubAgents creates a new skill manager with sub-agent support
+func NewManagerWithSubAgents(skillRepo repository.SkillRepository, subAgentManager *subagent.Manager) *Manager {
 	return &Manager{
-		skillRepo: skillRepo,
+		skillRepo:       skillRepo,
+		subAgentManager: subAgentManager,
 	}
 }
 
@@ -148,7 +157,7 @@ type ExecuteSkillResponse struct {
 	Timestamp time.Time   `json:"timestamp"`
 }
 
-// ExecuteSkill executes a skill (placeholder - would integrate with actual execution engine)
+// ExecuteSkill executes a skill using the sub-agent system
 func (m *Manager) ExecuteSkill(ctx context.Context, req *ExecuteSkillRequest) (*ExecuteSkillResponse, error) {
 	startTime := time.Now()
 
@@ -169,20 +178,100 @@ func (m *Manager) ExecuteSkill(ctx context.Context, req *ExecuteSkillRequest) (*
 		fmt.Printf("failed to update last used: %v\n", err)
 	}
 
-	// This is a placeholder implementation
-	// In a real implementation, this would:
-	// 1. Load the skill code from the entry point
-	// 2. Execute it with the provided parameters
-	// 3. Handle timeouts and retries
-	// 4. Return the result
+	// Execute via sub-agent system if available
+	if m.subAgentManager != nil {
+		result, err := m.executeViaSubAgent(ctx, skill, req.Parameters)
+		duration := time.Since(startTime).Milliseconds()
+		if err != nil {
+			return &ExecuteSkillResponse{
+				Result:    nil,
+				Error:     err.Error(),
+				Duration:  duration,
+				Timestamp: time.Now(),
+			}, nil
+		}
+		return &ExecuteSkillResponse{
+			Result:    result,
+			Duration:  duration,
+			Timestamp: time.Now(),
+		}, nil
+	}
 
+	// Fallback: return skill metadata as result when no execution engine is available
 	duration := time.Since(startTime).Milliseconds()
-
 	return &ExecuteSkillResponse{
-		Result:    fmt.Sprintf("Skill %s executed (placeholder)", skill.Name),
+		Result: map[string]interface{}{
+			"skill_name": skill.Name,
+			"entry_point": skill.EntryPoint,
+			"language":    skill.Language,
+			"parameters":  req.Parameters,
+			"note":        "Sub-agent engine not configured; execution simulated",
+		},
 		Duration:  duration,
 		Timestamp: time.Now(),
 	}, nil
+}
+
+// executeViaSubAgent routes skill execution to the appropriate sub-agent
+func (m *Manager) executeViaSubAgent(ctx context.Context, skill *types.Skill, parameters map[string]interface{}) (interface{}, error) {
+	// Map skill name to sub-agent type
+	agentType := mapSkillToSubAgentType(skill.Name)
+
+	// Build task description from skill entry point and parameters
+	description := fmt.Sprintf("Execute skill '%s' (%s) with entry point %s",
+		skill.Name, skill.Language, skill.EntryPoint)
+
+	input := make(map[string]interface{})
+	for k, v := range parameters {
+		input[k] = v
+	}
+	input["skill_name"] = skill.Name
+	input["entry_point"] = skill.EntryPoint
+	input["language"] = skill.Language
+
+	task := subagent.NewTask(agentType, description, input).
+		WithTimeout(time.Duration(skill.Config.Timeout) * time.Second)
+
+	result, err := m.subAgentManager.Execute(ctx, task)
+	if err != nil {
+		return nil, err
+	}
+
+	if !result.IsSuccess() {
+		return nil, fmt.Errorf("sub-agent execution failed: %s", result.Error)
+	}
+
+	// Try to parse output as JSON, otherwise return as string
+	var parsed interface{}
+	if err := json.Unmarshal([]byte(result.Output), &parsed); err != nil {
+		parsed = result.Output
+	}
+
+	return map[string]interface{}{
+		"output":    parsed,
+		"data":      result.Data,
+		"artifacts": result.Artifacts,
+		"duration":  result.Duration.Milliseconds(),
+	}, nil
+}
+
+// mapSkillToSubAgentType maps a skill name to a sub-agent type
+func mapSkillToSubAgentType(skillName string) string {
+	switch skillName {
+	case "code_analysis":
+		return subagent.SubAgentTypeAnalysis
+	case "code_generation":
+		return subagent.SubAgentTypeCode
+	case "documentation":
+		return subagent.SubAgentTypeDoc
+	case "refactoring":
+		return subagent.SubAgentTypeCode
+	case "testing":
+		return subagent.SubAgentTypeTest
+	default:
+		// For custom skills, default to code agent
+		return subagent.SubAgentTypeCode
+	}
 }
 
 // GetBuiltinSkills returns a list of built-in skills available for all workspaces

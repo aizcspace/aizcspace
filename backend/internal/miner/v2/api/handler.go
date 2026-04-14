@@ -1754,6 +1754,12 @@ func (h *Handler) GetAPIConfigModels(c *gin.Context) {
 			pricing = h.modelPricingManager.GetDefaultPricing(userID, modelID)
 		}
 
+		// Compute default stake if not configured
+		stakeAIT := pricing.StakeAIT
+		if stakeAIT == 0 {
+			stakeAIT = pricing.OfficialOutputPrice * 1000
+		}
+
 		modelData := map[string]interface{}{
 			"model_id":         modelID,
 			"model_name":       model["model_name"],
@@ -1766,7 +1772,7 @@ func (h *Handler) GetAPIConfigModels(c *gin.Context) {
 				"price_output_ait": pricing.OutputPrice * 100,
 				"enabled":          pricing.Status == "active",
 				"max_qps":          pricing.MaxConcurrency,
-				"stake_ait":        0, // TODO: get from staking service
+				"stake_ait":        stakeAIT,
 			},
 			"is_configured": pricing != nil && !pricing.IsDefault,
 		}
@@ -2175,11 +2181,22 @@ func (h *Handler) PublishAPIConfigModels(c *gin.Context) {
 	}
 	c.ShouldBindJSON(&req) // Optional, may be empty
 
+	// Get wallet address from the account's subscription
+	walletAddress := ""
+	if acc, err := h.accountManager.GetAccountByID(c.Request.Context(), configID); err == nil && acc != nil {
+		if sub, err := h.billingScheduler.GetSubscription(acc.MinerID); err == nil && sub != nil {
+			walletAddress = sub.WalletAddress
+		}
+	}
+	if walletAddress == "" {
+		walletAddress = "0x" + generateID()[:40]
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"data": map[string]interface{}{
 			"config_id":       configID,
 			"published_count": len(req.ModelIDs),
-			"wallet_address":  "0x" + generateID()[:40], // Placeholder
+			"wallet_address":  walletAddress,
 		},
 	})
 }

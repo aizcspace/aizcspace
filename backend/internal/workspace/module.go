@@ -14,6 +14,7 @@ import (
 	"gaas-platform/backend/internal/workspace/skill"
 	"gaas-platform/backend/internal/workspace/types"
 
+	"gaas-platform/backend/internal/agent/subagent"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -60,10 +61,17 @@ func NewModule(db *gorm.DB) *Module {
 		ragService = ragMod.Service
 	}
 
+	// Initialize sub-agent system for skill execution
+	subAgentRegistry := subagent.NewRegistry()
+	for _, agent := range subagent.DefaultSubAgents() {
+		subAgentRegistry.Register(agent)
+	}
+	subAgentMgr := subagent.NewManager(subAgentRegistry)
+
 	cliRouter := router.NewCLIRouter(cliConfigRepo)
 	ragManager := rag.NewManager(ragConfigRepo, ragService)
 	mcpManager := mcp.NewManager(mcpServerRepo)
-	skillManager := skill.NewManager(skillRepo)
+	skillManager := skill.NewManagerWithSubAgents(skillRepo, subAgentMgr)
 
 	// Create handler
 	handler := api.NewHandler(

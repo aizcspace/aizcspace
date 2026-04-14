@@ -2,8 +2,15 @@
 package mcp
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os/exec"
+	"strings"
 	"time"
 
 	"gaas-platform/backend/internal/workspace/repository"
@@ -160,7 +167,7 @@ type ListToolsResponse struct {
 	Tools []types.MCPTool `json:"tools"`
 }
 
-// ListTools lists all available tools from MCP servers (placeholder)
+// ListTools lists all available tools from active MCP servers
 func (m *Manager) ListTools(ctx context.Context, req *ListToolsRequest) (*ListToolsResponse, error) {
 	servers, err := m.serverRepo.GetByWorkspace(ctx, req.WorkspaceID)
 	if err != nil {
@@ -194,7 +201,7 @@ type CallToolResponse struct {
 	Error  string      `json:"error,omitempty"`
 }
 
-// CallTool calls an MCP tool (placeholder - would integrate with actual MCP protocol)
+// CallTool calls an MCP tool via the configured transport
 func (m *Manager) CallTool(ctx context.Context, req *CallToolRequest) (*CallToolResponse, error) {
 	server, err := m.serverRepo.GetByID(ctx, req.ServerID)
 	if err != nil {
@@ -207,18 +214,80 @@ func (m *Manager) CallTool(ctx context.Context, req *CallToolRequest) (*CallTool
 		return nil, fmt.Errorf("MCP server is disabled")
 	}
 
-	// This is a placeholder implementation
-	// In a real implementation, this would:
-	// 1. Connect to the MCP server using the configured transport
-	// 2. Call the tool with the provided parameters
-	// 3. Return the result
+	// For HTTP/SSE transports, attempt to call the tool endpoint
+	if server.Transport == types.MCPTransportHTTP || server.Transport == types.MCPTransportSSE {
+		if server.Endpoint == "" {
+			return nil, fmt.Errorf("MCP server endpoint not configured")
+		}
+		return m.callToolHTTP(ctx, server, req)
+	}
 
-	return &CallToolResponse{
-		Result: fmt.Sprintf("Tool %s called on server %s (placeholder)", req.ToolName, server.Name),
-	}, nil
+	// stdio transport not yet implemented
+	return nil, fmt.Errorf("MCP transport %s not yet supported for tool calls", server.Transport)
 }
 
-// TestConnection tests the connection to an MCP server (placeholder)
+// callToolHTTP sends an HTTP POST request to the MCP server tool endpoint
+func (m *Manager) callToolHTTP(ctx context.Context, server *types.MCPServer, req *CallToolRequest) (*CallToolResponse, error) {
+	endpoint := server.Endpoint
+	if !strings.HasSuffix(endpoint, "/") {
+		endpoint += "/"
+	}
+
+	// Build request body (JSON-RPC 2.0 style)
+	body := map[string]interface{}{
+		"jsonrpc": "2.0",
+		"method":  "tools/call",
+		"params": map[string]interface{}{
+			"name":      req.ToolName,
+			"arguments": req.Parameters,
+		},
+		"id": fmt.Sprintf("%s_%d", req.ToolName, time.Now().UnixNano()),
+	}
+
+	bodyBytes, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal tool call request: %w", err)
+	}
+
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(bodyBytes))
+	if err != nil {
+		return nil, fmt.Errorf("failed to create HTTP request: %w", err)
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+
+	client := &http.Client{Timeout: 30 * time.Second}
+	resp, err := client.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("MCP tool call failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	respBody, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read MCP response: %w", err)
+	}
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("MCP server returned HTTP %d: %s", resp.StatusCode, string(respBody))
+	}
+
+	var result map[string]interface{}
+	if err := json.Unmarshal(respBody, &result); err != nil {
+		return &CallToolResponse{Result: string(respBody)}, nil
+	}
+
+	// Extract result from JSON-RPC response
+	if res, ok := result["result"]; ok {
+		return &CallToolResponse{Result: res}, nil
+	}
+	if rpcErr, ok := result["error"]; ok {
+		return &CallToolResponse{Result: result, Error: fmt.Sprintf("MCP error: %v", rpcErr)}, nil
+	}
+
+	return &CallToolResponse{Result: result}, nil
+}
+
+// TestConnection tests the connection to an MCP server
 func (m *Manager) TestConnection(ctx context.Context, id string) error {
 	server, err := m.serverRepo.GetByID(ctx, id)
 	if err != nil {
@@ -228,18 +297,73 @@ func (m *Manager) TestConnection(ctx context.Context, id string) error {
 		return fmt.Errorf("MCP server not found")
 	}
 
-	// This is a placeholder implementation
-	// In a real implementation, this would:
-	// 1. Attempt to connect to the MCP server
-	// 2. Verify the connection works
-	// 3. Update the server status accordingly
+	var status types.MCPStatus
+	var statusErr error
 
-	// For now, just update status to active
-	if err := m.serverRepo.UpdateStatus(ctx, id, types.MCPStatusActive); err != nil {
+	switch server.Transport {
+	case types.MCPTransportHTTP, types.MCPTransportSSE:
+		status, statusErr = m.testHTTPConnection(ctx, server)
+	case types.MCPTransportStdio:
+		status, statusErr = m.testStdioConnection(server)
+	default:
+		status = types.MCPStatusError
+		statusErr = fmt.Errorf("unsupported transport: %s", server.Transport)
+	}
+
+	if err := m.serverRepo.UpdateStatus(ctx, id, status); err != nil {
 		return fmt.Errorf("failed to update server status: %w", err)
 	}
 
-	return nil
+	if statusErr != nil {
+		return statusErr
+	}
+
+	return m.serverRepo.UpdateLastConnected(ctx, id)
+}
+
+// testHTTPConnection attempts an HTTP GET to verify connectivity
+func (m *Manager) testHTTPConnection(ctx context.Context, server *types.MCPServer) (types.MCPStatus, error) {
+	if server.Endpoint == "" {
+		return types.MCPStatusError, fmt.Errorf("endpoint not configured")
+	}
+
+	u, err := url.Parse(server.Endpoint)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+		return types.MCPStatusError, fmt.Errorf("invalid endpoint URL: %s", server.Endpoint)
+	}
+
+	client := &http.Client{Timeout: 10 * time.Second}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, server.Endpoint, nil)
+	if err != nil {
+		return types.MCPStatusError, err
+	}
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return types.MCPStatusError, fmt.Errorf("connection failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	// Accept any 2xx or 404 as "reachable" (MCP servers may not have a root handler)
+	if resp.StatusCode < 200 || (resp.StatusCode >= 300 && resp.StatusCode != 404) {
+		return types.MCPStatusError, fmt.Errorf("server returned HTTP %d", resp.StatusCode)
+	}
+
+	return types.MCPStatusActive, nil
+}
+
+// testStdioConnection checks if the configured command exists
+func (m *Manager) testStdioConnection(server *types.MCPServer) (types.MCPStatus, error) {
+	if server.Command == "" {
+		return types.MCPStatusError, fmt.Errorf("command not configured")
+	}
+
+	_, err := exec.LookPath(server.Command)
+	if err != nil {
+		return types.MCPStatusError, fmt.Errorf("command not found in PATH: %s", server.Command)
+	}
+
+	return types.MCPStatusActive, nil
 }
 
 // generateID generates a unique ID with prefix

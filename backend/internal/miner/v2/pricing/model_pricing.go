@@ -37,6 +37,9 @@ type ModelPricing struct {
 	// Concurrency limits
 	MaxConcurrency int `json:"max_concurrency" gorm:"default:10"` // max requests per second
 
+	// Staking requirement in AIT
+	StakeAIT float64 `json:"stake_ait" gorm:"default:0"`
+
 	// Metadata
 	Description string `json:"description" gorm:"size:512"`
 	Region      string `json:"region" gorm:"size:64"`
