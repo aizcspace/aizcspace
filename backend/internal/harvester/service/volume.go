@@ -134,9 +134,11 @@ func (s *VolumeService) DeleteVolume(ctx context.Context, volumeID string) error
 	}
 
 	// Delete from K8s
-	if err := s.k8sClient.DeleteVolume(ctx, volumeID); err != nil {
-		s.repo.UpdateStatus(ctx, volumeID, types.VolumeStatusError)
-		return fmt.Errorf("failed to delete volume: %w", err)
+	if s.k8sClient != nil {
+		if err := s.k8sClient.DeleteVolume(ctx, volumeID); err != nil {
+			s.repo.UpdateStatus(ctx, volumeID, types.VolumeStatusError)
+			return fmt.Errorf("failed to delete volume: %w", err)
+		}
 	}
 
 	// Delete from database
@@ -191,10 +193,12 @@ func (s *VolumeService) AttachVolume(ctx context.Context, req *AttachVolumeReque
 	}
 
 	// Attach in K8s
-	if err := s.k8sClient.AttachVolume(ctx, req.VolumeID, req.VMID, vm.Namespace, deviceName); err != nil {
-		// Rollback
-		s.repo.Detach(ctx, req.VolumeID)
-		return fmt.Errorf("failed to attach volume in K8s: %w", err)
+	if s.k8sClient != nil {
+		if err := s.k8sClient.AttachVolume(ctx, req.VolumeID, req.VMID, vm.Namespace, deviceName); err != nil {
+			// Rollback
+			s.repo.Detach(ctx, req.VolumeID)
+			return fmt.Errorf("failed to attach volume in K8s: %w", err)
+		}
 	}
 
 	s.logger.Info("volume attached", "volume", req.VolumeID, "vm", req.VMID)
@@ -226,8 +230,10 @@ func (s *VolumeService) DetachVolume(ctx context.Context, volumeID string) error
 	}
 
 	// Detach in K8s
-	if err := s.k8sClient.DetachVolume(ctx, volumeID, volume.VMID, vm.Namespace); err != nil {
-		return fmt.Errorf("failed to detach volume in K8s: %w", err)
+	if s.k8sClient != nil {
+		if err := s.k8sClient.DetachVolume(ctx, volumeID, volume.VMID, vm.Namespace); err != nil {
+			return fmt.Errorf("failed to detach volume in K8s: %w", err)
+		}
 	}
 
 	// Update database
@@ -271,8 +277,10 @@ func (s *VolumeService) ResizeVolume(ctx context.Context, req *ResizeVolumeReque
 	}
 
 	// Resize in K8s
-	if err := s.k8sClient.ResizeVolume(ctx, req.VolumeID, req.NewSize); err != nil {
-		return fmt.Errorf("failed to resize volume in K8s: %w", err)
+	if s.k8sClient != nil {
+		if err := s.k8sClient.ResizeVolume(ctx, req.VolumeID, req.NewSize); err != nil {
+			return fmt.Errorf("failed to resize volume in K8s: %w", err)
+		}
 	}
 
 	// Update database
@@ -435,8 +443,10 @@ func (s *VolumeBackupService) CreateBackup(ctx context.Context, req *CreateBacku
 	}
 
 	// Create backup in K8s
-	if err := s.k8sClient.CreateVolumeBackup(ctx, req.VolumeID, backup.ID); err != nil {
-		return nil, fmt.Errorf("failed to create backup: %w", err)
+	if s.k8sClient != nil {
+		if err := s.k8sClient.CreateVolumeBackup(ctx, req.VolumeID, backup.ID); err != nil {
+			return nil, fmt.Errorf("failed to create backup: %w", err)
+		}
 	}
 
 	backup.Status = "completed"
@@ -464,8 +474,10 @@ func (s *VolumeBackupService) RestoreBackup(ctx context.Context, backupID, targe
 	}
 
 	// Restore in K8s
-	if err := s.k8sClient.RestoreVolumeBackup(ctx, backupID, targetVolumeID); err != nil {
-		return fmt.Errorf("failed to restore backup: %w", err)
+	if s.k8sClient != nil {
+		if err := s.k8sClient.RestoreVolumeBackup(ctx, backupID, targetVolumeID); err != nil {
+			return fmt.Errorf("failed to restore backup: %w", err)
+		}
 	}
 
 	s.logger.Info("backup restored", "backup", backupID, "target", targetVolumeID)
@@ -477,8 +489,10 @@ func (s *VolumeBackupService) DeleteBackup(ctx context.Context, backupID string)
 	s.logger.Info("deleting backup", "id", backupID)
 
 	// Delete from K8s
-	if err := s.k8sClient.DeleteVolumeBackup(ctx, backupID); err != nil {
-		return fmt.Errorf("failed to delete backup: %w", err)
+	if s.k8sClient != nil {
+		if err := s.k8sClient.DeleteVolumeBackup(ctx, backupID); err != nil {
+			return fmt.Errorf("failed to delete backup: %w", err)
+		}
 	}
 
 	s.logger.Info("backup deleted", "id", backupID)

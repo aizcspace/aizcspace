@@ -186,7 +186,7 @@ func (s *InMemoryMetricsStore) GetHistory(ctx context.Context, vmID string, star
 
 	var result []*VMMetrics
 	for _, m := range metrics {
-		if !m.Timestamp.Before(start) && !m.Timestamp.After(end) {
+		if !m.Timestamp.Before(start) && m.Timestamp.Before(end) {
 			result = append(result, m)
 		}
 	}
@@ -225,7 +225,7 @@ func (m *CPUMonitor) GetCPUUsage(ctx context.Context, vmID string) (float64, err
 func (m *CPUMonitor) GetCPUHistory(ctx context.Context, vmID string, duration time.Duration) ([]*CPUMetricPoint, error) {
 	end := time.Now()
 	if latest, err := m.store.GetLatest(ctx, vmID); err == nil {
-		end = latest.Timestamp
+		end = latest.Timestamp.Add(time.Millisecond)
 	}
 	start := end.Add(-duration)
 
@@ -288,7 +288,7 @@ func (m *MemoryMonitor) GetMemoryUsage(ctx context.Context, vmID string) (*Memor
 func (m *MemoryMonitor) GetMemoryHistory(ctx context.Context, vmID string, duration time.Duration) ([]*MemoryMetricPoint, error) {
 	end := time.Now()
 	if latest, err := m.store.GetLatest(ctx, vmID); err == nil {
-		end = latest.Timestamp
+		end = latest.Timestamp.Add(time.Millisecond)
 	}
 	start := end.Add(-duration)
 
@@ -362,7 +362,7 @@ func (m *DiskMonitor) GetDiskIO(ctx context.Context, vmID string) (*DiskIO, erro
 func (m *DiskMonitor) GetDiskIOHistory(ctx context.Context, vmID string, duration time.Duration) ([]*DiskIOMetricPoint, error) {
 	end := time.Now()
 	if latest, err := m.store.GetLatest(ctx, vmID); err == nil {
-		end = latest.Timestamp
+		end = latest.Timestamp.Add(time.Millisecond)
 	}
 	start := end.Add(-duration)
 
@@ -443,7 +443,7 @@ func (m *NetworkMonitor) GetNetworkTraffic(ctx context.Context, vmID string) (*N
 func (m *NetworkMonitor) GetNetworkTrafficHistory(ctx context.Context, vmID string, duration time.Duration) ([]*NetworkTrafficPoint, error) {
 	end := time.Now()
 	if latest, err := m.store.GetLatest(ctx, vmID); err == nil {
-		end = latest.Timestamp
+		end = latest.Timestamp.Add(time.Millisecond)
 	}
 	start := end.Add(-duration)
 
