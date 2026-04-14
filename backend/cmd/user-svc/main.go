@@ -20,6 +20,7 @@ import (
 
 	"gaas-platform/backend/api/proto/userpb"
 	"gaas-platform/backend/internal/admin"
+	"gaas-platform/backend/internal/apikey"
 	"gaas-platform/backend/internal/auth"
 	"gaas-platform/backend/internal/auth/jwt"
 	"gaas-platform/backend/internal/auth/keycloak"
@@ -190,7 +191,9 @@ func main() {
 
 		// User v2 routes
 		userV2Service := userservice.NewV2Service(keycloakClient, userRepo, knowledgeRepo, docRepo, workspaceRepo, nil, nil)
-		userV2Handler := userapi.NewV2Handler(userV2Service)
+		apiKeyRepo := apikey.NewGormRepository(db)
+			apiKeySvc := apikey.NewService(apiKeyRepo)
+			userV2Handler := userapi.NewV2Handler(userV2Service, apiKeySvc)
 		v2 := router.Group("/api/v2")
 
 		// Register real modules before user v2 stubs so they take priority

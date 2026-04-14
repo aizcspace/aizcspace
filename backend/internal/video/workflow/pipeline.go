@@ -579,6 +579,19 @@ func (we *WorkflowEngine) GetJobStatus(jobID string) (*Job, error) {
 	return &jobCopy, nil
 }
 
+// ListJobs 列出所有工作
+func (we *WorkflowEngine) ListJobs() []*Job {
+	we.mu.RLock()
+	defer we.mu.RUnlock()
+
+	jobs := make([]*Job, 0, len(we.jobs))
+	for _, job := range we.jobs {
+		jobCopy := *job
+		jobs = append(jobs, &jobCopy)
+	}
+	return jobs
+}
+
 // generateWorkflowID 生成工作流ID
 func generateWorkflowID() string {
 	return fmt.Sprintf("wf_%d", time.Now().UnixNano())

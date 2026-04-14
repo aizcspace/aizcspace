@@ -102,7 +102,7 @@ func NewModule(cfg *Config) (*Module, error) {
 	storageManager := &storage.StorageManager{}
 
 	// 创建API处理器
-	handlerAPI := api.NewHandler(genService, editor, subEngine, enhEngine, storageManager)
+	handlerAPI := api.NewHandler(genService, editor, subEngine, enhEngine, storageManager, workflowEngine)
 
 	// Initialize new domain-driven services
 	repo := repository.NewRepository(cfg.DB)
