@@ -794,6 +794,9 @@ type Service struct {
 	Snapshot   *SnapshotService
 	Migration  *MigrationService
 	VNC        *VNCService
+	Volume     *VolumeServiceCombined
+	Network    *NetworkServiceCombined
+	Image      *ImageService
 }
 
 // NewService creates a new combined service
@@ -803,5 +806,63 @@ func NewService(repo *repository.Repository, k8sClient *client.K8sClient, logger
 		Snapshot:  NewSnapshotService(repo.VM, k8sClient, logger),
 		Migration: NewMigrationService(repo.VM, k8sClient, logger),
 		VNC:       NewVNCService(repo.VM, k8sClient, logger),
+		Volume:    NewVolumeServiceCombined(repo, k8sClient, logger),
+		Network:   NewNetworkServiceCombined(repo, k8sClient, logger),
+		Image:     NewImageService(repo.Image, client.NewImageClient("/var/lib/harvester/images", "http://localhost:8121", "longhorn", logger), logger),
 	}
+}
+
+// ImageService provides image management
+type ImageService struct {
+	repo   repository.ImageRepository
+	client *client.ImageClient
+	logger *slog.Logger
+}
+
+// NewImageService creates a new image service
+func NewImageService(repo repository.ImageRepository, client *client.ImageClient, logger *slog.Logger) *ImageService {
+	if logger == nil {
+		logger = slog.Default()
+	}
+	return &ImageService{repo: repo, client: client, logger: logger}
+}
+
+// UploadImage uploads a new image
+func (s *ImageService) UploadImage(ctx context.Context, req *client.UploadImageRequest) (*types.Image, error) {
+	image, err := s.client.UploadImage(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.repo.Create(ctx, image); err != nil {
+		return image, fmt.Errorf("failed to save image record: %w", err)
+	}
+	return image, nil
+}
+
+// GetImage gets an image by ID
+func (s *ImageService) GetImage(ctx context.Context, id string) (*types.Image, error) {
+	return s.repo.GetByID(ctx, id)
+}
+
+// ListImages lists images by user
+func (s *ImageService) ListImages(ctx context.Context, userID string, offset, limit int) ([]*types.Image, int64, error) {
+	return s.repo.ListByUser(ctx, userID, offset, limit)
+}
+
+// DeleteImage deletes an image
+func (s *ImageService) DeleteImage(ctx context.Context, id string) error {
+	image, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return fmt.Errorf("failed to get image: %w", err)
+	}
+	if image == nil {
+		return fmt.Errorf("image not found")
+	}
+	if err := s.client.DeleteImage(ctx, image); err != nil {
+		return fmt.Errorf("failed to delete image file: %w", err)
+	}
+	if err := s.repo.Delete(ctx, id); err != nil {
+		return fmt.Errorf("failed to delete image record: %w", err)
+	}
+	return nil
 }

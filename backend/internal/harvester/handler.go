@@ -8,7 +8,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"log/slog"
 
+	"gaas-platform/backend/internal/harvester/client"
 	"gaas-platform/backend/internal/harvester/service"
+	"gaas-platform/backend/internal/harvester/types"
 )
 
 // Handler handles Harvester API requests
@@ -519,78 +521,423 @@ func (h *Handler) GetVMMetrics(c *gin.Context) {
 	})
 }
 
-// ========== Volume Handlers (Placeholders) ==========
+// ========== Volume Handlers ==========
 
 func (h *Handler) CreateVolume(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"code": 501, "message": "not implemented"})
+	userID := getUserID(c)
+	if userID == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "message": "unauthorized"})
+		return
+	}
+
+	var req service.CreateVolumeRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	req.UserID = userID
+
+	volume, err := h.service.Volume.Volume.CreateVolume(c.Request.Context(), &req)
+	if err != nil {
+		h.logger.Error("failed to create volume", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusCreated, gin.H{"code": 0, "data": volume})
 }
 
 func (h *Handler) ListVolumes(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"code": 501, "message": "not implemented"})
+	userID := getUserID(c)
+	if userID == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "message": "unauthorized"})
+		return
+	}
+
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
+	offset := (page - 1) * pageSize
+
+	volumes, total, err := h.service.Volume.Volume.ListVolumesByUser(c.Request.Context(), userID, offset, pageSize)
+	if err != nil {
+		h.logger.Error("failed to list volumes", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"code": 0,
+		"data": volumes,
+		"meta": gin.H{
+			"page":        page,
+			"page_size":   pageSize,
+			"total":       total,
+			"total_pages": (int(total) + pageSize - 1) / pageSize,
+		},
+	})
 }
 
 func (h *Handler) GetVolume(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"code": 501, "message": "not implemented"})
+	id := c.Param("id")
+	if id == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "volume ID is required"})
+		return
+	}
+
+	volume, err := h.service.Volume.Volume.GetVolume(c.Request.Context(), id)
+	if err != nil {
+		h.logger.Error("failed to get volume", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": volume})
 }
 
 func (h *Handler) UpdateVolume(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"code": 501, "message": "not implemented"})
+	id := c.Param("id")
+	if id == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "volume ID is required"})
+		return
+	}
+
+	var body map[string]interface{}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
+	updates := map[string]interface{}{}
+	if name, ok := body["name"].(string); ok {
+		updates["name"] = name
+	}
+	if desc, ok := body["description"].(string); ok {
+		updates["description"] = desc
+	}
+
+	if err := h.service.Volume.Volume.UpdateVolume(c.Request.Context(), id, updates); err != nil {
+		h.logger.Error("failed to update volume", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "volume updated"})
 }
 
 func (h *Handler) DeleteVolume(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"code": 501, "message": "not implemented"})
+	id := c.Param("id")
+	if id == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "volume ID is required"})
+		return
+	}
+
+	if err := h.service.Volume.Volume.DeleteVolume(c.Request.Context(), id); err != nil {
+		h.logger.Error("failed to delete volume", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "volume deleted"})
 }
 
 func (h *Handler) AttachVolume(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"code": 501, "message": "not implemented"})
+	id := c.Param("id")
+	if id == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "volume ID is required"})
+		return
+	}
+
+	var req service.AttachVolumeRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	req.VolumeID = id
+
+	if err := h.service.Volume.Volume.AttachVolume(c.Request.Context(), &req); err != nil {
+		h.logger.Error("failed to attach volume", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "volume attached"})
 }
 
 func (h *Handler) DetachVolume(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"code": 501, "message": "not implemented"})
+	id := c.Param("id")
+	if id == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "volume ID is required"})
+		return
+	}
+
+	if err := h.service.Volume.Volume.DetachVolume(c.Request.Context(), id); err != nil {
+		h.logger.Error("failed to detach volume", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "volume detached"})
 }
 
 func (h *Handler) ResizeVolume(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"code": 501, "message": "not implemented"})
+	id := c.Param("id")
+	if id == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "volume ID is required"})
+		return
+	}
+
+	var req service.ResizeVolumeRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	req.VolumeID = id
+
+	if err := h.service.Volume.Volume.ResizeVolume(c.Request.Context(), &req); err != nil {
+		h.logger.Error("failed to resize volume", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "volume resized"})
 }
 
-// ========== Network Handlers (Placeholders) ==========
+// ========== Network Handlers ==========
 
 func (h *Handler) CreateNetwork(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"code": 501, "message": "not implemented"})
+	userID := getUserID(c)
+	if userID == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "message": "unauthorized"})
+		return
+	}
+
+	var req service.CreateNetworkRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	req.UserID = userID
+
+	network, err := h.service.Network.Network.CreateNetwork(c.Request.Context(), &req)
+	if err != nil {
+		h.logger.Error("failed to create network", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusCreated, gin.H{"code": 0, "data": network})
 }
 
 func (h *Handler) ListNetworks(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"code": 501, "message": "not implemented"})
+	userID := getUserID(c)
+	if userID == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "message": "unauthorized"})
+		return
+	}
+
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
+	offset := (page - 1) * pageSize
+
+	networks, total, err := h.service.Network.Network.ListNetworksByUser(c.Request.Context(), userID, offset, pageSize)
+	if err != nil {
+		h.logger.Error("failed to list networks", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"code": 0,
+		"data": networks,
+		"meta": gin.H{
+			"page":        page,
+			"page_size":   pageSize,
+			"total":       total,
+			"total_pages": (int(total) + pageSize - 1) / pageSize,
+		},
+	})
 }
 
 func (h *Handler) GetNetwork(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"code": 501, "message": "not implemented"})
+	id := c.Param("id")
+	if id == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "network ID is required"})
+		return
+	}
+
+	network, err := h.service.Network.Network.GetNetwork(c.Request.Context(), id)
+	if err != nil {
+		h.logger.Error("failed to get network", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": network})
 }
 
 func (h *Handler) UpdateNetwork(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"code": 501, "message": "not implemented"})
+	id := c.Param("id")
+	if id == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "network ID is required"})
+		return
+	}
+
+	var body map[string]interface{}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
+	updates := map[string]interface{}{}
+	if name, ok := body["name"].(string); ok {
+		updates["name"] = name
+	}
+	if desc, ok := body["description"].(string); ok {
+		updates["description"] = desc
+	}
+	if dhcp, ok := body["dhcp_enabled"].(bool); ok {
+		updates["dhcp_enabled"] = dhcp
+	}
+	if dns, ok := body["dns_servers"].([]string); ok {
+		updates["dns_servers"] = dns
+	}
+
+	if err := h.service.Network.Network.UpdateNetwork(c.Request.Context(), id, updates); err != nil {
+		h.logger.Error("failed to update network", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "network updated"})
 }
 
 func (h *Handler) DeleteNetwork(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"code": 501, "message": "not implemented"})
+	id := c.Param("id")
+	if id == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "network ID is required"})
+		return
+	}
+
+	if err := h.service.Network.Network.DeleteNetwork(c.Request.Context(), id); err != nil {
+		h.logger.Error("failed to delete network", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "network deleted"})
 }
 
-// ========== Image Handlers (Placeholders) ==========
+// ========== Image Handlers ==========
 
 func (h *Handler) UploadImage(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"code": 501, "message": "not implemented"})
+	userID := getUserID(c)
+	if userID == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "message": "unauthorized"})
+		return
+	}
+
+	fileHeader, err := c.FormFile("file")
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "image file is required"})
+		return
+	}
+
+	file, err := fileHeader.Open()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": "failed to open image file"})
+		return
+	}
+	defer file.Close()
+
+	imageType := types.ImageType(c.PostForm("type"))
+	if imageType == "" {
+		imageType = types.ImageTypeQCOW2
+	}
+
+	req := &client.UploadImageRequest{
+		UserID:      userID,
+		Name:        c.PostForm("name"),
+		Description: c.PostForm("description"),
+		Type:        imageType,
+		OS:          c.PostForm("os"),
+		OSVersion:   c.PostForm("os_version"),
+		Reader:      file,
+		Size:        fileHeader.Size,
+		IsPublic:    c.PostForm("is_public") == "true",
+		IsTemplate:  c.PostForm("is_template") == "true",
+	}
+
+	image, err := h.service.Image.UploadImage(c.Request.Context(), req)
+	if err != nil {
+		h.logger.Error("failed to upload image", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusCreated, gin.H{"code": 0, "data": image})
 }
 
 func (h *Handler) ListImages(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"code": 501, "message": "not implemented"})
+	userID := getUserID(c)
+	if userID == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "message": "unauthorized"})
+		return
+	}
+
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
+	offset := (page - 1) * pageSize
+
+	images, total, err := h.service.Image.ListImages(c.Request.Context(), userID, offset, pageSize)
+	if err != nil {
+		h.logger.Error("failed to list images", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"code": 0,
+		"data": images,
+		"meta": gin.H{
+			"page":        page,
+			"page_size":   pageSize,
+			"total":       total,
+			"total_pages": (int(total) + pageSize - 1) / pageSize,
+		},
+	})
 }
 
 func (h *Handler) GetImage(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"code": 501, "message": "not implemented"})
+	id := c.Param("id")
+	if id == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "image ID is required"})
+		return
+	}
+
+	image, err := h.service.Image.GetImage(c.Request.Context(), id)
+	if err != nil {
+		h.logger.Error("failed to get image", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": image})
 }
 
 func (h *Handler) DeleteImage(c *gin.Context) {
-	c.JSON(http.StatusNotImplemented, gin.H{"code": 501, "message": "not implemented"})
+	id := c.Param("id")
+	if id == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "image ID is required"})
+		return
+	}
+
+	if err := h.service.Image.DeleteImage(c.Request.Context(), id); err != nil {
+		h.logger.Error("failed to delete image", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "image deleted"})
 }
 
 // ========== Stats Handlers ==========

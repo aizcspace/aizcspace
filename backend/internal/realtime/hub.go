@@ -3,12 +3,15 @@ package realtime
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
 	"log/slog"
+
+	"gaas-platform/backend/internal/auth/jwt"
 )
 
 var upgrader = websocket.Upgrader{
@@ -36,6 +39,7 @@ type Hub struct {
 	register   chan *Client
 	unregister chan *Client
 	mu         sync.RWMutex
+	validator  *jwt.Validator
 }
 
 // NewHub creates a new Hub instance
@@ -46,6 +50,18 @@ func NewHub() *Hub {
 		register:   make(chan *Client),
 		unregister: make(chan *Client),
 	}
+}
+
+// NewHubWithJWT creates a new Hub instance with JWT validation
+func NewHubWithJWT(validator *jwt.Validator) *Hub {
+	h := NewHub()
+	h.validator = validator
+	return h
+}
+
+// SetValidator sets the JWT validator for the hub
+func (h *Hub) SetValidator(validator *jwt.Validator) {
+	h.validator = validator
 }
 
 // Run starts the Hub event loop
@@ -151,8 +167,7 @@ func (h *Hub) BroadcastJSONToWorkspace(workspaceID string, v interface{}) error 
 
 // HandleWebSocket handles WebSocket connections with cookie auth (web clients)
 func (h *Hub) HandleWebSocket(c *gin.Context, workspaceID string) {
-	// TODO: validate JWT from cookie before upgrade
-	userID := c.GetString("userID")
+	userID := h.extractUserIDFromRequest(c)
 	if userID == "" {
 		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
@@ -197,8 +212,7 @@ func (h *Hub) HandleTokenAuthWebSocket(c *gin.Context, workspaceID string) {
 	}
 	conn.SetReadDeadline(time.Time{})
 
-	// TODO: validate token and extract userID
-	userID := validateTokenAndGetUser(string(tokenBytes))
+	userID := h.validateTokenAndGetUser(string(tokenBytes))
 	if userID == "" {
 		conn.WriteMessage(websocket.TextMessage, []byte(`{"error":"unauthorized"}`))
 		conn.Close()
@@ -220,8 +234,78 @@ func (h *Hub) HandleTokenAuthWebSocket(c *gin.Context, workspaceID string) {
 	go client.readPump()
 }
 
-func validateTokenAndGetUser(token string) string {
-	// TODO: implement JWT validation
+func (h *Hub) extractUserIDFromRequest(c *gin.Context) string {
+	// 1. Try to get user_id from Gin context (set by middleware)
+	if uid := c.GetString("user_id"); uid != "" {
+		return uid
+	}
+	if uid := c.GetString("userID"); uid != "" {
+		return uid
+	}
+
+	if h.validator == nil {
+		return ""
+	}
+
+	// 2. Try to get token from Authorization header
+	authHeader := c.GetHeader("Authorization")
+	if authHeader != "" {
+		parts := strings.SplitN(authHeader, " ", 2)
+		if len(parts) == 2 && strings.ToLower(parts[0]) == "bearer" {
+			claims, err := h.validator.Validate(parts[1])
+			if err == nil {
+				return claims.UserID
+			}
+		}
+	}
+
+	// 3. Try to get token from cookie
+	if cookie, err := c.Cookie("access_token"); err == nil && cookie != "" {
+		claims, err := h.validator.Validate(cookie)
+		if err == nil {
+			return claims.UserID
+		}
+	}
+	if cookie, err := c.Cookie("jwt"); err == nil && cookie != "" {
+		claims, err := h.validator.Validate(cookie)
+		if err == nil {
+			return claims.UserID
+		}
+	}
+
+	return ""
+}
+
+func (h *Hub) validateTokenAndGetUser(tokenMsg string) string {
+	if h.validator == nil {
+		return ""
+	}
+
+	// Try to parse as JSON {"token":"..."}
+	var payload struct {
+		Token string `json:"token"`
+	}
+	if err := json.Unmarshal([]byte(tokenMsg), &payload); err == nil && payload.Token != "" {
+		claims, err := h.validator.Validate(payload.Token)
+		if err == nil {
+			return claims.UserID
+		}
+	}
+
+	// Try raw token string (strip Bearer prefix if present)
+	token := strings.TrimSpace(tokenMsg)
+	if strings.HasPrefix(strings.ToLower(token), "bearer ") {
+		parts := strings.SplitN(token, " ", 2)
+		if len(parts) == 2 {
+			token = parts[1]
+		}
+	}
+
+	claims, err := h.validator.Validate(token)
+	if err == nil {
+		return claims.UserID
+	}
+
 	return ""
 }
 

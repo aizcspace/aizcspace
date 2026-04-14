@@ -17,6 +17,7 @@ import (
 	gormlogger "gorm.io/gorm/logger"
 
 	"gaas-platform/backend/internal/aizc"
+	"gaas-platform/backend/internal/auth/jwt"
 	"gaas-platform/backend/internal/realtime"
 )
 
@@ -32,8 +33,12 @@ func main() {
 		log.Fatalf("Failed to initialize database: %v", err)
 	}
 
+	// Initialize JWT validator for WebSocket auth
+	jwtSecret := []byte(getEnv("JWT_SECRET", "gaas-jwt-secret-key-2024"))
+	validator := jwt.NewValidatorWithSecret(jwtSecret)
+
 	// Initialize realtime WebSocket Hub (Multica-inspired)
-	hub := realtime.NewHub()
+	hub := realtime.NewHubWithJWT(validator)
 	go hub.Run()
 	logger.Info("WebSocket Hub started")
 
