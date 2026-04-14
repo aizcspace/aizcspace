@@ -548,6 +548,7 @@ func (fc *FederatedCoordinator) GetRoundStatus() (*TrainingRound, map[string]*Mo
 func (fc *FederatedCoordinator) Stop() {
 	close(fc.stopCh)
 	fc.isRunning = false
+	fc.aggregatorSvc.Stop()
 }
 
 // Helper functions

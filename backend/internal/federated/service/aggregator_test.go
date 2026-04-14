@@ -16,6 +16,8 @@ func TestAggregatorService_CreateAndExecuteJob(t *testing.T) {
 	config := DefaultAggregatorConfig()
 
 	svc := NewAggregatorService(modelStore, jobStore, gradientStore, config)
+	defer svc.Stop()
+	defer svc.Stop()
 
 	// 创建聚合任务
 	ctx := context.Background()
@@ -44,6 +46,7 @@ func TestAggregatorService_FedAvg(t *testing.T) {
 	config := DefaultAggregatorConfig()
 
 	svc := NewAggregatorService(modelStore, jobStore, gradientStore, config)
+	defer svc.Stop()
 	manager := tracker.NewGradientManager(gradientStore, "test-key")
 
 	ctx := context.Background()
@@ -129,6 +132,7 @@ func TestAggregatorService_PersonalizedModel(t *testing.T) {
 	config := DefaultAggregatorConfig()
 
 	svc := NewAggregatorService(modelStore, jobStore, gradientStore, config)
+	defer svc.Stop()
 
 	// 创建全局模型
 	globalModel := &GlobalModel{
@@ -181,6 +185,7 @@ func TestAggregatorService_RollbackModel(t *testing.T) {
 	config := DefaultAggregatorConfig()
 
 	svc := NewAggregatorService(modelStore, jobStore, gradientStore, config)
+	defer svc.Stop()
 
 	ctx := context.Background()
 
@@ -229,6 +234,7 @@ func TestAggregatorService_ListModels(t *testing.T) {
 	config := DefaultAggregatorConfig()
 
 	svc := NewAggregatorService(modelStore, jobStore, gradientStore, config)
+	defer svc.Stop()
 
 	ctx := context.Background()
 
@@ -271,6 +277,7 @@ func TestAggregatorService_GetAggregationStats(t *testing.T) {
 	config := DefaultAggregatorConfig()
 
 	svc := NewAggregatorService(modelStore, jobStore, gradientStore, config)
+	defer svc.Stop()
 
 	ctx := context.Background()
 

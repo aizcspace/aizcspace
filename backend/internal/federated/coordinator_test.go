@@ -22,6 +22,7 @@ func TestNewFederatedCoordinator(t *testing.T) {
 	cfg.TargetClients = 5
 
 	coordinator := NewFederatedCoordinator(cfg, modelStore, jobStore, gradientStore)
+	defer coordinator.Stop()
 
 	assert.NotNil(t, coordinator)
 	assert.Equal(t, "test-task", coordinator.TaskID)
@@ -38,6 +39,7 @@ func TestFederatedCoordinator_RegisterClient(t *testing.T) {
 	gradientStore := tracker.NewMemoryGradientStore()
 
 	coordinator := NewFederatedCoordinator(DefaultCoordinatorConfig("test-task"), modelStore, jobStore, gradientStore)
+	defer coordinator.Stop()
 
 	client := &FederatedClient{
 		ID:      "client-1",
@@ -72,6 +74,7 @@ func TestFederatedCoordinator_UnregisterClient(t *testing.T) {
 	gradientStore := tracker.NewMemoryGradientStore()
 
 	coordinator := NewFederatedCoordinator(DefaultCoordinatorConfig("test-task"), modelStore, jobStore, gradientStore)
+	defer coordinator.Stop()
 
 	client := &FederatedClient{
 		ID:      "client-1",
@@ -99,6 +102,7 @@ func TestFederatedCoordinator_UpdateClientHeartbeat(t *testing.T) {
 	gradientStore := tracker.NewMemoryGradientStore()
 
 	coordinator := NewFederatedCoordinator(DefaultCoordinatorConfig("test-task"), modelStore, jobStore, gradientStore)
+	defer coordinator.Stop()
 
 	client := &FederatedClient{
 		ID:      "client-1",
@@ -128,6 +132,7 @@ func TestFederatedCoordinator_GetActiveClients(t *testing.T) {
 	gradientStore := tracker.NewMemoryGradientStore()
 
 	coordinator := NewFederatedCoordinator(DefaultCoordinatorConfig("test-task"), modelStore, jobStore, gradientStore)
+	defer coordinator.Stop()
 
 	// 注册活跃客户端
 	activeClient := &FederatedClient{
@@ -160,6 +165,7 @@ func TestFederatedCoordinator_StartRound(t *testing.T) {
 	cfg.MinClients = 2
 
 	coordinator := NewFederatedCoordinator(cfg, modelStore, jobStore, gradientStore)
+	defer coordinator.Stop()
 
 	// 活跃客户端不足时应返回错误
 	_, err := coordinator.StartRound(context.Background())
@@ -197,6 +203,7 @@ func TestFederatedCoordinator_SubmitUpdate(t *testing.T) {
 	cfg.MinClients = 1
 
 	coordinator := NewFederatedCoordinator(cfg, modelStore, jobStore, gradientStore)
+	defer coordinator.Stop()
 
 	// 未启动轮次时提交应返回错误
 	update := &ModelUpdate{
@@ -238,6 +245,7 @@ func TestFederatedCoordinator_AggregateModels(t *testing.T) {
 	cfg.MinClients = 2
 
 	coordinator := NewFederatedCoordinator(cfg, modelStore, jobStore, gradientStore)
+	defer coordinator.Stop()
 
 	// 未启动轮次时聚合应返回错误
 	_, err := coordinator.AggregateModels(context.Background())
@@ -288,6 +296,7 @@ func TestFederatedCoordinator_GetRoundStatus(t *testing.T) {
 	gradientStore := tracker.NewMemoryGradientStore()
 
 	coordinator := NewFederatedCoordinator(DefaultCoordinatorConfig("test-task"), modelStore, jobStore, gradientStore)
+	defer coordinator.Stop()
 
 	// 无活跃轮次时应返回错误
 	_, _, err := coordinator.GetRoundStatus()

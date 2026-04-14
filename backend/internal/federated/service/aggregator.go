@@ -301,6 +301,7 @@ type AggregatorService struct {
 	// 异步更新队列
 	asyncQueue     chan *AsyncUpdate
 	asyncWorkers   int
+	stopOnce       sync.Once
 
 	// 控制变量（用于SCAFFOLD）
 	controlVars    map[string][]float64
@@ -353,6 +354,13 @@ func NewAggregatorService(
 	}
 
 	return svc
+}
+
+// Stop stops the aggregator service and its background workers
+func (s *AggregatorService) Stop() {
+	s.stopOnce.Do(func() {
+		close(s.asyncQueue)
+	})
 }
 
 // CreateAggregationJob 创建聚合任务

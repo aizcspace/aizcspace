@@ -73,6 +73,7 @@ type Config struct {
 	// External dependencies
 	VectorStore   retrieval.VectorStore
 	LLMProvider   generation.LLMProvider
+	Embedder      embed.EmbeddingProvider
 	Logger        *slog.Logger
 }
 
@@ -130,12 +131,17 @@ func NewEngine(config *Config) (*Engine, error) {
 		return nil, fmt.Errorf("LLM provider is required")
 	}
 
-	// Initialize embedding provider (using OpenAI as default)
-	embedProvider := embed.NewOpenAIEmbedder(embed.OpenAIEmbedderConfig{
-		Model:      config.EmbeddingModel,
-		Dimensions: config.EmbeddingDimensions,
-		BatchSize:  config.EmbeddingBatchSize,
-	})
+	// Initialize embedding provider
+	var embedProvider embed.EmbeddingProvider
+	if config.Embedder != nil {
+		embedProvider = config.Embedder
+	} else {
+		embedProvider = embed.NewOpenAIEmbedder(embed.OpenAIEmbedderConfig{
+			Model:      config.EmbeddingModel,
+			Dimensions: config.EmbeddingDimensions,
+			BatchSize:  config.EmbeddingBatchSize,
+		})
+	}
 
 	// Initialize embedding service with optional cache
 	var cache embed.EmbeddingCache

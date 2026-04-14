@@ -58,6 +58,49 @@ type mockLLMProvider struct {
 	response string
 }
 
+type mockEmbedder struct {
+	dimensions int
+}
+
+func (m *mockEmbedder) Embed(ctx context.Context, text string) ([]float32, error) {
+	dim := m.dimensions
+	if dim == 0 {
+		dim = 3
+	}
+	vec := make([]float32, dim)
+	for i := range vec {
+		vec[i] = 0.1
+	}
+	return vec, nil
+}
+
+func (m *mockEmbedder) EmbedBatch(ctx context.Context, texts []string) ([][]float32, error) {
+	dim := m.dimensions
+	if dim == 0 {
+		dim = 3
+	}
+	results := make([][]float32, len(texts))
+	for i := range texts {
+		vec := make([]float32, dim)
+		for j := range vec {
+			vec[j] = 0.1
+		}
+		results[i] = vec
+	}
+	return results, nil
+}
+
+func (m *mockEmbedder) Dimensions() int {
+	if m.dimensions == 0 {
+		return 3
+	}
+	return m.dimensions
+}
+
+func (m *mockEmbedder) Model() string {
+	return "mock-embedding"
+}
+
 func (m *mockLLMProvider) Complete(ctx context.Context, messages []generation.Message, config *generation.GenerationConfig) (*generation.CompletionResponse, error) {
 	return &generation.CompletionResponse{
 		Content:      m.response,
@@ -120,6 +163,7 @@ func TestNewEngine(t *testing.T) {
 	config := &Config{
 		EmbeddingModel:      "text-embedding-3-small",
 		EmbeddingDimensions: 1536,
+		Embedder:            &mockEmbedder{dimensions: 1536},
 		VectorStore:         newMockVectorStore(),
 		LLMProvider:         &mockLLMProvider{response: "Test response"},
 		EnableMetrics:       false,
@@ -245,6 +289,7 @@ func TestEngineIngest(t *testing.T) {
 	config := &Config{
 		EmbeddingModel:      "text-embedding-3-small",
 		EmbeddingDimensions: 1536,
+		Embedder:            &mockEmbedder{dimensions: 1536},
 		VectorStore:         newMockVectorStore(),
 		LLMProvider:         &mockLLMProvider{response: "Test response"},
 		EnableMetrics:       true,
@@ -294,6 +339,7 @@ func TestEngineSearch(t *testing.T) {
 	config := &Config{
 		EmbeddingModel:      "text-embedding-3-small",
 		EmbeddingDimensions: 3, // Small dimension for testing
+		Embedder:            &mockEmbedder{dimensions: 3},
 		VectorStore:         store,
 		LLMProvider:         &mockLLMProvider{response: "Test response"},
 		EnableMetrics:       false,
@@ -327,6 +373,7 @@ func TestEngineClosed(t *testing.T) {
 	config := &Config{
 		EmbeddingModel:      "text-embedding-3-small",
 		EmbeddingDimensions: 1536,
+		Embedder:            &mockEmbedder{dimensions: 1536},
 		VectorStore:         newMockVectorStore(),
 		LLMProvider:         &mockLLMProvider{},
 		EnableMetrics:       false,
