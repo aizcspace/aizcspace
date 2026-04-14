@@ -188,6 +188,21 @@ func (c *TaobaoConnector) PushProduct(product *sync.Product) error {
 	return nil
 }
 
+// UpdateProduct 更新商品 (stub)
+func (c *TaobaoConnector) UpdateProduct(productID string, product *sync.Product) error {
+	return fmt.Errorf("not implemented: Taobao product update requires full item schema via taobao.item.update")
+}
+
+// DeleteProduct 删除商品 (stub)
+func (c *TaobaoConnector) DeleteProduct(productID string) error {
+	return fmt.Errorf("not implemented: Taobao product deletion not supported via TOP API")
+}
+
+// FetchInventory 获取SKU库存 (stub)
+func (c *TaobaoConnector) FetchInventory(sku string) (*sync.Inventory, error) {
+	return nil, fmt.Errorf("not implemented: Taobao inventory fetch requires num_iid mapping for SKU %s", sku)
+}
+
 // UpdateInventory 更新SKU库存
 func (c *TaobaoConnector) UpdateInventory(sku string, quantity int) error {
 	// Taobao inventory update requires num_iid and sku_id mapping

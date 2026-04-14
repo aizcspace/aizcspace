@@ -37,6 +37,32 @@ func (c *ShopifyConnector) GetPlatformName() string {
 	return "shopify"
 }
 
+// Connect initializes the connector with credentials
+func (c *ShopifyConnector) Connect(credentials map[string]string) error {
+	c.apiKey = credentials["api_key"]
+	c.apiSecret = credentials["api_secret"]
+	shopName := credentials["shop_name"]
+	if shopName != "" {
+		c.baseURL = "https://" + shopName + ".myshopify.com"
+	}
+	if c.baseURL == "" {
+		return fmt.Errorf("shopify connector requires shop_name")
+	}
+	return nil
+}
+
+// Disconnect clears the session
+func (c *ShopifyConnector) Disconnect() error {
+	c.apiKey = ""
+	c.apiSecret = ""
+	return nil
+}
+
+// TestConnection verifies the connector is configured
+func (c *ShopifyConnector) TestConnection() bool {
+	return c.apiKey != "" && c.baseURL != ""
+}
+
 // FetchProducts fetches products from Shopify
 func (c *ShopifyConnector) FetchProducts(page, pageSize int) (*sync.ProductList, error) {
 	if pageSize <= 0 {
@@ -113,8 +139,12 @@ func (c *ShopifyConnector) DeleteProduct(productID string) error {
 	return c.doRequest(context.Background(), http.MethodDelete, u, nil, nil)
 }
 
-// FetchOrders fetches orders
-func (c *ShopifyConnector) FetchOrders(page, pageSize int) (*sync.OrderList, error) {
+// FetchOrders fetches orders (implements sync.PlatformCollector)
+func (c *ShopifyConnector) FetchOrders(status string, since time.Time) (*sync.OrderList, error) {
+	return c.fetchOrdersWithPagination(1, 250)
+}
+
+func (c *ShopifyConnector) fetchOrdersWithPagination(page, pageSize int) (*sync.OrderList, error) {
 	if pageSize <= 0 {
 		pageSize = 50
 	}
@@ -431,4 +461,37 @@ func (c *ShopifyConnector) toSyncOrder(o shopifyOrder) *sync.Order {
 		ShippingAddress:   addr,
 		CreatedAt:         o.CreatedAt,
 	}
+}
+
+// FetchOrderDetail fetches a single order by ID
+func (c *ShopifyConnector) FetchOrderDetail(orderID string) (*sync.Order, error) {
+	u := fmt.Sprintf("%s/admin/api/2024-01/orders/%s.json", c.baseURL, orderID)
+	var result struct {
+		Order shopifyOrder `json:"order"`
+	}
+	if err := c.doRequest(context.Background(), http.MethodGet, u, nil, &result); err != nil {
+		return nil, err
+	}
+	return c.toSyncOrder(result.Order), nil
+}
+
+// FetchReviews returns an empty list (Shopify does not expose reviews via Admin API)
+func (c *ShopifyConnector) FetchReviews(productID string) (*sync.ReviewList, error) {
+	return &sync.ReviewList{Items: []*sync.Review{}, HasMore: false}, nil
+}
+
+// RegisterWebhooks registers Shopify webhooks
+func (c *ShopifyConnector) RegisterWebhooks() error {
+	return fmt.Errorf("not implemented: Shopify webhook registration requires topic definitions")
+}
+
+// HandleWebhook processes a Shopify webhook payload
+func (c *ShopifyConnector) HandleWebhook(event []byte) error {
+	var payload struct {
+		Topic string `json:"topic"`
+	}
+	if err := json.Unmarshal(event, &payload); err != nil {
+		return fmt.Errorf("invalid webhook payload: %w", err)
+	}
+	return nil
 }

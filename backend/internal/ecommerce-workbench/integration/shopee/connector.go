@@ -71,6 +71,18 @@ func (c *ShopeeConnector) FetchOrderDetail(orderID string) (*sync.Order, error) 
 	return nil, fmt.Errorf("not implemented")
 }
 
+func (c *ShopeeConnector) UpdateProduct(productID string, product *sync.Product) error {
+	return fmt.Errorf("not implemented: Shopee product update")
+}
+
+func (c *ShopeeConnector) DeleteProduct(productID string) error {
+	return fmt.Errorf("not implemented: Shopee product deletion")
+}
+
+func (c *ShopeeConnector) FetchInventory(sku string) (*sync.Inventory, error) {
+	return nil, fmt.Errorf("not implemented: Shopee inventory fetch")
+}
+
 func (c *ShopeeConnector) UpdateOrderStatus(orderID string, status string) error {
 	return fmt.Errorf("not implemented")
 }

@@ -2,9 +2,16 @@ package api
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
 	"net/http"
+	"net/mail"
+	"net/url"
+	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"gaas-platform/backend/internal/admin/types"
@@ -982,19 +989,19 @@ func (h *Handler) hAuditSessions(c *gin.Context) {
 // ===== Security stubs =====
 
 func hStubWafRules(c *gin.Context) {
-	c.JSON(http.StatusOK, []interface{}{})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "WAF rules management is not implemented"})
 }
 
 func hStubCreateWafRule(c *gin.Context) {
-	c.JSON(http.StatusCreated, gin.H{"id": "waf_" + randID(), "ok": true})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "WAF rule creation is not implemented"})
 }
 
 func hStubUpdateWafRule(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"ok": true})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "WAF rule update is not implemented"})
 }
 
 func hStubDeleteWafRule(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"ok": true})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "WAF rule deletion is not implemented"})
 }
 
 // ===== Security - Real Data =====
@@ -1277,35 +1284,35 @@ func hStubSecretTypes(c *gin.Context) {
 // ===== Billing stubs =====
 
 func hStubPricing(c *gin.Context) {
-	c.JSON(http.StatusOK, []interface{}{})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "pricing management is not implemented"})
 }
 
 func hStubCreatePricing(c *gin.Context) {
-	c.JSON(http.StatusCreated, gin.H{"id": "price_" + randID(), "ok": true})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "pricing creation is not implemented"})
 }
 
 func hStubUpdatePricing(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"ok": true})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "pricing update is not implemented"})
 }
 
 func hStubPricingVersions(c *gin.Context) {
-	c.JSON(http.StatusOK, []interface{}{})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "pricing versions are not implemented"})
 }
 
 func hStubCreatePricingVersion(c *gin.Context) {
-	c.JSON(http.StatusCreated, gin.H{"id": "ver_" + randID(), "ok": true})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "pricing version creation is not implemented"})
 }
 
 func hStubTransactions(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"items": []interface{}{}, "total": 0})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "transaction listing is not implemented"})
 }
 
 func hStubBillingWallets(c *gin.Context) {
-	c.JSON(http.StatusOK, []interface{}{})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "billing wallet listing is not implemented"})
 }
 
 func hStubWalletBalance(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"address": c.Query("address"), "balance": 0})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "wallet balance lookup is not implemented"})
 }
 
 // ===== Billing - Real Data =====
@@ -2397,85 +2404,85 @@ func (h *Handler) hTestConnections(c *gin.Context) {
 // ===== Gateway stubs =====
 
 func hStubGatewayStatus(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"status": "healthy", "uptime": 3600})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "gateway status is not implemented"})
 }
 
 func hStubGatewayConfig(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"routes": []interface{}{}})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "gateway config is not implemented"})
 }
 
 func hStubGatewayTest(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"reachable": true, "latency_ms": 10})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "gateway test is not implemented"})
 }
 
 func hStubGatewayMetrics(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"requests_per_second": 0, "error_rate": 0})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "gateway metrics are not implemented"})
 }
 
 // ===== Talent stubs =====
 
 func hStubTalentCandidates(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"items": []interface{}{}, "total": 0})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "talent candidates are not implemented"})
 }
 
 func hStubTalentJobs(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"items": []interface{}{}, "total": 0})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "talent jobs are not implemented"})
 }
 
 func hStubTalentApplications(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"items": []interface{}{}, "total": 0})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "talent applications are not implemented"})
 }
 
 // ===== AIZC stubs =====
 
 func hStubAizcDatasets(c *gin.Context) {
-	c.JSON(http.StatusOK, []interface{}{})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "AIZC datasets are not implemented"})
 }
 
 func hStubAizcCreateDataset(c *gin.Context) {
-	c.JSON(http.StatusCreated, gin.H{"id": "ds_" + randID(), "ok": true})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "AIZC dataset creation is not implemented"})
 }
 
 func hStubAizcIndexes(c *gin.Context) {
-	c.JSON(http.StatusOK, []interface{}{})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "AIZC indexes are not implemented"})
 }
 
 func hStubAizcRebuildIndex(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"ok": true})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "AIZC index rebuild is not implemented"})
 }
 
 func hStubAizcJobs(c *gin.Context) {
-	c.JSON(http.StatusOK, []interface{}{})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "AIZC jobs are not implemented"})
 }
 
 func hStubAizcStartJob(c *gin.Context) {
-	c.JSON(http.StatusCreated, gin.H{"id": "job_" + randID(), "ok": true})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "AIZC job start is not implemented"})
 }
 
 // ===== External API stubs =====
 
 func hStubExternalConnectors(c *gin.Context) {
-	c.JSON(http.StatusOK, []interface{}{})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "external connectors are not implemented"})
 }
 
 func hStubExternalCreateConnector(c *gin.Context) {
-	c.JSON(http.StatusCreated, gin.H{"id": "conn_" + randID(), "ok": true})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "external connector creation is not implemented"})
 }
 
 func hStubExternalSecrets(c *gin.Context) {
-	c.JSON(http.StatusOK, []interface{}{})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "external secrets are not implemented"})
 }
 
 func hStubExternalRoutes(c *gin.Context) {
-	c.JSON(http.StatusOK, []interface{}{})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "external routes are not implemented"})
 }
 
 func hStubExternalLogs(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"items": []interface{}{}, "total": 0})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "external logs are not implemented"})
 }
 
 func hStubExternalHealth(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"status": "healthy"})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": "external health check is not implemented"})
 }
 
 // ===== MCP Market - Real Data =====
@@ -3030,23 +3037,117 @@ func (h *Handler) hBatchDeleteResources(c *gin.Context) {
 // ===== Utils stubs =====
 
 func hStubGenerateToken(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"token": "tk_" + randID()})
+	length, _ := strconv.Atoi(c.DefaultQuery("length", "32"))
+	if length < 8 {
+		length = 8
+	}
+	if length > 128 {
+		length = 128
+	}
+	b := make([]byte, length)
+	if _, err := rand.Read(b); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to generate token"})
+		return
+	}
+	token := base64.URLEncoding.EncodeToString(b)[:length]
+	c.JSON(http.StatusOK, gin.H{"token": token, "length": length})
 }
 
 func hStubValidate(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"valid": true})
+	var req struct {
+		Type  string `json:"type" binding:"required"` // email, url, regex
+		Value string `json:"value" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	valid := false
+	var validationErr string
+
+	switch req.Type {
+	case "email":
+		if _, err := mail.ParseAddress(req.Value); err == nil {
+			valid = true
+		} else {
+			validationErr = err.Error()
+		}
+	case "url":
+		if u, err := url.Parse(req.Value); err == nil && u.Scheme != "" && u.Host != "" {
+			valid = true
+		} else {
+			validationErr = "invalid URL"
+		}
+	case "regex":
+		if _, err := regexp.Compile(req.Value); err == nil {
+			valid = true
+		} else {
+			validationErr = err.Error()
+		}
+	default:
+		c.JSON(http.StatusBadRequest, gin.H{"error": "unsupported validation type: " + req.Type})
+		return
+	}
+
+	if valid {
+		c.JSON(http.StatusOK, gin.H{"valid": true, "type": req.Type})
+	} else {
+		c.JSON(http.StatusOK, gin.H{"valid": false, "type": req.Type, "error": validationErr})
+	}
 }
 
 func hStubHash(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"hash": "0x" + randID()})
+	var req struct {
+		Algorithm string `json:"algorithm" binding:"required"` // sha256
+		Value     string `json:"value" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	switch strings.ToLower(req.Algorithm) {
+	case "sha256":
+		h := sha256.Sum256([]byte(req.Value))
+		c.JSON(http.StatusOK, gin.H{"hash": hex.EncodeToString(h[:]), "algorithm": "sha256"})
+	default:
+		c.JSON(http.StatusBadRequest, gin.H{"error": "unsupported algorithm: " + req.Algorithm})
+	}
 }
 
 func hStubFormatJSON(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"formatted": "{}"})
+	var req struct {
+		JSON string `json:"json" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	var data interface{}
+	if err := json.Unmarshal([]byte(req.JSON), &data); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid JSON: " + err.Error()})
+		return
+	}
+
+	formatted, err := json.MarshalIndent(data, "", "  ")
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to format JSON"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"formatted": string(formatted)})
 }
 
 func hStubTime(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"utc": time.Now().UTC(), "local": time.Now()})
+	now := time.Now()
+	c.JSON(http.StatusOK, gin.H{
+		"utc":         now.UTC(),
+		"local":       now,
+		"unix":        now.Unix(),
+		"unix_millis": now.UnixMilli(),
+		"timezone":    now.Location().String(),
+	})
 }
 
 // ===== Search - Real Data =====
@@ -3520,7 +3621,12 @@ func (h *Handler) hCacheClear(c *gin.Context) {
 // ===== Debug stub =====
 
 func hStubDebug(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"debug": true, "time": time.Now()})
+	c.JSON(http.StatusOK, gin.H{
+		"debug":      true,
+		"time":       time.Now(),
+		"go_version": "1.25",
+		"headers":    c.Request.Header,
+	})
 }
 
 func randID() string {
@@ -3804,27 +3910,23 @@ func (h *Handler) hExternalCreateConnector(c *gin.Context) {
 }
 
 func (h *Handler) hExternalSecrets(c *gin.Context) {
-    c.JSON(200, gin.H{"secrets": []interface{}{}})
+    c.JSON(http.StatusNotImplemented, gin.H{"error": "external secrets are not implemented"})
 }
 
 func (h *Handler) hExternalRoutes(c *gin.Context) {
-    c.JSON(200, gin.H{"routes": []interface{}{}})
+    c.JSON(http.StatusNotImplemented, gin.H{"error": "external routes are not implemented"})
 }
 
 func (h *Handler) hExternalLogs(c *gin.Context) {
-    c.JSON(200, gin.H{"logs": []interface{}{}, "pagination": gin.H{"page": 1, "limit": 20, "total": 0}})
+    c.JSON(http.StatusNotImplemented, gin.H{"error": "external logs are not implemented"})
 }
 
 func (h *Handler) hExternalHealth(c *gin.Context) {
-    c.JSON(200, gin.H{"status": "healthy", "checks": []interface{}{}})
+    c.JSON(http.StatusNotImplemented, gin.H{"error": "external health checks are not implemented"})
 }
+
 func (h *Handler) hRisks(c *gin.Context) {
-    risks := []gin.H{
-        {"id": "risk_1", "name": "SQL Injection", "level": "high", "count": 5},
-        {"id": "risk_2", "name": "XSS Attack", "level": "medium", "count": 3},
-        {"id": "risk_3", "name": "Rate Limit", "level": "low", "count": 12},
-    }
-    c.JSON(200, gin.H{"risks": risks})
+    c.JSON(http.StatusNotImplemented, gin.H{"error": "risk assessment is not implemented"})
 }
 
 func (h *Handler) hRuleTypes(c *gin.Context) {

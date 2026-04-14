@@ -114,6 +114,21 @@ func (c *AmazonConnector) FetchOrders(status string, since time.Time) (*sync.Ord
 	}, nil
 }
 
+// UpdateProduct 更新商品 (stub)
+func (c *AmazonConnector) UpdateProduct(productID string, product *sync.Product) error {
+	return fmt.Errorf("not implemented: Amazon product update requires SP-API Listings Feed")
+}
+
+// DeleteProduct 删除商品 (stub)
+func (c *AmazonConnector) DeleteProduct(productID string) error {
+	return fmt.Errorf("not implemented: Amazon product deletion requires SP-API Feed")
+}
+
+// FetchInventory 获取库存 (stub)
+func (c *AmazonConnector) FetchInventory(sku string) (*sync.Inventory, error) {
+	return nil, fmt.Errorf("not implemented: Amazon inventory fetch requires SP-API FBA Inventory")
+}
+
 // FetchOrderDetail 获取订单详情
 func (c *AmazonConnector) FetchOrderDetail(orderID string) (*sync.Order, error) {
 	order, err := c.getOrder(orderID)

@@ -70,6 +70,18 @@ func (c *TiktokConnector) FetchOrderDetail(orderID string) (*sync.Order, error) 
 	return nil, fmt.Errorf("not implemented")
 }
 
+func (c *TiktokConnector) UpdateProduct(productID string, product *sync.Product) error {
+	return fmt.Errorf("not implemented: TikTok product update")
+}
+
+func (c *TiktokConnector) DeleteProduct(productID string) error {
+	return fmt.Errorf("not implemented: TikTok product deletion")
+}
+
+func (c *TiktokConnector) FetchInventory(sku string) (*sync.Inventory, error) {
+	return nil, fmt.Errorf("not implemented: TikTok inventory fetch")
+}
+
 func (c *TiktokConnector) UpdateOrderStatus(orderID string, status string) error {
 	return fmt.Errorf("not implemented")
 }
