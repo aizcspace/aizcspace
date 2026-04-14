@@ -395,33 +395,61 @@ func (r *modelRouter) executeCall(ctx context.Context, req *models.ModelCallRequ
 	return r.executeDirectCall(ctx, req, result)
 }
 
-// executeDirectCall executes a direct call to the model
+// executeDirectCall executes a direct call to the model via Bifrost
 func (r *modelRouter) executeDirectCall(ctx context.Context, req *models.ModelCallRequest, result *RouteResult) (*models.ModelCallResponse, error) {
-	// TODO: Implement actual model calling logic here
-	// This would call OpenAI, Anthropic, or other providers based on the model
+	start := time.Now()
+
+	// Map messages to Bifrost format
+	messages := make([]bifrost.ChatMessage, 0, len(req.Messages))
+	for _, msg := range req.Messages {
+		messages = append(messages, bifrost.ChatMessage{
+			Role:    msg.Role,
+			Content: msg.Content,
+		})
+	}
+
+	bifrostReq := &bifrost.ChatCompletionRequest{
+		Model:       result.Model.Name,
+		Messages:    messages,
+		MaxTokens:   req.MaxTokens,
+		Temperature: req.Temperature,
+		TopP:        req.TopP,
+		Stream:      req.Stream,
+		User:        result.OwnerID,
+	}
+
+	bifrostResp, err := r.bifrostClient.CreateChatCompletion(ctx, bifrostReq)
+	if err != nil {
+		return nil, fmt.Errorf("bifrost call failed: %w", err)
+	}
+
+	// Map Bifrost response to model market response
+	choices := make([]models.Choice, 0, len(bifrostResp.Choices))
+	for _, c := range bifrostResp.Choices {
+		choices = append(choices, models.Choice{
+			Index: c.Index,
+			Message: models.Message{
+				Role:    c.Message.Role,
+				Content: c.Message.Content,
+			},
+			FinishReason: c.FinishReason,
+		})
+	}
 
 	response := &models.ModelCallResponse{
-		ID:         uuid.New().String(),
-		Model:      result.Model.Name,
-		Provider:   result.Model.Provider,
-		CreatedAt:  time.Now().Unix(),
-		Choices: []models.Choice{
-			{
-				Index: 0,
-				Message: models.Message{
-					Role:    "assistant",
-					Content: "This is a placeholder response. Implement actual provider calls.",
-				},
-				FinishReason: "stop",
-			},
-		},
+		ID:            bifrostResp.ID,
+		Model:         result.Model.Name,
+		Provider:      result.Model.Provider,
+		CreatedAt:     bifrostResp.Created,
+		Choices:       choices,
 		Usage: models.Usage{
-			PromptTokens:     estimateTokens(req.Messages),
-			CompletionTokens: estimateOutputTokens(req.MaxTokens),
-			TotalTokens:      estimateTokens(req.Messages) + estimateOutputTokens(req.MaxTokens),
+			PromptTokens:     bifrostResp.Usage.PromptTokens,
+			CompletionTokens: bifrostResp.Usage.CompletionTokens,
+			TotalTokens:      bifrostResp.Usage.TotalTokens,
 		},
+		LatencyMs:     int(time.Since(start).Milliseconds()),
 		RoutingSource: string(result.Source),
-		ActualModel:   result.Model.Name,
+		ActualModel:   bifrostResp.Model,
 	}
 
 	return response, nil
@@ -451,8 +479,9 @@ func (r *modelRouter) recordUsage(ctx context.Context, result *RouteResult, call
 		record.TotalCost = result.Model.PricePerCall
 	}
 
-	// We would call the usage repository to save
-	// s.usageRepo.Create(ctx, record)
+	if err := r.usageRepo.Create(ctx, record); err != nil {
+		r.logger.Warn("failed to record usage", "error", err)
+	}
 
 	r.logger.Debug("usage recorded",
 		"model_id", result.Model.ID,

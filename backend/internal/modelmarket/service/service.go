@@ -3,11 +3,14 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
 	"time"
 
+	"gaas-platform/backend/internal/gateway/bifrost"
 	"gaas-platform/backend/internal/modelmarket/models"
 	"gaas-platform/backend/internal/modelmarket/repository"
 	"github.com/google/uuid"
@@ -36,6 +39,7 @@ type ModelService interface {
 	// Model calling
 	CallModel(ctx context.Context, req *models.ModelCallRequest, callerID string) (*models.ModelCallResponse, error)
 	EstimateCost(ctx context.Context, modelName string, inputTokens, outputTokens int) (*models.CostEstimate, error)
+	SyncFromBifrost(ctx context.Context) (int, error)
 
 	// Sharing
 	ShareModel(ctx context.Context, modelID string, config *models.ShareConfig) error
@@ -55,6 +59,10 @@ type ModelService interface {
 	ListMinerSubmissions(ctx context.Context, status string, page, pageSize int) ([]*models.MinerModelSubmission, int64, error)
 	ApproveMinerModel(ctx context.Context, submissionID string, adminID string) error
 	RejectMinerModel(ctx context.Context, submissionID string, adminID string, reason string) error
+
+	// Dependencies injection (for resolving circular dependencies)
+	SetRouter(r Router)
+	SetBifrostClient(c *bifrost.Client)
 }
 
 // RegisterModelRequest represents model registration request
@@ -105,12 +113,24 @@ type AddAPIKeyRequest struct {
 
 // modelService implements ModelService
 type modelService struct {
-	modelRepo    repository.ModelRepository
-	apiKeyRepo   repository.UserAPIKeyRepository
-	usageRepo    repository.UsageRepository
-	priceRepo    repository.PriceTierRepository
-	billingSvc   BillingService
-	logger       *slog.Logger
+	modelRepo     repository.ModelRepository
+	apiKeyRepo    repository.UserAPIKeyRepository
+	usageRepo     repository.UsageRepository
+	priceRepo     repository.PriceTierRepository
+	billingSvc    BillingService
+	router        Router
+	bifrostClient *bifrost.Client
+	logger        *slog.Logger
+}
+
+// SetRouter sets the router for model calling
+func (s *modelService) SetRouter(r Router) {
+	s.router = r
+}
+
+// SetBifrostClient sets the Bifrost client for syncing models
+func (s *modelService) SetBifrostClient(c *bifrost.Client) {
+	s.bifrostClient = c
 }
 
 // BillingService defines billing operations interface
@@ -429,19 +449,18 @@ func (s *modelService) ListAPIKeys(ctx context.Context, userID string) ([]*model
 	return s.apiKeyRepo.GetByUserID(ctx, userID)
 }
 
-// CallModel calls a model (placeholder - actual implementation is in router)
+// CallModel calls a model via the router
 func (s *modelService) CallModel(ctx context.Context, req *models.ModelCallRequest, callerID string) (*models.ModelCallResponse, error) {
-	// This is a placeholder - actual routing is handled by the Router
-	return nil, ErrInvalidRequest
+	if s.router == nil {
+		return nil, fmt.Errorf("router not initialized")
+	}
+	return s.router.RouteAndCall(ctx, req, callerID)
 }
 
-// hashAPIKey hashes an API key (placeholder - use proper crypto in production)
+// hashAPIKey hashes an API key using SHA-256
 func hashAPIKey(key string) string {
-	// TODO: Implement proper key hashing (e.g., bcrypt, SHA-256 with salt)
-	if len(key) > 8 {
-		return fmt.Sprintf("hash_%s", key[:8])
-	}
-	return fmt.Sprintf("hash_%s", key)
+	h := sha256.Sum256([]byte(key))
+	return hex.EncodeToString(h[:])
 }
 
 func min(a, b int) int {
@@ -449,6 +468,68 @@ func min(a, b int) int {
 		return a
 	}
 	return b
+}
+
+// SyncFromBifrost syncs available models from Bifrost gateway
+func (s *modelService) SyncFromBifrost(ctx context.Context) (int, error) {
+	if s.bifrostClient == nil {
+		return 0, fmt.Errorf("bifrost client not initialized")
+	}
+
+	resp, err := s.bifrostClient.ListModels(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("failed to list models from bifrost: %w", err)
+	}
+
+	var synced int
+	for _, m := range resp.Data {
+		provider := models.ModelProvider(m.OwnedBy)
+		if provider == "" {
+			provider = models.ProviderOpenAI
+		}
+
+		// Check if model already exists
+		existing, err := s.modelRepo.GetModelByName(ctx, m.ID, provider)
+		if err != nil {
+			s.logger.Warn("failed to check existing model", "model", m.ID, "error", err)
+			continue
+		}
+
+		caps := make(models.JSONB)
+		caps["text-generation"] = true
+
+		model := &models.AIModel{
+			Name:          m.ID,
+			Provider:      provider,
+			Ownership:     models.OwnershipPlatform,
+			DisplayName:   m.ID,
+			Status:        models.StatusOnline,
+			Visibility:    models.VisibilityPublic,
+			Capabilities:  caps,
+			PricePerToken: 0,
+			PricePerCall:  0,
+		}
+
+		if existing != nil {
+			model.ID = existing.ID
+			model.CreatedAt = existing.CreatedAt
+			if err := s.modelRepo.UpdateModel(ctx, model); err != nil {
+				s.logger.Warn("failed to update model from bifrost", "model", m.ID, "error", err)
+				continue
+			}
+		} else {
+			model.ID = uuid.New().String()
+			model.CreatedAt = time.Now()
+			if err := s.modelRepo.CreateModel(ctx, model); err != nil {
+				s.logger.Warn("failed to create model from bifrost", "model", m.ID, "error", err)
+				continue
+			}
+		}
+		synced++
+	}
+
+	s.logger.Info("bifrost sync completed", "synced", synced, "total_from_bifrost", len(resp.Data))
+	return synced, nil
 }
 
 // CreateModel creates a model directly (for admin use)

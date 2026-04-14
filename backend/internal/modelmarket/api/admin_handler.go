@@ -662,15 +662,17 @@ func (h *AdminHandler) AdminSyncFromBifrost(c *gin.Context) {
 		return
 	}
 
-	// This would call Bifrost API to get available models
-	// and sync them to the database
-	// For now, return placeholder
+	synced, err := h.modelSvc.SyncFromBifrost(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{
-		"code": 0,
-		"message": "sync initiated",
+		"code":    0,
+		"message": "sync completed",
 		"data": gin.H{
-			"synced": 0,
-			"note":   "Bifrost sync not yet implemented",
+			"synced": synced,
 		},
 	})
 }

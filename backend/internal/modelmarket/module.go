@@ -4,6 +4,7 @@ package modelmarket
 import (
 	"log/slog"
 
+	"gaas-platform/backend/internal/gateway/bifrost"
 	"gaas-platform/backend/internal/modelmarket/api"
 	"gaas-platform/backend/internal/modelmarket/models"
 	"gaas-platform/backend/internal/modelmarket/repository"
@@ -53,6 +54,9 @@ func NewModule(db *gorm.DB, logger *slog.Logger) *Module {
 	// Create billing service
 	billingSvc := service.NewAITBillingService(aitAccountRepo, aitTxRepo, earningRepo, logger)
 
+	// Create Bifrost client
+	bifrostClient := bifrost.DefaultClient()
+
 	// Create services
 	modelSvc := service.NewModelService(
 		modelRepo,
@@ -66,10 +70,16 @@ func NewModule(db *gorm.DB, logger *slog.Logger) *Module {
 	router := service.NewRouter(
 		modelRepo,
 		apiKeyRepo,
+		usageRepo,
 		modelSvc,
 		billingSvc,
+		bifrostClient,
 		logger,
 	)
+
+	// Resolve circular dependency
+	modelSvc.SetRouter(router)
+	modelSvc.SetBifrostClient(bifrostClient)
 
 	// Create handler
 	handler := api.NewHandler(modelSvc, router)
