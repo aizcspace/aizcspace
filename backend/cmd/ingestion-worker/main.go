@@ -47,7 +47,7 @@ type ProcessingResult struct {
 type IngestionWorker struct {
 	id              string
 	parserRegistry  *ragingestion.ParserRegistry
-	embeddingSvc    *knowledgeservice.SimpleEmbeddingService
+	embeddingSvc    knowledgeservice.EmbeddingService
 	weaviateClient  *knowledgeservice.WeaviateClient
 	minioClient     *MinioClient
 	workflowClient  *WorkflowClient

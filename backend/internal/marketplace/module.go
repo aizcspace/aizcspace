@@ -3,6 +3,8 @@ package marketplace
 
 import (
 	"gaas-platform/backend/internal/marketplace/api"
+	"gaas-platform/backend/internal/marketplace/blockchain"
+	"gaas-platform/backend/internal/marketplace/config"
 	"gaas-platform/backend/internal/marketplace/marketdata"
 	"gaas-platform/backend/internal/marketplace/models"
 	"gaas-platform/backend/internal/marketplace/repository"
@@ -46,8 +48,18 @@ func NewModule(db *gorm.DB) *Module {
 	securityService := services.NewSecurityService(securityReportRepo, resourceRepo, services.NewDefaultScanner())
 	transactionService := services.NewTransactionService(transactionRepo)
 
-	// Create stub payment service (database-backed, skips blockchain transfers)
-	paymentService := services.NewStubPaymentService(resourceRepo, userPurchaseRepo, transactionRepo)
+	// Create real payment service with blockchain integration
+	userRepo := repository.NewUserRepository(db)
+	aptosClient := blockchain.NewAptosClient(&config.DefaultPaymentConfig().AptosConfig)
+	paymentService := services.NewPaymentService(
+		config.DefaultPaymentConfig(),
+		aptosClient,
+		resourceRepo,
+		userRepo,
+		userPurchaseRepo,
+		transactionRepo,
+		nil, // payoutRepo optional for now
+	)
 
 	// Create handler
 	handler := api.NewHandler(

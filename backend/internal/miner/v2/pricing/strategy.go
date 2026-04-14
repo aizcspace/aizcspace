@@ -112,6 +112,11 @@ func (e *Engine) CalculatePrice(ctx context.Context, model string, tokens int64)
 	return cost, nil
 }
 
+// GetPrice returns the official price for a model (satisfies reward.OracleService).
+func (e *Engine) GetPrice(model string) (float64, error) {
+	return getOfficialPrice(model), nil
+}
+
 // getOfficialPrice returns the official price for a model (placeholder)
 func getOfficialPrice(model string) float64 {
 	// These should come from an oracle

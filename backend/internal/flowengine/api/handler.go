@@ -2,6 +2,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -18,15 +19,15 @@ type Handler struct {
 
 // WorkflowEngine interface for workflow operations
 type WorkflowEngine interface {
-	RegisterDefinition(ctx interface{}, def interface{}) error
-	GetDefinition(ctx interface{}, id string) (interface{}, error)
-	ListDefinitions(ctx interface{}) ([]interface{}, error)
-	StartWorkflow(ctx interface{}, definitionID string, variables map[string]interface{}, triggeredBy string) (interface{}, error)
-	GetInstance(ctx interface{}, id string) (interface{}, error)
-	ListInstances(ctx interface{}, filter interface{}) ([]interface{}, error)
-	CancelInstance(ctx interface{}, id string) error
-	PauseInstance(ctx interface{}, id string) error
-	ResumeInstance(ctx interface{}, id string) error
+	RegisterDefinition(ctx context.Context, def interface{}) error
+	GetDefinition(ctx context.Context, id string) (interface{}, error)
+	ListDefinitions(ctx context.Context) ([]interface{}, error)
+	StartWorkflow(ctx context.Context, definitionID string, variables map[string]interface{}, triggeredBy string) (interface{}, error)
+	GetInstance(ctx context.Context, id string) (interface{}, error)
+	ListInstances(ctx context.Context, filter interface{}) ([]interface{}, error)
+	CancelInstance(ctx context.Context, id string) error
+	PauseInstance(ctx context.Context, id string) error
+	ResumeInstance(ctx context.Context, id string) error
 }
 
 // Scheduler interface for task scheduling

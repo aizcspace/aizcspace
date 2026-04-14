@@ -14,6 +14,8 @@ import (
 	"gaas-platform/backend/internal/miner/v2/registry"
 	"gaas-platform/backend/internal/miner/v2/reward"
 	"gaas-platform/backend/internal/miner/v2/router"
+	tokenRepository "gaas-platform/backend/internal/token/repository"
+	tokenService "gaas-platform/backend/internal/token/service"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -69,8 +71,12 @@ func NewModule(cfg *Config) (*Module, error) {
 		return nil, err
 	}
 
-	// Initialize reward service with stubs (replace with real token/oracle when available)
-	rewardService := reward.NewService(cfg.DB, reward.NewStubTokenService(), reward.NewStubOracleService())
+	// Initialize real token service and adapter
+	tokenRepo := tokenRepository.NewGormTokenRepository(cfg.DB)
+	ts := tokenService.NewTokenService(tokenRepo, cfg.Logger)
+
+	// Initialize reward service with real token adapter and pricing engine as oracle
+	rewardService := reward.NewService(cfg.DB, reward.NewTokenAdapter(ts), pricingEngine)
 
 	// Initialize router
 	r, err := router.NewRouter(&cfg.RouterConfig, accountManager, proxyPool, cfg.Logger)
