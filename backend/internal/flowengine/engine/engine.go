@@ -886,6 +886,17 @@ func (e *Engine) GetDefinition(ctx context.Context, id string) (interface{}, err
 	return def, nil
 }
 
+// DeleteDefinition deletes a workflow definition (satisfies api.WorkflowEngine)
+func (e *Engine) DeleteDefinition(ctx context.Context, id string) error {
+	e.mu.Lock()
+	delete(e.definitions, id)
+	e.mu.Unlock()
+
+	// Note: Storage interface does not have DeleteDefinition, so we only delete from memory
+	// If persistence is needed, the storage interface should be extended
+	return nil
+}
+
 // ListDefinitions lists all workflow definitions (satisfies api.WorkflowEngine)
 func (e *Engine) ListDefinitions(ctx context.Context) ([]interface{}, error) {
 	e.mu.RLock()

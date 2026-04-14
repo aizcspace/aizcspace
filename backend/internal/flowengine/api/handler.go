@@ -4,11 +4,13 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"gaas-platform/backend/internal/flowengine/scheduler"
 )
 
 // Handler handles workflow HTTP API requests
@@ -22,6 +24,7 @@ type WorkflowEngine interface {
 	RegisterDefinition(ctx context.Context, def interface{}) error
 	GetDefinition(ctx context.Context, id string) (interface{}, error)
 	ListDefinitions(ctx context.Context) ([]interface{}, error)
+	DeleteDefinition(ctx context.Context, id string) error
 	StartWorkflow(ctx context.Context, definitionID string, variables map[string]interface{}, triggeredBy string) (interface{}, error)
 	GetInstance(ctx context.Context, id string) (interface{}, error)
 	ListInstances(ctx context.Context, filter interface{}) ([]interface{}, error)
@@ -33,6 +36,8 @@ type WorkflowEngine interface {
 // Scheduler interface for task scheduling
 type Scheduler interface {
 	GetQueueStats() map[string]interface{}
+	GetWorker(id string) (*scheduler.Worker, error)
+	ListWorkers() []*scheduler.Worker
 }
 
 // NewHandler creates a new workflow API handler
@@ -193,7 +198,10 @@ func (h *Handler) DeleteWorkflow(c *gin.Context) {
 		return
 	}
 
-	// TODO: Implement deletion
+	if err := h.engine.DeleteDefinition(c.Request.Context(), id); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"message": "Workflow deleted successfully",
@@ -355,42 +363,159 @@ func (h *Handler) ResumeWorkflowRun(c *gin.Context) {
 	})
 }
 
+// workflowInstanceLite is a lightweight struct for unmarshaling instance data
+type workflowInstanceLite struct {
+	Status      string     `json:"status"`
+	StartedAt   *time.Time `json:"started_at"`
+	CompletedAt *time.Time `json:"completed_at"`
+}
+
 // GetWorkflowMetrics gets workflow execution metrics
 func (h *Handler) GetWorkflowMetrics(c *gin.Context) {
 	id := c.Param("id")
-	_ = id // TODO: Get metrics for specific workflow
 
-	// Mock metrics
-	metrics := map[string]interface{} {
-		"total_runs":        150,
-		"successful_runs":   145,
-		"failed_runs":       5,
-		"avg_duration_ms":   2340,
-		"last_run_at":       time.Now().Add(-1 * time.Hour).Format(time.RFC3339),
+	instances, err := h.engine.ListInstances(c.Request.Context(), map[string]interface{}{
+		"definition_id": id,
+	})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
 	}
 
+	metrics := h.computeMetrics(instances)
 	c.JSON(http.StatusOK, gin.H{
 		"data": metrics,
 	})
 }
 
+func (h *Handler) computeMetrics(instances []interface{}) map[string]interface{} {
+	var totalRuns, successfulRuns, failedRuns int
+	var totalDurationMs int64
+	var lastRunAt *time.Time
+
+	for _, inst := range instances {
+		data, _ := json.Marshal(inst)
+		var lite workflowInstanceLite
+		if err := json.Unmarshal(data, &lite); err != nil {
+			continue
+		}
+
+		totalRuns++
+		switch lite.Status {
+		case "completed":
+			successfulRuns++
+		case "failed":
+			failedRuns++
+		}
+
+		if lite.StartedAt != nil && lite.CompletedAt != nil {
+			duration := lite.CompletedAt.Sub(*lite.StartedAt).Milliseconds()
+			if duration > 0 {
+				totalDurationMs += duration
+			}
+		}
+
+		if lite.StartedAt != nil {
+			if lastRunAt == nil || lite.StartedAt.After(*lastRunAt) {
+				lastRunAt = lite.StartedAt
+			}
+		}
+	}
+
+	avgDuration := int64(0)
+	if totalRuns > 0 {
+		avgDuration = totalDurationMs / int64(totalRuns)
+	}
+
+	result := map[string]interface{}{
+		"total_runs":      totalRuns,
+		"successful_runs": successfulRuns,
+		"failed_runs":     failedRuns,
+		"avg_duration_ms": avgDuration,
+	}
+
+	if lastRunAt != nil {
+		result["last_run_at"] = lastRunAt.Format(time.RFC3339)
+	}
+
+	return result
+}
+
 // GetWorkflowStats gets workflow statistics
 func (h *Handler) GetWorkflowStats(c *gin.Context) {
 	id := c.Param("id")
-	_ = id // TODO: Get stats for specific workflow
 
-	// Mock stats
-	stats := map[string]interface{} {
-		"runs_today":     24,
-		"runs_this_week": 150,
-		"runs_this_month": 620,
-		"success_rate":   96.7,
-		"avg_runtime":    "2.3s",
+	instances, err := h.engine.ListInstances(c.Request.Context(), map[string]interface{}{
+		"definition_id": id,
+	})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
 	}
 
+	stats := h.computeStats(instances)
 	c.JSON(http.StatusOK, gin.H{
 		"data": stats,
 	})
+}
+
+func (h *Handler) computeStats(instances []interface{}) map[string]interface{} {
+	now := time.Now()
+	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	weekStart := todayStart.AddDate(0, 0, -int(now.Weekday()))
+	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location())
+
+	var runsToday, runsThisWeek, runsThisMonth, successfulRuns, totalRuns int
+	var totalDurationMs int64
+
+	for _, inst := range instances {
+		data, _ := json.Marshal(inst)
+		var lite workflowInstanceLite
+		if err := json.Unmarshal(data, &lite); err != nil {
+			continue
+		}
+
+		if lite.StartedAt == nil {
+			continue
+		}
+
+		totalRuns++
+		if lite.Status == "completed" {
+			successfulRuns++
+		}
+
+		if lite.StartedAt.After(todayStart) || lite.StartedAt.Equal(todayStart) {
+			runsToday++
+		}
+		if lite.StartedAt.After(weekStart) || lite.StartedAt.Equal(weekStart) {
+			runsThisWeek++
+		}
+		if lite.StartedAt.After(monthStart) || lite.StartedAt.Equal(monthStart) {
+			runsThisMonth++
+		}
+
+		if lite.StartedAt != nil && lite.CompletedAt != nil {
+			duration := lite.CompletedAt.Sub(*lite.StartedAt).Milliseconds()
+			if duration > 0 {
+				totalDurationMs += duration
+			}
+		}
+	}
+
+	successRate := 0.0
+	avgRuntime := "0s"
+	if totalRuns > 0 {
+		successRate = float64(successfulRuns) / float64(totalRuns) * 100
+		avgRuntime = fmt.Sprintf("%dms", totalDurationMs/int64(totalRuns))
+	}
+
+	return map[string]interface{}{
+		"runs_today":      runsToday,
+		"runs_this_week":  runsThisWeek,
+		"runs_this_month": runsThisMonth,
+		"success_rate":    fmt.Sprintf("%.1f", successRate),
+		"avg_runtime":     avgRuntime,
+	}
 }
 
 // GetRuntimeStats gets runtime statistics
@@ -404,10 +529,17 @@ func (h *Handler) GetRuntimeStats(c *gin.Context) {
 
 // ListWorkers lists all registered workers
 func (h *Handler) ListWorkers(c *gin.Context) {
+	workers := h.scheduler.ListWorkers()
+
+	data := make([]interface{}, len(workers))
+	for i, w := range workers {
+		data[i] = w
+	}
+
 	c.JSON(http.StatusOK, gin.H{
-		"data": []interface{}{},
+		"data": data,
 		"meta": gin.H{
-			"total": 0,
+			"total": len(workers),
 		},
 	})
 }
@@ -415,15 +547,15 @@ func (h *Handler) ListWorkers(c *gin.Context) {
 // GetWorker gets a worker by ID
 func (h *Handler) GetWorker(c *gin.Context) {
 	id := c.Param("id")
-	_ = id // TODO: Implement GetWorker
+
+	worker, err := h.scheduler.GetWorker(id)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+		return
+	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"data": map[string]interface{} {
-			"id":         id,
-			"name":       "worker-1",
-			"status":     "active",
-			"capabilities": []string{"function", "script"},
-		},
+		"data": worker,
 	})
 }
 

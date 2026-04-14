@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"sync"
 	"time"
+
+	"gaas-platform/backend/internal/flowengine/scheduler"
 )
 
 // StubWorkflowEngine is a lightweight in-memory workflow engine stub
@@ -62,6 +64,17 @@ func (e *StubWorkflowEngine) ListDefinitions(ctx context.Context) ([]interface{}
 		list = append(list, def)
 	}
 	return list, nil
+}
+
+// DeleteDefinition deletes a workflow definition
+func (e *StubWorkflowEngine) DeleteDefinition(ctx context.Context, id string) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if _, ok := e.definitions[id]; !ok {
+		return errors.New("workflow not found")
+	}
+	delete(e.definitions, id)
+	return nil
 }
 
 // StartWorkflow starts a stub workflow instance
@@ -162,6 +175,16 @@ func (s *StubScheduler) GetQueueStats() map[string]interface{} {
 		"failed_tasks":    0,
 		"workers":         0,
 	}
+}
+
+// GetWorker returns a mock worker by ID
+func (s *StubScheduler) GetWorker(id string) (*scheduler.Worker, error) {
+	return nil, errors.New("worker not found")
+}
+
+// ListWorkers returns an empty list of workers
+func (s *StubScheduler) ListWorkers() []*scheduler.Worker {
+	return []*scheduler.Worker{}
 }
 
 var stubIDCounter int

@@ -310,19 +310,80 @@ func (r *inventoryRepository) UpdateQuantity(ctx context.Context, productID, var
 	return r.db.WithContext(ctx).Save(inv).Error
 }
 
+// ============ ReviewRepository实现 ============
+
+type reviewRepository struct {
+	db *gorm.DB
+}
+
+func NewReviewRepository(db *gorm.DB) ReviewRepository {
+	return &reviewRepository{db: db}
+}
+
+func (r *reviewRepository) Create(ctx context.Context, review *UnifiedReview) error {
+	return r.db.WithContext(ctx).Create(review).Error
+}
+
+func (r *reviewRepository) GetByID(ctx context.Context, id string) (*UnifiedReview, error) {
+	var review UnifiedReview
+	err := r.db.WithContext(ctx).First(&review, "id = ?", id).Error
+	if err != nil {
+		return nil, err
+	}
+	return &review, nil
+}
+
+func (r *reviewRepository) GetByProductID(ctx context.Context, productID string, page, pageSize int) ([]*UnifiedReview, int64, error) {
+	var reviews []*UnifiedReview
+	var total int64
+
+	offset := (page - 1) * pageSize
+
+	query := r.db.WithContext(ctx).Model(&UnifiedReview{}).Where("product_id = ?", productID)
+
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	if err := query.Offset(offset).Limit(pageSize).Order("created_at DESC").Find(&reviews).Error; err != nil {
+		return nil, 0, err
+	}
+
+	return reviews, total, nil
+}
+
+func (r *reviewRepository) GetBySource(ctx context.Context, platform, sourceReviewID string) (*UnifiedReview, error) {
+	var review UnifiedReview
+	err := r.db.WithContext(ctx).Where("source_platform = ? AND source_review_id = ?", platform, sourceReviewID).First(&review).Error
+	if err != nil {
+		return nil, err
+	}
+	return &review, nil
+}
+
+func (r *reviewRepository) Update(ctx context.Context, review *UnifiedReview) error {
+	return r.db.WithContext(ctx).Save(review).Error
+}
+
+func (r *reviewRepository) UpdateVendorResponse(ctx context.Context, id, response string) error {
+	return r.db.WithContext(ctx).Model(&UnifiedReview{}).Where("id = ?", id).Update("vendor_response", response).Error
+}
+
 // ============ Service ============
 
 type UnifiedService struct {
 	productRepo   ProductRepository
 	orderRepo     OrderRepository
 	inventoryRepo InventoryRepository
+	reviewRepo    ReviewRepository
 }
 
-func NewUnifiedService(productRepo ProductRepository, orderRepo OrderRepository, inventoryRepo InventoryRepository) *UnifiedService {
+func NewUnifiedService(productRepo ProductRepository, orderRepo OrderRepository, inventoryRepo InventoryRepository, reviewRepo ReviewRepository) *UnifiedService {
 	return &UnifiedService{
 		productRepo:   productRepo,
 		orderRepo:     orderRepo,
 		inventoryRepo: inventoryRepo,
+		reviewRepo:    reviewRepo,
 	}
 }
 

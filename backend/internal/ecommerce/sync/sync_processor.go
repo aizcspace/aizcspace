@@ -226,18 +226,56 @@ func (s *InventorySyncer) Process(ctx context.Context, platform string, collecto
 
 // ReviewSyncer 评价同步处理器
 type ReviewSyncer struct {
-	// TODO: 添加评价仓库
+	reviewRepo unified.ReviewRepository
 }
 
-func NewReviewSyncer() *ReviewSyncer {
-	return &ReviewSyncer{}
+func NewReviewSyncer(reviewRepo unified.ReviewRepository) *ReviewSyncer {
+	return &ReviewSyncer{
+		reviewRepo: reviewRepo,
+	}
 }
 
 // 处理评价同步
 func (s *ReviewSyncer) Process(ctx context.Context, platform string, reviewList *ReviewList) error {
 	for _, review := range reviewList.Items {
-		// TODO: 实现评价同步逻辑
-		log.Printf("review sync: platform=%s, id=%s, rating=%d", platform, review.ID, review.Rating)
+		if err := s.syncReview(ctx, platform, review); err != nil {
+			log.Printf("sync review error: %v", err)
+			continue
+		}
 	}
 	return nil
+}
+
+func (s *ReviewSyncer) syncReview(ctx context.Context, platform string, review *Review) error {
+	// 检查是否已存在
+	existing, err := s.reviewRepo.GetBySource(ctx, platform, review.ID)
+	if err == nil && existing != nil {
+		// 更新
+		existing.Rating = review.Rating
+		existing.Title = review.Title
+		existing.Content = review.Content
+		existing.Status = review.Status
+		existing.VendorResponse = review.VendorResponse
+		existing.UpdatedAt = time.Now()
+		existing.SyncedAt = time.Now()
+		return s.reviewRepo.Update(ctx, existing)
+	}
+
+	// 构建统一评价模型
+	unifiedReview := &unified.UnifiedReview{
+		ProductID:      review.ProductID,
+		SourcePlatform: platform,
+		SourceReviewID: review.ID,
+		CustomerName:   review.Customer,
+		Rating:         review.Rating,
+		Title:          review.Title,
+		Content:        review.Content,
+		Status:         review.Status,
+		VendorResponse: review.VendorResponse,
+		CreatedAt:      review.CreatedAt,
+		UpdatedAt:      time.Now(),
+		SyncedAt:       time.Now(),
+	}
+
+	return s.reviewRepo.Create(ctx, unifiedReview)
 }

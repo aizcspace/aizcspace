@@ -294,18 +294,23 @@ func (h *Handler) TestMinerAccount(c *gin.Context) {
 		return
 	}
 
-	// TODO: Implement actual test logic
-	// This would call the provider's API to verify the account
+	// Perform a basic connectivity test based on provider and API endpoint
+	testResult := h.testMinerAccountConnectivity(c.Request.Context(), account)
 
-	result := map[string]interface{}{
-		"account_id": accountID,
-		"provider":   account.Provider,
-		"status":     "success",
-		"message":    "Account test completed",
-		"timestamp":  time.Now(),
+	// Update last test time and failed tests count
+	updates := map[string]interface{}{
+		"last_test_at": time.Now(),
+	}
+	if testResult["status"] == "failed" {
+		updates["failed_tests"] = account.FailedTests + 1
+	} else {
+		updates["failed_tests"] = 0
+	}
+	if err := h.db.Table("miner_accounts").Where("id = ?", accountID).Updates(updates).Error; err != nil {
+		slog.Error("failed to update miner account test status", "error", err, "account_id", accountID)
 	}
 
-	c.JSON(http.StatusOK, Response{Data: result})
+	c.JSON(http.StatusOK, Response{Data: testResult})
 }
 
 // ListMinerAPIKeys returns API keys for a miner
@@ -381,8 +386,12 @@ func (h *Handler) CreateMinerAPIKey(c *gin.Context) {
 		ExpiresAt:  &expiresAt,
 	}
 
-	// TODO: Store in database
-	// For now, just return the generated key
+	// Store in database
+	if err := h.db.Table("miner_api_keys").Create(&apiKey).Error; err != nil {
+		slog.Error("failed to create miner API key", "error", err, "miner_id", minerID)
+		c.JSON(http.StatusInternalServerError, Response{Error: "failed to create API key"})
+		return
+	}
 
 	// Log admin operation
 	h.auditService.LogActionSuccess(c.Request.Context(),
@@ -402,8 +411,22 @@ func (h *Handler) CreateMinerAPIKey(c *gin.Context) {
 func (h *Handler) RevokeMinerAPIKey(c *gin.Context) {
 	keyID := c.Param("id")
 
-	// TODO: Update status in database
-	slog.Info("revoking miner API key", "key_id", keyID)
+	if err := h.db.Table("miner_api_keys").Where("id = ?", keyID).Update("status", "revoked").Error; err != nil {
+		slog.Error("failed to revoke miner API key", "error", err, "key_id", keyID)
+		c.JSON(http.StatusInternalServerError, Response{Error: "failed to revoke API key"})
+		return
+	}
+
+	// Log admin operation
+	h.auditService.LogActionSuccess(c.Request.Context(),
+		getAdminID(c),
+		"revoke_miner_api_key",
+		"miner_api_key",
+		keyID,
+		map[string]interface{}{"status": "revoked"},
+		getAdminIP(c),
+		getUserAgent(c),
+	)
 
 	c.JSON(http.StatusOK, Response{Message: "API key revoked"})
 }
@@ -603,6 +626,42 @@ func (h *Handler) GetMinerStats(c *gin.Context) {
 	h.db.Table("miners").Select("COALESCE(AVG(success_rate), 0)").Scan(&stats.AverageSuccessRate)
 
 	c.JSON(http.StatusOK, Response{Data: stats})
+}
+
+// testMinerAccountConnectivity performs a basic connectivity test for a miner account
+func (h *Handler) testMinerAccountConnectivity(ctx context.Context, account MinerAccountInfo) map[string]interface{} {
+	result := map[string]interface{}{
+		"account_id": account.ID,
+		"provider":   account.Provider,
+		"timestamp":  time.Now(),
+	}
+
+	if account.APIEndpoint == "" {
+		result["status"] = "failed"
+		result["message"] = "API endpoint not configured"
+		return result
+	}
+
+	client := &http.Client{Timeout: 10 * time.Second}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, account.APIEndpoint, nil)
+	if err != nil {
+		result["status"] = "failed"
+		result["message"] = fmt.Sprintf("Failed to create request: %v", err)
+		return result
+	}
+
+	resp, err := client.Do(req)
+	if err != nil {
+		result["status"] = "failed"
+		result["message"] = fmt.Sprintf("Connection failed: %v", err)
+		return result
+	}
+	defer resp.Body.Close()
+
+	result["status"] = "success"
+	result["http_status"] = resp.StatusCode
+	result["message"] = "Account test completed successfully"
+	return result
 }
 
 // getMinerPodStatus gets pod status for a miner
