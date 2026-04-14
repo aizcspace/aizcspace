@@ -559,7 +559,39 @@ func (h *Handler) UpdateAizcConfig(c *gin.Context) {
 
 // RestartAizc 重启AIZC
 func (h *Handler) RestartAizc(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"ok": true})
+	userID := getUserID(c)
+	if userID == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+
+	projectID := c.Param("id")
+
+	p, err := h.service.GetProject(c.Request.Context(), projectID)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+		return
+	}
+
+	workspace, err := h.service.GetAizcWorkspace(c.Request.Context(), projectID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	if workspace == nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "workspace not found"})
+		return
+	}
+
+	if h.aizcPodManager != nil {
+		if _, err := h.aizcPodManager.RestartPod(c.Request.Context(), p.OwnerID, workspace.ID); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{"ok": true, "status": "restarting"})
 }
 
 // InstallMcp 安装MCP
@@ -579,6 +611,22 @@ func (h *Handler) GetInstalledItems(c *gin.Context) {
 
 // SubmitProject 提交项目
 func (h *Handler) SubmitProject(c *gin.Context) {
+	userID := getUserID(c)
+	if userID == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+
+	projectID := c.Param("id")
+	status := project.ProjectStatusPendingReview
+	_, err := h.service.UpdateProject(c.Request.Context(), projectID, userID, &project.UpdateProjectRequest{
+		Status: &status,
+	})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"ok":     true,
 		"status": "pending_review",

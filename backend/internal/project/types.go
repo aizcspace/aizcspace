@@ -28,11 +28,12 @@ type Project struct {
 type ProjectStatus string
 
 const (
-	ProjectStatusDraft     ProjectStatus = "draft"
-	ProjectStatusActive    ProjectStatus = "active"
-	ProjectStatusPaused    ProjectStatus = "paused"
-	ProjectStatusArchived  ProjectStatus = "archived"
-	ProjectStatusDeleted   ProjectStatus = "deleted"
+	ProjectStatusDraft          ProjectStatus = "draft"
+	ProjectStatusActive         ProjectStatus = "active"
+	ProjectStatusPaused         ProjectStatus = "paused"
+	ProjectStatusArchived       ProjectStatus = "archived"
+	ProjectStatusDeleted        ProjectStatus = "deleted"
+	ProjectStatusPendingReview  ProjectStatus = "pending_review"
 )
 
 // ProjectVisibility 项目可见性

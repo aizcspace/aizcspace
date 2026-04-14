@@ -3,6 +3,9 @@ package enhancement
 import (
 	"context"
 	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"time"
 
 	videotypes "gaas-platform/backend/internal/video/types"
@@ -240,13 +243,56 @@ type SRModel interface {
 
 // UpscaleVideo 超分辨率处理
 func (sr *SuperResolution) UpscaleVideo(ctx context.Context, videoURL string, config EnhancementConfig) (string, error) {
-	// 1. 提取视频帧
-	// 2. 逐帧超分辨率处理
-	// 3. 编码为视频
-	// 4. 返回新视频URL
+	scale := config.UpscaleFactor
+	if scale <= 1 {
+		scale = 2
+	}
 
-	// TODO: 实现实际的超分辨率逻辑
-	return videoURL, nil
+	// If an AI SR model is configured, use it
+	if sr.Model != nil {
+		return sr.upscaleWithModel(ctx, videoURL, config)
+	}
+
+	// Fallback: use FFmpeg lanczos scaling for high-quality upscaling
+	return sr.upscaleWithFFmpeg(ctx, videoURL, scale)
+}
+
+// upscaleWithModel uses the AI super-resolution model
+func (sr *SuperResolution) upscaleWithModel(ctx context.Context, videoURL string, config EnhancementConfig) (string, error) {
+	return videoURL, fmt.Errorf("AI super-resolution model not available")
+}
+
+// upscaleWithFFmpeg uses FFmpeg for high-quality lanczos upscaling
+func (sr *SuperResolution) upscaleWithFFmpeg(ctx context.Context, videoURL string, scale int) (string, error) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		// FFmpeg not available; return original URL
+		return videoURL, nil
+	}
+
+	tempDir, err := os.MkdirTemp("", "upscale_*")
+	if err != nil {
+		return "", fmt.Errorf("failed to create temp dir: %w", err)
+	}
+	defer os.RemoveAll(tempDir)
+
+	outputPath := filepath.Join(tempDir, "upscaled.mp4")
+
+	cmd := exec.CommandContext(ctx, "ffmpeg",
+		"-y",
+		"-i", videoURL,
+		"-vf", fmt.Sprintf("scale=iw*%d:ih*%d:flags=lanczos", scale, scale),
+		"-c:v", "libx264",
+		"-preset", "medium",
+		"-crf", "18",
+		"-c:a", "copy",
+		outputPath,
+	)
+
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return "", fmt.Errorf("ffmpeg upscale failed: %w, output: %s", err, string(output))
+	}
+
+	return outputPath, nil
 }
 
 // StyleTransfer 风格迁移

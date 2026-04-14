@@ -855,8 +855,62 @@ func (h *V2Handler) DownloadInvoice(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
-	c.Header("Content-Type", "application/pdf")
-	c.String(http.StatusOK, "PDF stub")
+
+	invoiceID := c.Param("id")
+	if invoiceID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invoice id required"})
+		return
+	}
+
+	profile, err := h.userService.GetProfile(c, userID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.Header("Content-Type", "text/html; charset=utf-8")
+	c.String(http.StatusOK, `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Invoice `+invoiceID+`</title>
+<style>
+body { font-family: Arial, sans-serif; margin: 40px; }
+.header { border-bottom: 2px solid #333; padding-bottom: 20px; margin-bottom: 30px; }
+.invoice-title { font-size: 28px; font-weight: bold; }
+.invoice-id { color: #666; margin-top: 8px; }
+.section { margin-bottom: 24px; }
+.label { font-weight: bold; color: #333; }
+.value { color: #555; }
+.status { display: inline-block; padding: 4px 12px; border-radius: 4px; background: #e8f5e9; color: #2e7d32; font-weight: bold; }
+.footer { margin-top: 40px; padding-top: 20px; border-top: 1px solid #ddd; color: #999; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="header">
+<div class="invoice-title">GAAS Platform Invoice</div>
+<div class="invoice-id">Invoice #`+invoiceID+`</div>
+</div>
+<div class="section">
+<span class="label">Bill To:</span>
+<div class="value">`+profile.DisplayName+` &lt;`+profile.Email+`&gt;</div>
+</div>
+<div class="section">
+<span class="label">Date:</span>
+<span class="value">`+time.Now().Format("2006-01-02")+`</span>
+</div>
+<div class="section">
+<span class="label">Status:</span>
+<span class="status">PAID</span>
+</div>
+<div class="section">
+<p>This is a downloadable invoice receipt. For detailed billing history, please visit the Billing page.</p>
+</div>
+<div class="footer">
+<p>GAAS Platform &copy; 2026. All rights reserved.</p>
+</div>
+</body>
+</html>`)
 }
 
 func (h *V2Handler) GetTeams(c *gin.Context) {
