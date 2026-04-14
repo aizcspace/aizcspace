@@ -2,11 +2,12 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   annotations:
-    deployment.kubernetes.io/revision: "14"
+    deployment.kubernetes.io/revision: '14'
     field.cattle.io/publicEndpoints: '[{"addresses":["10.54.1.14"],"port":443,"protocol":"HTTPS","serviceName":"gaas-platform:gaas-gateway","ingressName":"gaas-platform:gaas-grpc-ingress","hostname":"grpc.aizcspace.com","path":"/","allNodes":false},{"addresses":["10.54.1.14"],"port":443,"protocol":"HTTPS","serviceName":"gaas-platform:gaas-gateway","ingressName":"gaas-platform:gaas-gateway-ingress","hostname":"gateway.aizcspace.com","path":"/","allNodes":false}]'
-    kubectl.kubernetes.io/last-applied-configuration: |
-      {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"annotations":{},"labels":{"app":"gaas-gateway","component":"gateway","version":"v1.0.0"},"name":"gaas-gateway","namespace":"gaas-platform"},"spec":{"replicas":3,"selector":{"matchLabels":{"app":"gaas-gateway"}},"strategy":{"rollingUpdate":{"maxSurge":1,"maxUnavailable":0},"type":"RollingUpdate"},"template":{"metadata":{"annotations":{"prometheus.io/path":"/metrics","prometheus.io/port":"8080","prometheus.io/scrape":"true"},"labels":{"app":"gaas-gateway","component":"gateway"}},"spec":{"affinity":{"podAntiAffinity":{"preferredDuringSchedulingIgnoredDuringExecution":[{"podAffinityTerm":{"labelSelector":{"matchExpressions":[{"key":"app","operator":"In","values":["gaas-gateway"]}]},"topologyKey":"kubernetes.io/hostname"},"weight":100}]}},"containers":[{"env":[{"name":"SERVICE_NAME","value":"gateway"},{"name":"SERVICE_VERSION","value":"v1.0.0"},{"name":"LOG_LEVEL","value":"info"},{"name":"ENVIRONMENT","value":"production"},{"name":"PORT","value":"8080"},{"name":"GRPC_PORT","value":"9090"},{"name":"DATABASE_URL","valueFrom":{"secretKeyRef":{"key":"url","name":"gaas-db-credentials"}}},{"name":"DATABASE_MAX_CONNS","value":"20"},{"name":"DATABASE_MAX_IDLE","value":"10"},{"name":"REDIS_URL","valueFrom":{"secretKeyRef":{"key":"url","name":"gaas-redis-credentials"}}},{"name":"REDIS_POOL_SIZE","value":"10"},{"name":"JWT_SECRET","valueFrom":{"secretKeyRef":{"key":"secret","name":"gaas-jwt-secret"}}},{"name":"JWT_EXPIRE_HOURS","value":"24"},{"name":"USER_SERVICE_URL","value":"http://gaas-user-svc:8080"},{"name":"TOKEN_SERVICE_URL","value":"http://gaas-token-svc:8080"},{"name":"MINER_SERVICE_URL","value":"http://gaas-miner-svc:8080"},{"name":"MARKETPLACE_SERVICE_URL","value":"http://gaas-marketplace-svc:8080"},{"name":"WORKFLOW_SERVICE_URL","value":"http://gaas-workflow-svc:8080"},{"name":"RATE_LIMIT_RPS","value":"1000"},{"name":"RATE_LIMIT_BURST","value":"1500"},{"name":"JAEGER_ENDPOINT","value":"http://jaeger-collector:14268/api/traces"},{"name":"JAEGER_SAMPLER_TYPE","value":"probabilistic"},{"name":"JAEGER_SAMPLER_PARAM","value":"0.1"}],"image":"10.54.0.2:5000/gaas/gateway:latest","imagePullPolicy":"Always","livenessProbe":{"failureThreshold":3,"httpGet":{"path":"/health/live","port":8080},"initialDelaySeconds":10,"periodSeconds":10,"timeoutSeconds":5},"name":"gateway","ports":[{"containerPort":8080,"name":"http","protocol":"TCP"},{"containerPort":9090,"name":"grpc","protocol":"TCP"}],"readinessProbe":{"failureThreshold":3,"httpGet":{"path":"/health/ready","port":8080},"initialDelaySeconds":5,"periodSeconds":5,"timeoutSeconds":3},"resources":{"limits":{"cpu":"500m","memory":"512Mi"},"requests":{"cpu":"250m","memory":"256Mi"}},"startupProbe":{"failureThreshold":30,"httpGet":{"path":"/health/startup","port":8080},"initialDelaySeconds":5,"periodSeconds":5,"timeoutSeconds":3},"volumeMounts":[{"mountPath":"/tmp","name":"tmp"},{"mountPath":"/config","name":"config","readOnly":true}]}],"securityContext":{"fsGroup":65534,"runAsNonRoot":true,"runAsUser":65534},"serviceAccountName":"gaas-gateway","topologySpreadConstraints":[{"labelSelector":{"matchLabels":{"app":"gaas-gateway"}},"maxSkew":1,"topologyKey":"topology.kubernetes.io/zone","whenUnsatisfiable":"ScheduleAnyway"}],"volumes":[{"emptyDir":{},"name":"tmp"},{"configMap":{"name":"gaas-gateway-config"},"name":"config"}]}}}}
-  creationTimestamp: "2026-04-02T10:35:38Z"
+    kubectl.kubernetes.io/last-applied-configuration: '{"apiVersion":"apps/v1","kind":"Deployment","metadata":{"annotations":{},"labels":{"app":"gaas-gateway","component":"gateway","version":"v1.0.0"},"name":"gaas-gateway","namespace":"gaas-platform"},"spec":{"replicas":3,"selector":{"matchLabels":{"app":"gaas-gateway"}},"strategy":{"rollingUpdate":{"maxSurge":1,"maxUnavailable":0},"type":"RollingUpdate"},"template":{"metadata":{"annotations":{"prometheus.io/path":"/metrics","prometheus.io/port":"8080","prometheus.io/scrape":"true"},"labels":{"app":"gaas-gateway","component":"gateway"}},"spec":{"affinity":{"podAntiAffinity":{"preferredDuringSchedulingIgnoredDuringExecution":[{"podAffinityTerm":{"labelSelector":{"matchExpressions":[{"key":"app","operator":"In","values":["gaas-gateway"]}]},"topologyKey":"kubernetes.io/hostname"},"weight":100}]}},"containers":[{"env":[{"name":"SERVICE_NAME","value":"gateway"},{"name":"SERVICE_VERSION","value":"v1.0.0"},{"name":"LOG_LEVEL","value":"info"},{"name":"ENVIRONMENT","value":"production"},{"name":"PORT","value":"8080"},{"name":"GRPC_PORT","value":"9090"},{"name":"DATABASE_URL","valueFrom":{"secretKeyRef":{"key":"url","name":"gaas-db-credentials"}}},{"name":"DATABASE_MAX_CONNS","value":"20"},{"name":"DATABASE_MAX_IDLE","value":"10"},{"name":"REDIS_URL","valueFrom":{"secretKeyRef":{"key":"url","name":"gaas-redis-credentials"}}},{"name":"REDIS_POOL_SIZE","value":"10"},{"name":"JWT_SECRET","valueFrom":{"secretKeyRef":{"key":"secret","name":"gaas-jwt-secret"}}},{"name":"JWT_EXPIRE_HOURS","value":"24"},{"name":"USER_SERVICE_URL","value":"http://gaas-user-svc:8080"},{"name":"TOKEN_SERVICE_URL","value":"http://gaas-token-svc:8080"},{"name":"MINER_SERVICE_URL","value":"http://gaas-miner-svc:8080"},{"name":"MARKETPLACE_SERVICE_URL","value":"http://gaas-marketplace-svc:8080"},{"name":"WORKFLOW_SERVICE_URL","value":"http://gaas-workflow-svc:8080"},{"name":"RATE_LIMIT_RPS","value":"1000"},{"name":"RATE_LIMIT_BURST","value":"1500"},{"name":"JAEGER_ENDPOINT","value":"http://jaeger-collector:14268/api/traces"},{"name":"JAEGER_SAMPLER_TYPE","value":"probabilistic"},{"name":"JAEGER_SAMPLER_PARAM","value":"0.1"}],"image":"10.54.0.2:5000/gaas/gateway:latest","imagePullPolicy":"Always","livenessProbe":{"failureThreshold":3,"httpGet":{"path":"/health/live","port":8080},"initialDelaySeconds":10,"periodSeconds":10,"timeoutSeconds":5},"name":"gateway","ports":[{"containerPort":8080,"name":"http","protocol":"TCP"},{"containerPort":9090,"name":"grpc","protocol":"TCP"}],"readinessProbe":{"failureThreshold":3,"httpGet":{"path":"/health/ready","port":8080},"initialDelaySeconds":5,"periodSeconds":5,"timeoutSeconds":3},"resources":{"limits":{"cpu":"500m","memory":"512Mi"},"requests":{"cpu":"250m","memory":"256Mi"}},"startupProbe":{"failureThreshold":30,"httpGet":{"path":"/health/startup","port":8080},"initialDelaySeconds":5,"periodSeconds":5,"timeoutSeconds":3},"volumeMounts":[{"mountPath":"/tmp","name":"tmp"},{"mountPath":"/config","name":"config","readOnly":true}]}],"securityContext":{"fsGroup":65534,"runAsNonRoot":true,"runAsUser":65534},"serviceAccountName":"gaas-gateway","topologySpreadConstraints":[{"labelSelector":{"matchLabels":{"app":"gaas-gateway"}},"maxSkew":1,"topologyKey":"topology.kubernetes.io/zone","whenUnsatisfiable":"ScheduleAnyway"}],"volumes":[{"emptyDir":{},"name":"tmp"},{"configMap":{"name":"gaas-gateway-config"},"name":"config"}]}}}}
+
+      '
+  creationTimestamp: '2026-04-02T10:35:38Z'
   generation: 19
   labels:
     app: gaas-gateway
@@ -14,7 +15,7 @@ metadata:
     version: v1.0.0
   name: gaas-gateway
   namespace: gaas-platform
-  resourceVersion: "128783378"
+  resourceVersion: '128783378'
   uid: 6172e2db-6c4c-4866-a717-0abb43b70941
 spec:
   progressDeadlineSeconds: 600
@@ -31,10 +32,10 @@ spec:
   template:
     metadata:
       annotations:
-        kubectl.kubernetes.io/restartedAt: "2026-04-02T22:04:06+08:00"
+        kubectl.kubernetes.io/restartedAt: '2026-04-02T22:04:06+08:00'
         prometheus.io/path: /metrics
-        prometheus.io/port: "8080"
-        prometheus.io/scrape: "true"
+        prometheus.io/port: '8080'
+        prometheus.io/scrape: 'true'
       creationTimestamp: null
       labels:
         app: gaas-gateway
@@ -63,32 +64,32 @@ spec:
         - name: ENVIRONMENT
           value: production
         - name: PORT
-          value: "8080"
+          value: '8080'
         - name: GRPC_PORT
-          value: "9090"
+          value: '9090'
         - name: DATABASE_URL
           valueFrom:
             secretKeyRef:
               key: url
               name: gaas-db-credentials
         - name: DATABASE_MAX_CONNS
-          value: "20"
+          value: '20'
         - name: DATABASE_MAX_IDLE
-          value: "10"
+          value: '10'
         - name: REDIS_URL
           valueFrom:
             secretKeyRef:
               key: url
               name: gaas-redis-credentials
         - name: REDIS_POOL_SIZE
-          value: "10"
+          value: '10'
         - name: JWT_SECRET
           valueFrom:
             secretKeyRef:
               key: secret
               name: gaas-jwt-secret
         - name: JWT_EXPIRE_HOURS
-          value: "24"
+          value: '24'
         - name: USER_SERVICE_URL
           value: http://gaas-user-svc:8080
         - name: TOKEN_SERVICE_URL
@@ -100,15 +101,15 @@ spec:
         - name: WORKFLOW_SERVICE_URL
           value: http://gaas-workflow-svc:8080
         - name: RATE_LIMIT_RPS
-          value: "1000"
+          value: '1000'
         - name: RATE_LIMIT_BURST
-          value: "1500"
+          value: '1500'
         - name: JAEGER_ENDPOINT
           value: http://jaeger-collector:14268/api/traces
         - name: JAEGER_SAMPLER_TYPE
           value: probabilistic
         - name: JAEGER_SAMPLER_PARAM
-          value: "0.1"
+          value: '0.1'
         - name: KEYCLOAK_URL
           value: https://auth.aizcspace.com
         - name: KEYCLOAK_REALM
@@ -130,10 +131,10 @@ spec:
         - name: GIN_MODE
           value: release
         - name: BIFROST_URL
-          value: "http://gaas-bifrost-gateway.gaas-platform.svc.cluster.local:8080"
+          value: http://gaas-bifrost-gateway.gaas-platform.svc.cluster.local:8080
         - name: TRUSTED_PROXIES
-          value: "0.0.0.0/0"
-        image: registry.aizcspace.com/gaas/gaas-platform-backend:1.1.7
+          value: 0.0.0.0/0
+        image: registry.aizcspace.com/gaas/gateway:latest
         imagePullPolicy: Always
         livenessProbe:
           failureThreshold: 3
@@ -215,17 +216,17 @@ spec:
 status:
   availableReplicas: 3
   conditions:
-  - lastTransitionTime: "2026-04-02T13:59:14Z"
-    lastUpdateTime: "2026-04-02T13:59:14Z"
+  - lastTransitionTime: '2026-04-02T13:59:14Z'
+    lastUpdateTime: '2026-04-02T13:59:14Z'
     message: Deployment has minimum availability.
     reason: MinimumReplicasAvailable
-    status: "True"
+    status: 'True'
     type: Available
-  - lastTransitionTime: "2026-04-02T13:25:25Z"
-    lastUpdateTime: "2026-04-02T14:48:35Z"
+  - lastTransitionTime: '2026-04-02T13:25:25Z'
+    lastUpdateTime: '2026-04-02T14:48:35Z'
     message: ReplicaSet "gaas-gateway-77cb9f575f" has successfully progressed.
     reason: NewReplicaSetAvailable
-    status: "True"
+    status: 'True'
     type: Progressing
   observedGeneration: 19
   readyReplicas: 3

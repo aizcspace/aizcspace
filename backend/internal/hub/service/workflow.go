@@ -415,10 +415,84 @@ func (s *WorkflowService) Execute(ctx context.Context, id string, req *types.Wor
 		return nil, fmt.Errorf("failed to create execution: %w", err)
 	}
 
-	// TODO: Trigger actual workflow execution
-	// This would integrate with the workflow engine
+	// Trigger actual workflow execution if engine is available
+	if s.engine != nil {
+		wfModel := convertHubTemplateToWorkflow(workflow)
+		now := time.Now()
+		execution.StartedAt = &now
+		execution.Status = types.WorkflowExecutionStatusRunning
+		_ = s.repo.UpdateExecution(ctx, execution)
+
+		result, err := s.engine.ExecuteWorkflow(ctx, wfModel, req.Input)
+		endedAt := time.Now()
+		execution.EndedAt = &endedAt
+
+		if err != nil {
+			execution.Status = types.WorkflowExecutionStatusFailed
+			execution.Error = err.Error()
+		} else {
+			execution.Status = types.WorkflowExecutionStatusSuccess
+			if result != nil {
+				if outputMap, ok := result.Output.(map[string]interface{}); ok {
+					execution.Output = types.JSONB(outputMap)
+				} else if result.Output != nil {
+					// Try JSON round-trip for other types
+					if data, err := json.Marshal(result.Output); err == nil {
+						var m map[string]interface{}
+						if err := json.Unmarshal(data, &m); err == nil {
+							execution.Output = types.JSONB(m)
+						}
+					}
+				}
+			}
+		}
+		_ = s.repo.UpdateExecution(ctx, execution)
+	}
 
 	return execution, nil
+}
+
+// convertHubTemplateToWorkflow converts a Hub workflow template to workflow engine model
+func convertHubTemplateToWorkflow(template *types.WorkflowTemplate) *workflowmodels.Workflow {
+	wf := workflowmodels.NewWorkflow(template.Name, template.Description)
+	wf.ID = template.ID
+	wf.CreatedBy = template.UserID
+
+	// Extract nodes from graph
+	if template.Graph != nil {
+		if nodesVal, ok := template.Graph["nodes"]; ok {
+			if nodesJSON, err := json.Marshal(nodesVal); err == nil {
+				_ = json.Unmarshal(nodesJSON, &wf.Nodes)
+			}
+		}
+		// Extract edges from graph
+		if edgesVal, ok := template.Graph["edges"]; ok {
+			if edgesJSON, err := json.Marshal(edgesVal); err == nil {
+				_ = json.Unmarshal(edgesJSON, &wf.Edges)
+			}
+		}
+	}
+
+	// Extract variables
+	if template.Variables != nil {
+		vars := make(map[string]workflowmodels.Variable)
+		for k, v := range template.Variables {
+			if vm, ok := v.(map[string]interface{}); ok {
+				var variable workflowmodels.Variable
+				if data, err := json.Marshal(vm); err == nil {
+					_ = json.Unmarshal(data, &variable)
+				} else {
+					variable = workflowmodels.Variable{Name: k}
+				}
+				vars[k] = variable
+			} else {
+				vars[k] = workflowmodels.Variable{Name: k}
+			}
+		}
+		wf.Variables = vars
+	}
+
+	return wf
 }
 
 // GetExecution retrieves a workflow execution

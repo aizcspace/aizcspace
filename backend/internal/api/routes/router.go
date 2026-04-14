@@ -627,7 +627,14 @@ func (r *Router) registerAIZCRoutes(group *gin.RouterGroup) error {
 
 // registerHubRoutes registers Hub centralized management routes
 func (r *Router) registerHubRoutes(group *gin.RouterGroup) error {
-	module := hub.NewModule(r.db, r.logger)
+	// Initialize workflow module for Hub integration
+	workflowCfg := workflow.DefaultConfig()
+	workflowModule, err := workflow.NewModule(r.db, workflowCfg, r.logger)
+	if err != nil {
+		return fmt.Errorf("failed to initialize workflow module for hub: %w", err)
+	}
+
+	module := hub.NewModuleWithEngine(r.db, r.logger, workflowModule.GetEngine())
 	hubGroup := group.Group("/hub")
 	module.Handler.RegisterRoutes(hubGroup)
 	return nil

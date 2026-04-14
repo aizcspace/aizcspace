@@ -20,6 +20,11 @@ type Module struct {
 
 // NewModule creates a new hub module
 func NewModule(db *gorm.DB, logger *slog.Logger) *Module {
+	return NewModuleWithEngine(db, logger, nil)
+}
+
+// NewModuleWithEngine creates a new hub module with workflow engine integration
+func NewModuleWithEngine(db *gorm.DB, logger *slog.Logger, workflowEngine service.WorkflowEngine) *Module {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -47,6 +52,9 @@ func NewModule(db *gorm.DB, logger *slog.Logger) *Module {
 	memorySvc := service.NewMemoryService(memoryRepo)
 	mcpSvc := service.NewMCPService(mcpRepo)
 	workflowSvc := service.NewWorkflowService(workflowRepo)
+	if workflowEngine != nil {
+		workflowSvc.SetEngine(workflowEngine)
+	}
 
 	// Initialize handlers
 	h := api.NewHandler(skillSvc, memorySvc, mcpSvc, workflowSvc)

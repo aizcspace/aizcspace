@@ -19,6 +19,7 @@ import (
 	"google.golang.org/grpc/reflection"
 
 	"gaas-platform/backend/api/proto/projectpb"
+	"gaas-platform/backend/internal/aizc/pod"
 	"gaas-platform/backend/internal/project/api"
 	projectgrpc "gaas-platform/backend/internal/project/grpc"
 	"gaas-platform/backend/internal/project/repository"
@@ -64,8 +65,24 @@ func main() {
 	// 创建服务
 	projectService := service.NewProjectService(projectRepo, memberRepo, gitlabRepo, aizcRepo, nil)
 
+	// 创建AIZC Pod管理器
+	var aizcPodManager *pod.Manager
+	var stateManager *pod.StateManager
+	if pm, err := pod.NewManager(); err != nil {
+		logger.Warn("Failed to create AIZC pod manager", "error", err)
+	} else {
+		aizcPodManager = pm
+		if sm, err := pod.NewStateManager(pm); err != nil {
+			logger.Warn("Failed to create pod state manager", "error", err)
+		} else {
+			stateManager = sm
+			stateManager.Start()
+			logger.Info("Pod state manager started")
+		}
+	}
+
 	// 创建API处理器
-	handler := api.NewHandler(projectService, nil)
+	handler := api.NewHandler(projectService, aizcPodManager, stateManager)
 
 	// 创建 gRPC 服务器
 	projectGrpcServer := projectgrpc.NewServer(logger)
@@ -137,6 +154,12 @@ func main() {
 	<-quit
 
 	log.Println("Shutting down Project Service...")
+
+	// Stop state manager
+	if stateManager != nil {
+		stateManager.Stop()
+		logger.Info("Pod state manager stopped")
+	}
 
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer shutdownCancel()

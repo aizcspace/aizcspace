@@ -1,6 +1,7 @@
 package api
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -15,13 +16,15 @@ import (
 type Handler struct {
 	service        service.ProjectService
 	aizcPodManager *pod.Manager
+	stateManager   *pod.StateManager
 }
 
 // NewHandler 创建API处理器
-func NewHandler(service service.ProjectService, aizcPodManager *pod.Manager) *Handler {
+func NewHandler(service service.ProjectService, aizcPodManager *pod.Manager, stateManager *pod.StateManager) *Handler {
 	return &Handler{
 		service:        service,
 		aizcPodManager: aizcPodManager,
+		stateManager:   stateManager,
 	}
 }
 
@@ -777,7 +780,7 @@ func (h *Handler) GetWorkbenchVPhoneRequirement(c *gin.Context) {
 // UpdatePodRuntimeMode 更新Pod运行模式
 func (h *Handler) UpdatePodRuntimeMode(c *gin.Context) {
 	projectID := c.Param("id")
-        _ = projectID
+	_ = projectID
 	userID := getUserID(c)
 	if userID == "" {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
@@ -790,8 +793,13 @@ func (h *Handler) UpdatePodRuntimeMode(c *gin.Context) {
 		return
 	}
 
-	// TODO: 实现更新Pod运行模式逻辑
-	// 需要 StateManager 来更新模式
+	if h.stateManager != nil {
+		podName := fmt.Sprintf("aizc-%s", userID)
+		if err := h.stateManager.UpdateRuntimeMode(podName, req.RuntimeMode); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"ok":           true,
@@ -803,7 +811,7 @@ func (h *Handler) UpdatePodRuntimeMode(c *gin.Context) {
 // HibernatePod 休眠Pod
 func (h *Handler) HibernatePod(c *gin.Context) {
 	projectID := c.Param("id")
-        _ = projectID
+	_ = projectID
 	userID := getUserID(c)
 	if userID == "" {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
@@ -822,8 +830,13 @@ func (h *Handler) HibernatePod(c *gin.Context) {
 		return
 	}
 
-	// TODO: 调用 StateManager.HibernatePod
-	// 这里简化处理，直接返回成功
+	if h.stateManager != nil {
+		podName := fmt.Sprintf("aizc-%s", userID)
+		if err := h.stateManager.HibernatePod(c.Request.Context(), podName); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"ok":      true,
@@ -835,7 +848,7 @@ func (h *Handler) HibernatePod(c *gin.Context) {
 // WakePod 唤醒Pod
 func (h *Handler) WakePod(c *gin.Context) {
 	projectID := c.Param("id")
-        _ = projectID
+	_ = projectID
 	userID := getUserID(c)
 	if userID == "" {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
@@ -854,8 +867,13 @@ func (h *Handler) WakePod(c *gin.Context) {
 		return
 	}
 
-	// TODO: 调用 StateManager.WakePod
-	// 这里简化处理，直接返回成功
+	if h.stateManager != nil {
+		podName := fmt.Sprintf("aizc-%s", userID)
+		if err := h.stateManager.WakePod(c.Request.Context(), podName, userID); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"ok":      true,
@@ -867,7 +885,7 @@ func (h *Handler) WakePod(c *gin.Context) {
 // RecordPodActivity 记录Pod活跃事件
 func (h *Handler) RecordPodActivity(c *gin.Context) {
 	projectID := c.Param("id")
-        _ = projectID
+	_ = projectID
 	userID := getUserID(c)
 	if userID == "" {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
@@ -892,7 +910,10 @@ func (h *Handler) RecordPodActivity(c *gin.Context) {
 		return
 	}
 
-	// TODO: 调用 StateManager.RecordActivity
+	if h.stateManager != nil {
+		podName := fmt.Sprintf("aizc-%s", userID)
+		h.stateManager.RecordActivity(podName, event.Type)
+	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"ok":      true,
