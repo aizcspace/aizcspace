@@ -1,5 +1,5 @@
 # GAAS Platform Miner Service Dockerfile
-FROM registry.aizcspace.com/gaas/golang:1.25-alpine AS builder
+FROM registry.aizcspace.com/gaas/golang:1.24-alpine AS builder
 
 WORKDIR /app
 

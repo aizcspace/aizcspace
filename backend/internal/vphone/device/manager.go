@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"gaas-platform/backend/internal/vphone/client"
 	"gaas-platform/backend/internal/vphone/types"
 )
 
@@ -82,9 +83,10 @@ func NewManager(repo Repository, logger *slog.Logger) Manager {
 		logger = slog.Default()
 	}
 
+	adb := client.NewADBClient()
 	pool := NewPool(repo, logger)
-	recovery := NewRecovery(repo, logger)
-	monitor := NewMonitor(repo, recovery, logger)
+	recovery := NewRecovery(repo, adb, logger)
+	monitor := NewMonitor(repo, recovery, adb, logger)
 
 	return &manager{
 		repo:     repo,

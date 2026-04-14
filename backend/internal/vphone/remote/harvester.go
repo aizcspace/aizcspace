@@ -5,13 +5,16 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	autoscalingv1 "k8s.io/api/autoscaling/v1"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
+	"k8s.io/client-go/tools/clientcmd"
 )
 
 // HarvesterClient defines Harvester client interface
@@ -145,8 +148,16 @@ func NewHarvesterClient(kubeconfigPath string, logger *slog.Logger) (HarvesterCl
 
 // buildConfigFromFlags builds config from kubeconfig file
 func buildConfigFromFlags(kubeconfigPath string) (*rest.Config, error) {
-	// This is a placeholder - in production, use clientcmd.NewNonInteractiveDeferredLoadingClientConfig
-	return nil, fmt.Errorf("kubeconfig file loading not implemented")
+	loadingRules := clientcmd.NewDefaultClientConfigLoadingRules()
+	if kubeconfigPath != "" {
+		loadingRules.ExplicitPath = kubeconfigPath
+	}
+	configOverrides := &clientcmd.ConfigOverrides{}
+	kubeConfig := clientcmd.NewNonInteractiveDeferredLoadingClientConfig(
+		loadingRules,
+		configOverrides,
+	)
+	return kubeConfig.ClientConfig()
 }
 
 // CreateVM creates a new VM
@@ -316,32 +327,102 @@ func (c *harvesterClient) GetResourceQuota(ctx context.Context, namespace string
 
 // UpdateResourceQuota updates resource quota for a namespace
 func (c *harvesterClient) UpdateResourceQuota(ctx context.Context, namespace string, quota *ResourceQuota) error {
-	// This is a placeholder - implement based on your ResourceQuota structure
-	c.logger.Info("UpdateResourceQuota called", "namespace", namespace)
+	rq := &corev1.ResourceQuota{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "vphone-quota",
+			Namespace: namespace,
+		},
+		Spec: corev1.ResourceQuotaSpec{
+			Hard: corev1.ResourceList{
+				corev1.ResourceCPU:              *resource.NewQuantity(int64(quota.CPU), resource.DecimalSI),
+				corev1.ResourceMemory:           *resource.NewQuantity(int64(quota.Memory)*1024*1024, resource.BinarySI),
+				corev1.ResourceStorage:          *resource.NewQuantity(int64(quota.Storage)*1024*1024*1024, resource.BinarySI),
+				corev1.ResourcePods:             *resource.NewQuantity(int64(quota.VMCount), resource.DecimalSI),
+			},
+		},
+	}
+
+	_, err := c.client.CoreV1().ResourceQuotas(namespace).Update(ctx, rq, metav1.UpdateOptions{})
+	if err != nil {
+		// Try create if not exists
+		_, createErr := c.client.CoreV1().ResourceQuotas(namespace).Create(ctx, rq, metav1.CreateOptions{})
+		if createErr != nil {
+			return fmt.Errorf("failed to update resource quota: %w", err)
+		}
+	}
+
+	c.logger.Info("ResourceQuota updated", "namespace", namespace)
 	return nil
 }
 
-// EnableAutoScaling enables auto-scaling for a namespace
+// EnableAutoScaling enables auto-scaling for a namespace using HPA
 func (c *harvesterClient) EnableAutoScaling(ctx context.Context, namespace string, config AutoScalingConfig) error {
-	// This is a placeholder - implement using HPA (HorizontalPodAutoscaler)
-	c.logger.Info("EnableAutoScaling called", "namespace", namespace)
+	hpa := &autoscalingv1.HorizontalPodAutoscaler{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "vphone-autoscaler",
+			Namespace: namespace,
+		},
+		Spec: autoscalingv1.HorizontalPodAutoscalerSpec{
+			ScaleTargetRef: autoscalingv1.CrossVersionObjectReference{
+				APIVersion: "apps/v1",
+				Kind:       "Deployment",
+				Name:       "vphone-android",
+			},
+			MinReplicas:                    int32Ptr(int32(config.MinVMs)),
+			MaxReplicas:                    int32(config.MaxVMs),
+			TargetCPUUtilizationPercentage: int32Ptr(int32(config.TargetCPUUtil)),
+		},
+	}
+
+	_, err := c.client.AutoscalingV1().HorizontalPodAutoscalers(namespace).Update(ctx, hpa, metav1.UpdateOptions{})
+	if err != nil {
+		_, createErr := c.client.AutoscalingV1().HorizontalPodAutoscalers(namespace).Create(ctx, hpa, metav1.CreateOptions{})
+		if createErr != nil {
+			return fmt.Errorf("failed to enable auto-scaling: %w", err)
+		}
+	}
+
+	c.logger.Info("Auto-scaling enabled", "namespace", namespace)
 	return nil
 }
 
 // DisableAutoScaling disables auto-scaling for a namespace
 func (c *harvesterClient) DisableAutoScaling(ctx context.Context, namespace string) error {
-	c.logger.Info("DisableAutoScaling called", "namespace", namespace)
+	err := c.client.AutoscalingV1().HorizontalPodAutoscalers(namespace).Delete(ctx, "vphone-autoscaler", metav1.DeleteOptions{})
+	if err != nil {
+		return fmt.Errorf("failed to disable auto-scaling: %w", err)
+	}
+	c.logger.Info("Auto-scaling disabled", "namespace", namespace)
 	return nil
 }
 
 // GetAutoScalingStatus gets auto-scaling status for a namespace
 func (c *harvesterClient) GetAutoScalingStatus(ctx context.Context, namespace string) (*AutoScalingStatus, error) {
-	// This is a placeholder
-	return &AutoScalingStatus{
-		Enabled:    false,
-		CurrentVMs: 0,
-		DesiredVMs: 0,
-	}, nil
+	hpa, err := c.client.AutoscalingV1().HorizontalPodAutoscalers(namespace).Get(ctx, "vphone-autoscaler", metav1.GetOptions{})
+	if err != nil {
+		return &AutoScalingStatus{
+			Enabled:    false,
+			CurrentVMs: 0,
+			DesiredVMs: 0,
+		}, nil
+	}
+
+	status := &AutoScalingStatus{
+		Enabled:    hpa != nil,
+		CurrentVMs: int(hpa.Status.CurrentReplicas),
+		DesiredVMs: int(hpa.Status.DesiredReplicas),
+	}
+
+	if hpa.Status.LastScaleTime != nil {
+		t := hpa.Status.LastScaleTime.Time
+		status.LastScaleUp = &t
+	}
+
+	return status, nil
+}
+
+func int32Ptr(v int32) *int32 {
+	return &v
 }
 
 // podToVM converts a Pod to VM
@@ -393,8 +474,10 @@ func (c *harvesterClient) podToVM(pod *corev1.Pod) *VM {
 // Helper functions
 
 func parseVMID(vmID string) (namespace, name string) {
-	// Simple parsing - assumes format "namespace/name"
-	// In production, use proper parsing
+	parts := strings.SplitN(vmID, "/", 2)
+	if len(parts) == 2 {
+		return parts[0], parts[1]
+	}
 	return "default", vmID
 }
 

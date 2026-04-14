@@ -1,8 +1,10 @@
 package auth
 
 import (
+	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
 
 	"github.com/gin-gonic/gin"
 	"gaas-platform/backend/internal/auth/jwt"
@@ -286,17 +288,28 @@ func (h *SocialBindingHandler) GetSocialAuthURL(c *gin.Context) {
 }
 
 // getAdminToken obtains an admin token for Keycloak Admin API operations
-// In production, this should use a service account or configured credentials
+// Priority: 1) service account env, 2) admin credentials env, 3) dev headers, 4) user bearer token
 func (h *SocialBindingHandler) getAdminToken(c *gin.Context) (string, error) {
-	// Try to get from headers first (for development/testing)
-	adminUsername := c.GetHeader("X-Admin-Username")
-	adminPassword := c.GetHeader("X-Admin-Password")
+	// 1. Production: service account token from environment
+	if saToken := os.Getenv("KEYCLOAK_SERVICE_ACCOUNT_TOKEN"); saToken != "" {
+		return saToken, nil
+	}
 
+	// 2. Production: admin credentials from environment
+	adminUsername := os.Getenv("KEYCLOAK_ADMIN_USERNAME")
+	adminPassword := os.Getenv("KEYCLOAK_ADMIN_PASSWORD")
 	if adminUsername != "" && adminPassword != "" {
 		return h.socialClient.keycloakClient.GetAdminToken(adminUsername, adminPassword)
 	}
 
-	// Try to get from user's token (if they have admin role)
+	// 3. Development/testing: headers
+	headerUsername := c.GetHeader("X-Admin-Username")
+	headerPassword := c.GetHeader("X-Admin-Password")
+	if headerUsername != "" && headerPassword != "" {
+		return h.socialClient.keycloakClient.GetAdminToken(headerUsername, headerPassword)
+	}
+
+	// 4. Fallback: user's bearer token (if they have admin role)
 	userToken := c.GetHeader("Authorization")
 	if userToken != "" {
 		if len(userToken) > 7 && userToken[:7] == "Bearer " {
@@ -305,7 +318,5 @@ func (h *SocialBindingHandler) getAdminToken(c *gin.Context) (string, error) {
 		return userToken, nil
 	}
 
-	// In production, you should use a service account token from configuration
-	// This is a placeholder - implement based on your deployment setup
-	return "", nil
+	return "", fmt.Errorf("no admin token available")
 }

@@ -5,7 +5,7 @@
 set -e
 
 # 配置
-LOCAL_REGISTRY="https://registry.aizcspace.com"
+LOCAL_REGISTRY="registry.aizcspace.com"
 VERSION=${VERSION:-"v1.0.0"}
 BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 

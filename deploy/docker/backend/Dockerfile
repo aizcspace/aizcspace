@@ -1,7 +1,7 @@
 # GAAS Platform Backend Dockerfile
 # 单体应用架构 - 包含所有模块
 
-FROM registry.aizcspace.com/gaas/golang:1.25-alpine AS builder
+FROM registry.aizcspace.com/gaas/golang:1.24-alpine AS builder
 
 WORKDIR /app
 

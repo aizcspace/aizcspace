@@ -53,8 +53,8 @@ func NewModule(db *gorm.DB) *Module {
 	orderService := service.NewOrderService(orderRepo, positionRepo, tradeRepo)
 	backtestService := service.NewBacktestService(backtestRepo, strategyRepo)
 
-	// Initialize AIZC service
-	aizcService := service.NewAIZCService(aizcClient, strategyRepo, agentRepo, orderRepo, positionRepo, tradeRepo)
+	// Initialize AIZC service (nil executionEngine defaults to simulated)
+	aizcService := service.NewAIZCService(aizcClient, strategyRepo, agentRepo, orderRepo, positionRepo, tradeRepo, nil)
 
 	// Initialize handlers
 	h := handler.NewHandler(strategyService, agentService, orderService, backtestService)

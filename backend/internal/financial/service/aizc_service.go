@@ -14,15 +14,50 @@ import (
 	"gaas-platform/backend/internal/financial/repository"
 )
 
+// ExecutionEngine defines the trade execution interface
+type ExecutionEngine interface {
+	ExecuteOrder(ctx context.Context, order *domain.Order) (*domain.Trade, error)
+}
+
+// SimulatedExecutionEngine simulates order execution for testing/development
+type SimulatedExecutionEngine struct{}
+
+// ExecuteOrder simulates filling an order immediately
+func (e *SimulatedExecutionEngine) ExecuteOrder(ctx context.Context, order *domain.Order) (*domain.Trade, error) {
+	now := time.Now()
+	order.Status = domain.OrderStatusFilled
+	order.FilledSize = order.Size
+	order.AvgFillPrice = order.Price
+	order.ExchangeOrderID = generateID()
+	order.ExecutedAt = &now
+
+	trade := &domain.Trade{
+		ID:         generateID(),
+		UserID:     order.UserID,
+		AgentID:    order.AgentID,
+		OrderID:    order.ID,
+		Symbol:     order.Symbol,
+		Side:       order.Side,
+		Size:       order.Size,
+		Price:      order.Price,
+		Fee:        "0",
+		Exchange:   order.Exchange,
+		ExecutedAt: now,
+		CreatedAt:  now,
+	}
+	return trade, nil
+}
+
 // AIZCService provides AIZC CLI-driven financial services
 type AIZCService struct {
-	aizcClient      *aizc.Client
-	orchestrator    *agent.Orchestrator
-	strategyRepo    *repository.StrategyRepository
-	agentRepo       *repository.AgentRepository
-	orderRepo       *repository.OrderRepository
-	positionRepo    *repository.PositionRepository
-	tradeRepo       *repository.TradeRepository
+	aizcClient       *aizc.Client
+	orchestrator     *agent.Orchestrator
+	executionEngine  ExecutionEngine
+	strategyRepo     *repository.StrategyRepository
+	agentRepo        *repository.AgentRepository
+	orderRepo        *repository.OrderRepository
+	positionRepo     *repository.PositionRepository
+	tradeRepo        *repository.TradeRepository
 }
 
 // NewAIZCService creates a new AIZC-driven service
@@ -33,17 +68,22 @@ func NewAIZCService(
 	orderRepo *repository.OrderRepository,
 	positionRepo *repository.PositionRepository,
 	tradeRepo *repository.TradeRepository,
+	executionEngine ExecutionEngine,
 ) *AIZCService {
 	orchestrator := agent.NewOrchestrator(aizcClient)
+	if executionEngine == nil {
+		executionEngine = &SimulatedExecutionEngine{}
+	}
 
 	return &AIZCService{
-		aizcClient:   aizcClient,
-		orchestrator: orchestrator,
-		strategyRepo: strategyRepo,
-		agentRepo:    agentRepo,
-		orderRepo:    orderRepo,
-		positionRepo: positionRepo,
-		tradeRepo:    tradeRepo,
+		aizcClient:      aizcClient,
+		orchestrator:    orchestrator,
+		executionEngine: executionEngine,
+		strategyRepo:    strategyRepo,
+		agentRepo:       agentRepo,
+		orderRepo:       orderRepo,
+		positionRepo:    positionRepo,
+		tradeRepo:       tradeRepo,
 	}
 }
 
@@ -292,8 +332,26 @@ func (s *AIZCService) ExecuteTrade(ctx context.Context, userID string, decision 
 		return nil, fmt.Errorf("create order failed: %w", err)
 	}
 
-	// TODO: Send to execution engine
-	log.Printf("Trade executed: %s %s %s at %s", decision.Action, decision.Size, agent.Symbol, decision.Price)
+	// Execute via execution engine
+	trade, err := s.executionEngine.ExecuteOrder(ctx, order)
+	if err != nil {
+		order.Status = domain.OrderStatusFailed
+		order.ErrorMessage = err.Error()
+		if updateErr := s.orderRepo.Update(ctx, order); updateErr != nil {
+			log.Printf("Failed to update failed order: %v", updateErr)
+		}
+		return nil, fmt.Errorf("execution failed: %w", err)
+	}
+
+	// Save updated order and trade
+	if err := s.orderRepo.Update(ctx, order); err != nil {
+		log.Printf("Failed to update filled order: %v", err)
+	}
+	if err := s.tradeRepo.Create(ctx, trade); err != nil {
+		log.Printf("Failed to save trade: %v", err)
+	}
+
+	log.Printf("Trade executed: %s %s %s at %s (trade_id=%s)", decision.Action, decision.Size, agent.Symbol, order.Price, trade.ID)
 
 	return order, nil
 }
