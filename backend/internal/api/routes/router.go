@@ -32,6 +32,7 @@ import (
 	"gaas-platform/backend/internal/organization"
 	"gaas-platform/backend/internal/projects"
 	"gaas-platform/backend/internal/rag"
+	"gaas-platform/backend/internal/realtime"
 	"gaas-platform/backend/internal/talent"
 	"gaas-platform/backend/internal/token"
 	"gaas-platform/backend/internal/user"
@@ -51,13 +52,20 @@ type Router struct {
 	logger  *slog.Logger
 	db     *gorm.DB
 	router  *gin.Engine
+	hub     *realtime.Hub
 }
 
 // NewRouter creates a new router
 func NewRouter(db *gorm.DB) *Router {
+	return NewRouterWithHub(db, nil)
+}
+
+// NewRouterWithHub creates a new router with an optional realtime hub
+func NewRouterWithHub(db *gorm.DB, hub *realtime.Hub) *Router {
 	return &Router{
 		db:     db,
 		router:  gin.Default(),
+		hub:    hub,
 	}
 }
 
@@ -588,7 +596,7 @@ func (r *Router) registerWalletRoutes(group *gin.RouterGroup) error {
 
 // registerAIZCRoutes registers AIZC workspace routes
 func (r *Router) registerAIZCRoutes(group *gin.RouterGroup) error {
-	module, err := aizc.NewModule(r.db)
+	module, err := aizc.NewModule(r.db, r.hub)
 	if err != nil {
 		// AIZC requires K8S client; log warning but do not block server startup
 		slog.Warn("aizc module disabled: failed to initialize", "error", err)

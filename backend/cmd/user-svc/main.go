@@ -24,6 +24,8 @@ import (
 	"gaas-platform/backend/internal/auth/jwt"
 	"gaas-platform/backend/internal/auth/keycloak"
 	knowledgerepo "gaas-platform/backend/internal/knowledge/repository"
+	"gaas-platform/backend/internal/marketplace"
+	"gaas-platform/backend/internal/projects"
 	userapi "gaas-platform/backend/internal/user/api"
 	userdomain "gaas-platform/backend/internal/user/domain"
 	usergrpc "gaas-platform/backend/internal/user/grpc"
@@ -187,6 +189,20 @@ func main() {
 		userV2Service := userservice.NewV2Service(keycloakClient, userRepo, knowledgeRepo)
 		userV2Handler := userapi.NewV2Handler(userV2Service)
 		v2 := router.Group("/api/v2")
+
+		// Register real modules before user v2 stubs so they take priority
+		projectsModule := projects.NewModule(db)
+		projectsModule.RegisterRoutes(v2)
+
+		marketplaceModule := marketplace.NewModule(db)
+		if marketplaceModule.Handler != nil {
+			v2.GET("/market/mcp/items", marketplaceModule.Handler.ListResources)
+			v2.GET("/skillmarkets", marketplaceModule.Handler.ListResources)
+			v2.GET("/skillmarkets/:id", marketplaceModule.Handler.GetResource)
+			v2.GET("/talentmarkets", marketplaceModule.Handler.ListResources)
+			v2.GET("/talentmarkets/:id", marketplaceModule.Handler.GetResource)
+		}
+
 		// Apply JWT middleware only to user v2 routes (HS256 local tokens)
 		userV2 := v2.Group("", jwt.Middleware(authModule.Validator))
 		userV2Handler.RegisterV2Routes(userV2)

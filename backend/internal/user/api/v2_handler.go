@@ -151,47 +151,6 @@ func (h *V2Handler) RegisterV2Routes(router *gin.RouterGroup) {
 		user.POST("/2fa/verify", h.VerifyTwoFactor)
 	}
 
-	// Projects stub (frontend calls many v2/projects APIs)
-	projects := router.Group("/projects")
-	{
-		projects.GET("", h.stubProjectsList)
-		projects.POST("", h.stubProjectsCreate)
-		projects.GET("/my-projects", h.stubProjectsList)
-		projects.GET("/token/:token/price", h.stubProjectTokenPrice)
-		projects.GET("/gitlab/repos", h.stubGitlabRepos)
-		projects.GET("/gitlab/repos/:id/branches", h.stubGitlabBranches)
-		projects.GET("/gitlab/namespaces", h.stubGitlabNamespaces)
-
-		proj := projects.Group("/:id")
-		{
-			proj.GET("", h.stubProjectGet)
-			proj.GET("/runtime", h.stubProjectRuntime)
-			proj.POST("/runtime/pause", h.stubProjectRuntimeAction)
-			proj.POST("/runtime/resume", h.stubProjectRuntimeAction)
-			proj.POST("/runtime/stop", h.stubProjectRuntimeAction)
-			proj.GET("/balance", h.stubProjectBalance)
-			proj.GET("/members", h.stubProjectMembers)
-			proj.POST("/members", h.stubProjectAddMember)
-			proj.DELETE("/members/:keycloak_id", h.stubProjectRemoveMember)
-			proj.GET("/staking-status", h.stubProjectStakingStatus)
-			proj.POST("/stake/lock", h.stubProjectStakeLock)
-			proj.POST("/submit", h.stubProjectSubmit)
-			proj.GET("/gitlab/mrs", h.stubGitlabMRs)
-			proj.GET("/gitlab/pipelines", h.stubGitlabPipelines)
-
-			proj.GET("/aizc/workspace", h.stubAizcWorkspace)
-			proj.POST("/aizc/workspace", h.stubAizcWorkspaceCreate)
-			proj.GET("/aizc/workspace/bill", h.stubAizcWorkspaceBill)
-			proj.GET("/aizc/status", h.stubAizcStatus)
-			proj.GET("/aizc/config", h.stubAizcConfig)
-			proj.POST("/aizc/config", h.stubAizcConfigUpdate)
-			proj.POST("/aizc/restart", h.stubAizcRestart)
-			proj.POST("/aizc/install-mcp", h.stubAizcInstallMCP)
-			proj.POST("/aizc/uninstall-mcp", h.stubAizcUninstallMCP)
-			proj.GET("/aizc/installed-items", h.stubAizcInstalledItems)
-		}
-	}
-
 	// Knowledge stub routes
 	knowledge := router.Group("/knowledge")
 	{
@@ -206,16 +165,6 @@ func (h *V2Handler) RegisterV2Routes(router *gin.RouterGroup) {
 		workspace.GET("/homes", h.stubWorkspaceHomes)
 		workspace.GET("/recent", h.stubWorkspaceHomes)
 	}
-
-	// Marketplace stub routes
-	market := router.Group("/market")
-	{
-		market.GET("/mcp/items", h.stubMarketItems)
-	}
-	router.GET("/skillmarkets", h.stubMarketItems)
-	router.GET("/skillmarkets/:id", h.stubMarketItemDetail)
-	router.GET("/talentmarkets", h.stubMarketItems)
-	router.GET("/talentmarkets/:id", h.stubMarketItemDetail)
 
 	// Aliases used by frontend
 	router.GET("/knowledges", h.stubKnowledgeList)
@@ -1104,121 +1053,6 @@ func (h *V2Handler) VerifyTwoFactor(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ok": true, "verified": true})
 }
 
-// ===== Project stub handlers =====
-
-func (h *V2Handler) stubProjectsList(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"items": []interface{}{}, "total": 0, "page": 1, "page_size": 20})
-}
-
-func (h *V2Handler) stubProjectsCreate(c *gin.Context) {
-	c.JSON(http.StatusCreated, gin.H{"id": "proj_" + randID(), "status": "draft"})
-}
-
-func (h *V2Handler) stubProjectGet(c *gin.Context) {
-	id := c.Param("id")
-	c.JSON(http.StatusOK, gin.H{"id": id, "name": "Project " + id, "status": "active"})
-}
-
-func (h *V2Handler) stubProjectRuntime(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"status": "running", "uptime": 3600})
-}
-
-func (h *V2Handler) stubProjectRuntimeAction(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"ok": true})
-}
-
-func (h *V2Handler) stubProjectBalance(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"balance": 0, "currency": "AIZC"})
-}
-
-func (h *V2Handler) stubProjectMembers(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"items": []interface{}{}, "total": 0})
-}
-
-func (h *V2Handler) stubProjectAddMember(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"ok": true})
-}
-
-func (h *V2Handler) stubProjectRemoveMember(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"ok": true})
-}
-
-func (h *V2Handler) stubProjectStakingStatus(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"staked": false, "amount": 0})
-}
-
-func (h *V2Handler) stubProjectStakeLock(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"ok": true, "tx_hash": "0x" + randID()})
-}
-
-func (h *V2Handler) stubProjectSubmit(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"ok": true, "status": "pending_review"})
-}
-
-func (h *V2Handler) stubGitlabRepos(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"items": []interface{}{}, "total": 0})
-}
-
-func (h *V2Handler) stubGitlabBranches(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"items": []interface{}{}, "total": 0})
-}
-
-func (h *V2Handler) stubGitlabNamespaces(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"items": []interface{}{}, "total": 0})
-}
-
-func (h *V2Handler) stubGitlabMRs(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"items": []interface{}{}, "total": 0})
-}
-
-func (h *V2Handler) stubGitlabPipelines(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"items": []interface{}{}, "total": 0})
-}
-
-func (h *V2Handler) stubProjectTokenPrice(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"token": c.Param("token"), "price": 0, "currency": "USDT"})
-}
-
-func (h *V2Handler) stubAizcWorkspace(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"id": "ws_" + randID(), "status": "active"})
-}
-
-func (h *V2Handler) stubAizcWorkspaceCreate(c *gin.Context) {
-	c.JSON(http.StatusCreated, gin.H{"id": "ws_" + randID(), "status": "active"})
-}
-
-func (h *V2Handler) stubAizcWorkspaceBill(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"amount": 0, "currency": "AIZC", "period": "monthly"})
-}
-
-func (h *V2Handler) stubAizcStatus(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"status": "ready", "pods": []interface{}{}})
-}
-
-func (h *V2Handler) stubAizcConfig(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"model": "default", "timeout": 30})
-}
-
-func (h *V2Handler) stubAizcConfigUpdate(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"ok": true})
-}
-
-func (h *V2Handler) stubAizcRestart(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"ok": true})
-}
-
-func (h *V2Handler) stubAizcInstallMCP(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"ok": true})
-}
-
-func (h *V2Handler) stubAizcUninstallMCP(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"ok": true})
-}
-
-func (h *V2Handler) stubAizcInstalledItems(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"items": []interface{}{}, "total": 0})
-}
-
 // ===== Knowledge stub handlers =====
 
 func (h *V2Handler) stubKnowledgeList(c *gin.Context) {
@@ -1275,16 +1109,6 @@ func (h *V2Handler) stubKnowledgeDocuments(c *gin.Context) {
 
 func (h *V2Handler) stubWorkspaceHomes(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"items": []interface{}{}, "total": 0})
-}
-
-// ===== Marketplace stub handlers =====
-
-func (h *V2Handler) stubMarketItems(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"items": []interface{}{}, "total": 0})
-}
-
-func (h *V2Handler) stubMarketItemDetail(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"id": c.Param("id"), "name": "Item " + c.Param("id"), "price": 0})
 }
 
 // randID generates a random ID string
