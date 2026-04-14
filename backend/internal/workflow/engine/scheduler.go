@@ -82,6 +82,7 @@ type NATSScheduler struct {
 	workQueue  string
 	mu         sync.RWMutex
 	handlers   map[TaskType]TaskHandler
+	tasks      map[string]*Task
 	logger     *slog.Logger
 	started    bool
 	cancelFunc context.CancelFunc
@@ -118,6 +119,7 @@ func NewNATSScheduler(config NATSSchedulerConfig, logger *slog.Logger) (*NATSSch
 		taskStream: config.StreamName,
 		workQueue:  config.ConsumerName,
 		handlers:   make(map[TaskType]TaskHandler),
+		tasks:      make(map[string]*Task),
 		logger:     logger,
 	}, nil
 }
@@ -196,6 +198,9 @@ func (s *NATSScheduler) Schedule(ctx context.Context, task *Task) error {
 	}
 
 	task.Status = TaskStatusPending
+	s.mu.Lock()
+	s.tasks[task.ID] = task
+	s.mu.Unlock()
 	s.logger.Debug("Task scheduled", "task_id", task.ID, "type", task.Type)
 	return nil
 }
@@ -221,27 +226,64 @@ func (s *NATSScheduler) ScheduleWithDelay(ctx context.Context, task *Task, delay
 		s.js.Publish(ctx, subject, data)
 	}()
 
+	s.mu.Lock()
+	s.tasks[task.ID] = task
+	s.mu.Unlock()
+
 	s.logger.Debug("Task scheduled with delay", "task_id", task.ID, "delay", delay)
 	return nil
 }
 
 // GetTask gets a task by ID
 func (s *NATSScheduler) GetTask(ctx context.Context, taskID string) (*Task, error) {
-	// In a real implementation, this would query a database
-	// For now, return not found
-	return nil, fmt.Errorf("task not found: %s", taskID)
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	task, ok := s.tasks[taskID]
+	if !ok {
+		return nil, fmt.Errorf("task not found: %s", taskID)
+	}
+	// Return a copy to avoid races
+	taskCopy := *task
+	return &taskCopy, nil
 }
 
 // CancelTask cancels a scheduled task
 func (s *NATSScheduler) CancelTask(ctx context.Context, taskID string) error {
-	// In a real implementation, this would mark the task as cancelled
-	return fmt.Errorf("task cancellation not implemented")
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	task, ok := s.tasks[taskID]
+	if !ok {
+		return fmt.Errorf("task not found: %s", taskID)
+	}
+
+	if task.Status == TaskStatusCompleted || task.Status == TaskStatusFailed || task.Status == TaskStatusCancelled {
+		return fmt.Errorf("task cannot be cancelled in status: %s", task.Status)
+	}
+
+	task.Status = TaskStatusCancelled
+	return nil
 }
 
 // ListTasks lists tasks with optional filters
 func (s *NATSScheduler) ListTasks(ctx context.Context, workflowID string, status TaskStatus) ([]*Task, error) {
-	// In a real implementation, this would query a database
-	return []*Task{}, nil
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	result := make([]*Task, 0, len(s.tasks))
+	for _, task := range s.tasks {
+		if workflowID != "" && (task.Workflow == nil || task.Workflow.ID != workflowID) {
+			continue
+		}
+		if status != "" && task.Status != status {
+			continue
+		}
+		taskCopy := *task
+		result = append(result, &taskCopy)
+	}
+
+	return result, nil
 }
 
 // RegisterHandler registers a handler for a task type
@@ -331,18 +373,36 @@ func (s *NATSScheduler) handleMessage(ctx context.Context, msg jetstream.Msg) {
 	task.StartedAt = &now
 	task.Status = TaskStatusRunning
 
+	// Track in-memory state
+	s.mu.Lock()
+	if tracked, ok := s.tasks[task.ID]; ok {
+		tracked.Status = TaskStatusRunning
+		tracked.StartedAt = &now
+	}
+	s.mu.Unlock()
+
 	if err := handler(ctx, &task); err != nil {
 		s.logger.Error("Task execution failed", "task_id", task.ID, "error", err)
 		task.Status = TaskStatusFailed
 		task.Error = err.Error()
 
-		// Check retry
-		if task.RetryCount < task.MaxRetries {
-			task.RetryCount++
-			task.Status = TaskStatusPending
-			// Re-queue for retry
-			s.ScheduleWithDelay(ctx, &task, time.Second*time.Duration(task.RetryCount))
+		s.mu.Lock()
+		if tracked, ok := s.tasks[task.ID]; ok {
+			tracked.Status = TaskStatusFailed
+			tracked.Error = err.Error()
+
+			// Check retry
+			if tracked.RetryCount < tracked.MaxRetries {
+				tracked.RetryCount++
+				tracked.Status = TaskStatusPending
+				// Re-queue for retry
+				s.mu.Unlock()
+				s.ScheduleWithDelay(ctx, tracked, time.Second*time.Duration(tracked.RetryCount))
+				msg.Nak()
+				return
+			}
 		}
+		s.mu.Unlock()
 
 		msg.Nak()
 		return
@@ -352,6 +412,13 @@ func (s *NATSScheduler) handleMessage(ctx context.Context, msg jetstream.Msg) {
 	completedAt := time.Now()
 	task.CompletedAt = &completedAt
 	task.Status = TaskStatusCompleted
+
+	s.mu.Lock()
+	if tracked, ok := s.tasks[task.ID]; ok {
+		tracked.Status = TaskStatusCompleted
+		tracked.CompletedAt = &completedAt
+	}
+	s.mu.Unlock()
 
 	msg.Ack()
 	s.logger.Debug("Task completed", "task_id", task.ID)

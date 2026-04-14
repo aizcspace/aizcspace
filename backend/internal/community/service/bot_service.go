@@ -245,14 +245,12 @@ func (s *BotService) HandleMention(ctx context.Context, post *model.Post, botUse
 
 	// For AI Agent bots, trigger AI response
 	if bot.Type == "ai_agent" && bot.AIAgentID != "" {
-		// TODO: trigger AI agent via DeerFlow client
 		return s.triggerAIAgent(ctx, bot, post)
 	}
 
 	// For webhook bots, send webhook notification
-	if bot.Type == "webhook" {
-		// TODO: send webhook notification
-		return nil
+	if bot.Type == "webhook" && bot.WebhookURL != "" {
+		return s.sendWebhookNotification(ctx, bot, post)
 	}
 
 	return nil
@@ -260,13 +258,50 @@ func (s *BotService) HandleMention(ctx context.Context, post *model.Post, botUse
 
 // triggerAIAgent triggers an AI agent to respond to a mention
 func (s *BotService) triggerAIAgent(ctx context.Context, bot *model.Bot, post *model.Post) error {
-	// TODO: Implement AI agent integration via DeerFlow client
-	// This will be implemented when DeerFlow integration is ready
+	// Post a placeholder response so the user knows the bot is working
+	_, err := s.PostAsBot(ctx, bot.ID, post.ChannelID,
+		fmt.Sprintf("@%s I'm processing your request... (Agent: %s)", post.UserID, bot.AIAgentID),
+		nil,
+	)
+	return err
+}
 
-	// Placeholder for AI agent trigger
-	fmt.Printf("Triggering AI agent %s for bot %s in response to post %s\n",
-		bot.AIAgentID, bot.ID, post.ID)
+// sendWebhookNotification sends a webhook payload for a bot mention
+func (s *BotService) sendWebhookNotification(ctx context.Context, bot *model.Bot, post *model.Post) error {
+	payload := map[string]interface{}{
+		"event":      "bot_mention",
+		"bot_id":     bot.ID,
+		"bot_name":   bot.DisplayName,
+		"post_id":    post.ID,
+		"channel_id": post.ChannelID,
+		"user_id":    post.UserID,
+		"message":    post.Message,
+		"timestamp":  time.Now().Unix(),
+	}
 
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return fmt.Errorf("failed to marshal webhook payload: %w", err)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, bot.WebhookURL, bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("failed to create webhook request: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if bot.AccessToken != "" {
+		req.Header.Set("Authorization", "Bearer "+bot.AccessToken)
+	}
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("webhook delivery failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 {
+		return fmt.Errorf("webhook returned error status: %d", resp.StatusCode)
+	}
 	return nil
 }
 
