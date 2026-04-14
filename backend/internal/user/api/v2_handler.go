@@ -28,12 +28,16 @@ type UserServiceV2 interface {
 	SendVerifyEmail(ctx context.Context, userID string) error
 	CheckUsernameUnique(ctx context.Context, username string) (bool, error)
 	CheckEmailUnique(ctx context.Context, email string) (bool, error)
-	RevokeOtherSessions(ctx context.Context, userID string) error
+	RevokeOtherSessions(ctx context.Context, userID string, currentSessionID string) error
 	GetActiveSessions(ctx context.Context, userID string) ([]service.SessionInfo, error)
 	LogoutSession(ctx context.Context, userID string, sessionID string) error
 	GetLoginHistory(ctx context.Context, userID string, limit int) ([]service.LoginRecord, error)
 	ChangePassword(ctx context.Context, userID string, req *service.ChangePasswordRequest) error
+	RequestPasswordReset(ctx context.Context, req *service.ForgotPasswordRequest) error
+	ResetPassword(ctx context.Context, req *service.ResetPasswordRequest) error
 	EnableTwoFactor(ctx context.Context, userID string) (*service.TwoFactorSetup, error)
+	VerifyTwoFactorSetup(ctx context.Context, userID string, req *service.VerifyTwoFactorRequest) error
+	GetTwoFactorStatus(ctx context.Context, userID string) (enabled bool, setupPending bool, err error)
 	DisableTwoFactor(ctx context.Context, userID string, code string) error
 	DeleteAccount(ctx context.Context, userID string, password string) error
 	ExportData(ctx context.Context, userID string) (*service.UserDataExport, error)
@@ -90,8 +94,10 @@ func (h *V2Handler) RegisterV2Routes(router *gin.RouterGroup) {
 		// Login history
 		user.GET("/login-history", h.GetLoginHistory)
 
-		// Password change
+		// Password change & reset
 		user.POST("/change-password", h.ChangePassword)
+		user.POST("/forgot-password", h.ForgotPassword)
+		user.POST("/reset-password", h.ResetPassword)
 
 		// Two-factor authentication
 		user.POST("/2fa/enable", h.EnableTwoFactor)
@@ -382,7 +388,8 @@ func (h *V2Handler) RevokeOtherSessions(c *gin.Context) {
 		return
 	}
 
-	if err := h.userService.RevokeOtherSessions(c, userID); err != nil {
+	currentSession := c.GetHeader("X-Session-ID")
+	if err := h.userService.RevokeOtherSessions(c, userID, currentSession); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -420,6 +427,38 @@ func (h *V2Handler) ChangePassword(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"ok": true, "message": "Password updated successfully"})
+}
+
+// ForgotPassword handles password reset request
+func (h *V2Handler) ForgotPassword(c *gin.Context) {
+	var req service.ForgotPasswordRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	if err := h.userService.RequestPasswordReset(c, &req); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"ok": true, "message": "If the email exists, a reset link has been sent"})
+}
+
+// ResetPassword handles password reset confirmation
+func (h *V2Handler) ResetPassword(c *gin.Context) {
+	var req service.ResetPasswordRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	if err := h.userService.ResetPassword(c, &req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"ok": true, "message": "Password has been reset successfully"})
 }
 
 // getUserIDFromContext extracts user ID from gin context
@@ -1045,13 +1084,31 @@ func (h *V2Handler) GetTwoFactorStatus(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"enabled": false, "methods": []string{}})
+	enabled, setupPending, err := h.userService.GetTwoFactorStatus(c, userID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	methods := []string{}
+	if enabled {
+		methods = append(methods, "totp")
+	}
+	c.JSON(http.StatusOK, gin.H{"enabled": enabled, "setupPending": setupPending, "methods": methods})
 }
 
 func (h *V2Handler) VerifyTwoFactor(c *gin.Context) {
 	userID := getUserIDFromContext(c)
 	if userID == "" {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+	var req service.VerifyTwoFactorRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	if err := h.userService.VerifyTwoFactorSetup(c, userID, &req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true, "verified": true})

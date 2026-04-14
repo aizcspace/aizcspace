@@ -255,7 +255,11 @@ func initDB() (*gorm.DB, error) {
 	}
 
 	// AutoMigrate 创建/更新表结构
-	if err := db.AutoMigrate(&userdomain.User{}); err != nil {
+	if err := db.AutoMigrate(
+		&userdomain.User{},
+		&userdomain.UserSession{},
+		&userdomain.PasswordResetToken{},
+	); err != nil {
 		return nil, err
 	}
 

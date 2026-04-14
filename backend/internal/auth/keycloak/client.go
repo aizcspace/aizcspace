@@ -450,3 +450,28 @@ func (c *Client) CheckUserPasswordSetup(ctx context.Context, userID, adminToken 
 	// No password credential found - user needs to set up password
 	return true, nil
 }
+
+// DeleteUser deletes a user from Keycloak by ID
+func (c *Client) DeleteUser(ctx context.Context, userID, adminToken string) error {
+	deleteURL := fmt.Sprintf("%s/admin/realms/%s/users/%s", c.baseURL, c.realm, userID)
+
+	req, err := http.NewRequestWithContext(ctx, "DELETE", deleteURL, nil)
+	if err != nil {
+		return fmt.Errorf("failed to create request: %w", err)
+	}
+
+	req.Header.Set("Authorization", "Bearer "+adminToken)
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("failed to execute request: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusNoContent && resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		return fmt.Errorf("failed to delete user (status %d): %s", resp.StatusCode, string(body))
+	}
+
+	return nil
+}

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"gaas-platform/backend/internal/user/domain"
 
@@ -121,4 +122,75 @@ func (r *UserRepository) LinkArbitrumAddress(ctx context.Context, userID, addres
 		return fmt.Errorf("failed to link arbitrum address: %w", result.Error)
 	}
 	return nil
+}
+
+// ===== Session Management =====
+
+// CreateSession creates a new user session
+func (r *UserRepository) CreateSession(ctx context.Context, session *domain.UserSession) error {
+	return r.db.WithContext(ctx).Create(session).Error
+}
+
+// GetSessionByID gets a session by its ID
+func (r *UserRepository) GetSessionByID(ctx context.Context, sessionID string) (*domain.UserSession, error) {
+	var session domain.UserSession
+	result := r.db.WithContext(ctx).Where("id = ?", sessionID).First(&session)
+	if errors.Is(result.Error, gorm.ErrRecordNotFound) {
+		return nil, ErrUserNotFound
+	}
+	if result.Error != nil {
+		return nil, result.Error
+	}
+	return &session, nil
+}
+
+// GetActiveSessionsByUserID gets all active sessions for a user
+func (r *UserRepository) GetActiveSessionsByUserID(ctx context.Context, userID string) ([]domain.UserSession, error) {
+	var sessions []domain.UserSession
+	err := r.db.WithContext(ctx).
+		Where("user_id = ? AND expires_at > ?", userID, time.Now()).
+		Order("created_at DESC").
+		Find(&sessions).Error
+	return sessions, err
+}
+
+// DeleteSession deletes a specific session
+func (r *UserRepository) DeleteSession(ctx context.Context, sessionID string) error {
+	return r.db.WithContext(ctx).Where("id = ?", sessionID).Delete(&domain.UserSession{}).Error
+}
+
+// DeleteOtherSessions deletes all sessions except the specified one for a user
+func (r *UserRepository) DeleteOtherSessions(ctx context.Context, userID, sessionID string) error {
+	return r.db.WithContext(ctx).
+		Where("user_id = ? AND id != ?", userID, sessionID).
+		Delete(&domain.UserSession{}).Error
+}
+
+// ===== Password Reset =====
+
+// CreatePasswordResetToken creates a new password reset token
+func (r *UserRepository) CreatePasswordResetToken(ctx context.Context, token *domain.PasswordResetToken) error {
+	return r.db.WithContext(ctx).Create(token).Error
+}
+
+// GetPasswordResetToken gets a valid unused token by its token hash
+func (r *UserRepository) GetPasswordResetToken(ctx context.Context, tokenHash string) (*domain.PasswordResetToken, error) {
+	var token domain.PasswordResetToken
+	result := r.db.WithContext(ctx).
+		Where("token_hash = ? AND expires_at > ? AND used_at IS NULL", tokenHash, time.Now()).
+		First(&token)
+	if errors.Is(result.Error, gorm.ErrRecordNotFound) {
+		return nil, ErrUserNotFound
+	}
+	if result.Error != nil {
+		return nil, result.Error
+	}
+	return &token, nil
+}
+
+// MarkPasswordResetTokenUsed marks a token as used
+func (r *UserRepository) MarkPasswordResetTokenUsed(ctx context.Context, tokenID string) error {
+	now := time.Now()
+	return r.db.WithContext(ctx).Model(&domain.PasswordResetToken{}).
+		Where("id = ?", tokenID).Update("used_at", &now).Error
 }

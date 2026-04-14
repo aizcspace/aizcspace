@@ -15,6 +15,8 @@ type User struct {
 	AizcWalletID     string    `gorm:"type:varchar(64);column:aizc_wallet_id" json:"aizc_wallet_id,omitempty"`
 	AizcAddress      string    `gorm:"type:varchar(66);column:aizc_address" json:"aizc_address,omitempty"`
 	Status           string    `gorm:"type:varchar(16);default:active" json:"status"`
+	TotpSecret       string    `gorm:"type:varchar(64);column:totp_secret" json:"-"`
+	TotpEnabled      bool      `gorm:"default:false;column:totp_enabled" json:"totp_enabled,omitempty"`
 	CreatedAt        time.Time `json:"created_at"`
 	UpdatedAt        time.Time `json:"updated_at"`
 }

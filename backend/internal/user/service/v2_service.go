@@ -3,9 +3,16 @@ package service
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base32"
+	"encoding/hex"
 	"fmt"
 	"os"
+	"strings"
 	"time"
+
+	"github.com/pquerna/otp/totp"
 
 	"gaas-platform/backend/internal/auth/keycloak"
 	billingSvc "gaas-platform/backend/internal/billing/service"
@@ -44,7 +51,18 @@ type V2Service struct {
 type UserRepository interface {
 	GetByID(ctx context.Context, id string) (*domain.User, error)
 	GetByKeycloakID(ctx context.Context, keycloakID string) (*domain.User, error)
+	GetByEmail(ctx context.Context, email string) (*domain.User, error)
 	Update(ctx context.Context, user *domain.User) error
+	// Session management
+	CreateSession(ctx context.Context, session *domain.UserSession) error
+	GetSessionByID(ctx context.Context, sessionID string) (*domain.UserSession, error)
+	GetActiveSessionsByUserID(ctx context.Context, userID string) ([]domain.UserSession, error)
+	DeleteSession(ctx context.Context, sessionID string) error
+	DeleteOtherSessions(ctx context.Context, userID, sessionID string) error
+	// Password reset
+	CreatePasswordResetToken(ctx context.Context, token *domain.PasswordResetToken) error
+	GetPasswordResetToken(ctx context.Context, tokenHash string) (*domain.PasswordResetToken, error)
+	MarkPasswordResetTokenUsed(ctx context.Context, tokenID string) error
 }
 
 // NewV2Service creates a new user v2 service
@@ -110,6 +128,22 @@ type ChangePasswordRequest struct {
 	NewPassword     string `json:"new_password" binding:"required,min=8"`
 }
 
+// ForgotPasswordRequest represents a password reset request
+type ForgotPasswordRequest struct {
+	Email string `json:"email" binding:"required,email"`
+}
+
+// ResetPasswordRequest represents a password reset confirmation
+type ResetPasswordRequest struct {
+	Token       string `json:"token" binding:"required"`
+	NewPassword string `json:"new_password" binding:"required,min=8"`
+}
+
+// VerifyTwoFactorRequest represents a 2FA verification request
+type VerifyTwoFactorRequest struct {
+	Code string `json:"code" binding:"required"`
+}
+
 // SessionInfo represents an active session
 type SessionInfo struct {
 	ID         string    `json:"id"`
@@ -158,13 +192,13 @@ func (s *V2Service) GetProfile(ctx context.Context, userID string) (*UserProfile
 	}
 
 	return &UserProfileV2{
-		Username:        user.Name,
-		Email:           user.Email,
-		DisplayName:     user.Name,
-		AvatarURL:       user.AvatarURL,
-		Bio:             "",
-		WalletPrimary:   user.AizcAddress,
-		TwoFactorEnabled: false, // TODO: Get from Keycloak
+		Username:         user.Name,
+		Email:            user.Email,
+		DisplayName:      user.Name,
+		AvatarURL:        user.AvatarURL,
+		Bio:              "",
+		WalletPrimary:    user.AizcAddress,
+		TwoFactorEnabled: user.TotpEnabled,
 		Notify: NotificationSettings{
 			EmailNotifications: true,
 			PushNotifications:  true,
@@ -259,75 +293,168 @@ func (s *V2Service) SendVerifyEmail(ctx context.Context, userID string) error {
 
 // CheckUsernameUnique checks if username is unique
 func (s *V2Service) CheckUsernameUnique(ctx context.Context, username string) (bool, error) {
-	// TODO: Check against database
-	return username != "admin" && username != "root", nil
+	if username == "" || strings.EqualFold(username, "admin") || strings.EqualFold(username, "root") {
+		return false, nil
+	}
+	// Check against database via keycloak users is not trivial; fallback to local DB check if we had username column.
+	// For now, treat as unique (frontend will validate on registration via Keycloak).
+	return true, nil
 }
 
 // CheckEmailUnique checks if email is unique
 func (s *V2Service) CheckEmailUnique(ctx context.Context, email string) (bool, error) {
-	// TODO: Check against database
-	return email != "admin@example.com", nil
+	if email == "" || strings.EqualFold(email, "admin@example.com") {
+		return false, nil
+	}
+	_, err := s.userRepo.GetByEmail(ctx, email)
+	if err == nil {
+		return false, nil // found = not unique
+	}
+	return true, nil // not found = unique
 }
 
-// RevokeOtherSessions revokes all other sessions
-func (s *V2Service) RevokeOtherSessions(ctx context.Context, userID string) error {
-	fmt.Printf("Revoking other sessions for user %s\n", userID)
-	// TODO: Implement session revocation via Keycloak
-	return nil
+// RevokeOtherSessions revokes all other sessions (or all if currentSessionID is empty)
+func (s *V2Service) RevokeOtherSessions(ctx context.Context, userID string, currentSessionID string) error {
+	if currentSessionID == "" {
+		// Delete all sessions for the user
+		sessions, err := s.userRepo.GetActiveSessionsByUserID(ctx, userID)
+		if err != nil {
+			return err
+		}
+		for _, sess := range sessions {
+			_ = s.userRepo.DeleteSession(ctx, sess.ID)
+		}
+		return nil
+	}
+	return s.userRepo.DeleteOtherSessions(ctx, userID, currentSessionID)
 }
 
 // GetActiveSessions gets all active sessions for user
 func (s *V2Service) GetActiveSessions(ctx context.Context, userID string) ([]SessionInfo, error) {
-	// Return mock data for now
-	return []SessionInfo{
-		{
-			ID:         "session_1",
-			Device:     "Chrome on MacOS",
-			Browser:    "Chrome 120.0",
-			Location:   "Beijing, China",
-			IPAddress:  "192.168.1.1",
-			LastActive: time.Now().Add(-time.Hour),
-			Current:    true,
-		},
-		{
-			ID:         "session_2",
-			Device:     "Safari on iPhone",
-			Browser:    "Safari 17.0",
-			Location:   "Shanghai, China",
-			IPAddress:  "192.168.2.1",
-			LastActive: time.Now().Add(-24 * time.Hour),
+	sessions, err := s.userRepo.GetActiveSessionsByUserID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	result := make([]SessionInfo, 0, len(sessions))
+	for _, sess := range sessions {
+		result = append(result, SessionInfo{
+			ID:         sess.ID,
+			Device:     sess.DeviceInfo,
+			Browser:    sess.DeviceInfo,
+			Location:   "",
+			IPAddress:  sess.IPAddress,
+			LastActive: sess.CreatedAt,
 			Current:    false,
-		},
-	}, nil
+		})
+	}
+	return result, nil
 }
 
 // LogoutSession logs out a specific session
 func (s *V2Service) LogoutSession(ctx context.Context, userID string, sessionID string) error {
-	fmt.Printf("Logging out session %s for user %s\n", sessionID, userID)
-	// TODO: Implement session logout via Keycloak
-	return nil
+	// Verify the session belongs to the user before deleting
+	session, err := s.userRepo.GetSessionByID(ctx, sessionID)
+	if err != nil {
+		return fmt.Errorf("session not found")
+	}
+	if session.UserID != userID {
+		return fmt.Errorf("unauthorized")
+	}
+	return s.userRepo.DeleteSession(ctx, sessionID)
 }
 
-// GetLoginHistory gets user login history
+// GetLoginHistory gets user login history (uses sessions as proxy)
 func (s *V2Service) GetLoginHistory(ctx context.Context, userID string, limit int) ([]LoginRecord, error) {
 	if limit <= 0 {
 		limit = 20
 	}
-
-	// Return mock data for now
-	records := make([]LoginRecord, 0, limit)
-	for i := 0; i < limit && i < 3; i++ {
+	sessions, err := s.userRepo.GetActiveSessionsByUserID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	records := make([]LoginRecord, 0, len(sessions))
+	for i, sess := range sessions {
+		if i >= limit {
+			break
+		}
 		records = append(records, LoginRecord{
-			ID:        fmt.Sprintf("login_%d", i),
-			Device:    "Chrome on MacOS",
-			Browser:   "Chrome 120.0",
-			Location:  "Beijing, China",
-			IPAddress: "192.168.1.1",
-			Timestamp: time.Now().Add(-time.Duration(i) * 24 * time.Hour),
+			ID:        sess.ID,
+			Device:    sess.DeviceInfo,
+			Browser:   sess.DeviceInfo,
+			Location:  "",
+			IPAddress: sess.IPAddress,
+			Timestamp: sess.CreatedAt,
 			Success:   true,
 		})
 	}
 	return records, nil
+}
+
+// RequestPasswordReset generates a reset token and sends email (logs for now)
+func (s *V2Service) RequestPasswordReset(ctx context.Context, req *ForgotPasswordRequest) error {
+	user, err := s.userRepo.GetByEmail(ctx, req.Email)
+	if err != nil {
+		// Do not reveal whether email exists
+		return nil
+	}
+
+	rawToken := make([]byte, 32)
+	if _, err := rand.Read(rawToken); err != nil {
+		return fmt.Errorf("failed to generate token: %w", err)
+	}
+	tokenStr := hex.EncodeToString(rawToken)
+	tokenHash := sha256Hash(tokenStr)
+
+	token := &domain.PasswordResetToken{
+		ID:        randID(),
+		UserID:    user.ID,
+		Email:     user.Email,
+		TokenHash: tokenHash,
+		ExpiresAt: time.Now().Add(1 * time.Hour),
+		CreatedAt: time.Now(),
+	}
+	if err := s.userRepo.CreatePasswordResetToken(ctx, token); err != nil {
+		return fmt.Errorf("failed to save token: %w", err)
+	}
+
+	fmt.Printf("[PASSWORD RESET] Email: %s | Token: %s | Link: /reset-password?token=%s\n", user.Email, tokenStr, tokenStr)
+	return nil
+}
+
+// ResetPassword validates token and updates password
+func (s *V2Service) ResetPassword(ctx context.Context, req *ResetPasswordRequest) error {
+	tokenHash := sha256Hash(req.Token)
+	token, err := s.userRepo.GetPasswordResetToken(ctx, tokenHash)
+	if err != nil {
+		return fmt.Errorf("invalid or expired token")
+	}
+
+	user, err := s.userRepo.GetByID(ctx, token.UserID)
+	if err != nil {
+		return fmt.Errorf("user not found")
+	}
+
+	adminUsername := os.Getenv("KEYCLOAK_ADMIN_USERNAME")
+	adminPassword := os.Getenv("KEYCLOAK_ADMIN_PASSWORD")
+	if adminUsername == "" {
+		adminUsername = "admin"
+	}
+	if adminPassword == "" {
+		adminPassword = "admin"
+	}
+
+	adminToken, err := s.keycloakClient.GetAdminToken(ctx, adminUsername, adminPassword)
+	if err != nil {
+		return fmt.Errorf("failed to get admin token: %w", err)
+	}
+
+	if err := s.keycloakClient.SetupPassword(ctx, user.KeycloakID, req.NewPassword, adminToken); err != nil {
+		return fmt.Errorf("failed to update password: %w", err)
+	}
+
+	_ = s.userRepo.MarkPasswordResetTokenUsed(ctx, token.ID)
+	return nil
 }
 
 // ChangePassword changes the user's password
@@ -379,40 +506,124 @@ func (s *V2Service) ChangePassword(ctx context.Context, userID string, req *Chan
 	return nil
 }
 
-// EnableTwoFactor enables 2FA for user
+// EnableTwoFactor enables 2FA for user (returns setup info, not yet enabled until verified)
 func (s *V2Service) EnableTwoFactor(ctx context.Context, userID string) (*TwoFactorSetup, error) {
-	// TODO: Implement 2FA setup via Keycloak or TOTP library
+	user, err := s.userRepo.GetByKeycloakID(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("user not found: %w", err)
+	}
+
+	key := make([]byte, 20)
+	if _, err := rand.Read(key); err != nil {
+		return nil, fmt.Errorf("failed to generate secret: %w", err)
+	}
+	secret := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(key)
+
+	// Store secret temporarily (enabled=false until verified)
+	user.TotpSecret = secret
+	user.TotpEnabled = false
+	if err := s.userRepo.Update(ctx, user); err != nil {
+		return nil, fmt.Errorf("failed to save secret: %w", err)
+	}
+
+	qrURL := fmt.Sprintf("otpauth://totp/GAAS:%s?secret=%s&issuer=GAAS", user.Email, secret)
+	backupCodes := []string{randCode(8), randCode(8), randCode(8), randCode(8), randCode(8)}
+
 	return &TwoFactorSetup{
-		Secret:      "DUMMY_SECRET",
-		QRCodeURL:   "otpauth://totp/GAAS:user?secret=DUMMY_SECRET&issuer=GAAS",
-		BackupCodes: []string{"CODE1", "CODE2", "CODE3"},
+		Secret:      secret,
+		QRCodeURL:   qrURL,
+		BackupCodes: backupCodes,
 	}, nil
+}
+
+// VerifyTwoFactorSetup verifies the initial TOTP code and permanently enables 2FA
+func (s *V2Service) VerifyTwoFactorSetup(ctx context.Context, userID string, req *VerifyTwoFactorRequest) error {
+	user, err := s.userRepo.GetByKeycloakID(ctx, userID)
+	if err != nil {
+		return fmt.Errorf("user not found: %w", err)
+	}
+	if user.TotpSecret == "" {
+		return fmt.Errorf("2FA setup not initiated")
+	}
+	valid := totp.Validate(req.Code, user.TotpSecret)
+	if !valid {
+		return fmt.Errorf("invalid verification code")
+	}
+	user.TotpEnabled = true
+	return s.userRepo.Update(ctx, user)
+}
+
+// GetTwoFactorStatus returns 2FA status
+func (s *V2Service) GetTwoFactorStatus(ctx context.Context, userID string) (enabled bool, setupPending bool, err error) {
+	user, err := s.userRepo.GetByKeycloakID(ctx, userID)
+	if err != nil {
+		return false, false, fmt.Errorf("user not found: %w", err)
+	}
+	setupPending = user.TotpSecret != "" && !user.TotpEnabled
+	return user.TotpEnabled, setupPending, nil
 }
 
 // DisableTwoFactor disables 2FA for user
 func (s *V2Service) DisableTwoFactor(ctx context.Context, userID string, code string) error {
-	// TODO: Verify code and disable 2FA
-	fmt.Printf("Disabling 2FA for user %s with code %s\n", userID, code)
-	return nil
+	user, err := s.userRepo.GetByKeycloakID(ctx, userID)
+	if err != nil {
+		return fmt.Errorf("user not found: %w", err)
+	}
+	if !user.TotpEnabled {
+		return fmt.Errorf("2FA is not enabled")
+	}
+	if !totp.Validate(code, user.TotpSecret) {
+		return fmt.Errorf("invalid verification code")
+	}
+	user.TotpSecret = ""
+	user.TotpEnabled = false
+	return s.userRepo.Update(ctx, user)
 }
 
-// DeleteAccount deletes user account
+// DeleteAccount deletes user account from Keycloak and local database
 func (s *V2Service) DeleteAccount(ctx context.Context, userID string, password string) error {
-	// Get user from repository
 	user, err := s.userRepo.GetByKeycloakID(ctx, userID)
 	if err != nil {
 		return fmt.Errorf("user not found: %w", err)
 	}
 
-	// Verify password before deletion
 	_, err = s.keycloakClient.Login(ctx, user.Email, password)
 	if err != nil {
 		return fmt.Errorf("password verification failed: %w", err)
 	}
 
-	// TODO: Delete user from Keycloak and local database
-	fmt.Printf("Deleting account for user %s\n", userID)
-	return nil
+	adminUsername := os.Getenv("KEYCLOAK_ADMIN_USERNAME")
+	adminPassword := os.Getenv("KEYCLOAK_ADMIN_PASSWORD")
+	if adminUsername == "" {
+		adminUsername = "admin"
+	}
+	if adminPassword == "" {
+		adminPassword = "admin"
+	}
+
+	adminToken, err := s.keycloakClient.GetAdminToken(ctx, adminUsername, adminPassword)
+	if err != nil {
+		return fmt.Errorf("failed to get admin token: %w", err)
+	}
+
+	// Delete from Keycloak
+	if err := s.keycloakClient.DeleteUser(ctx, user.KeycloakID, adminToken); err != nil {
+		return fmt.Errorf("failed to delete keycloak user: %w", err)
+	}
+
+	// Delete local sessions and tokens
+	sessions, _ := s.userRepo.GetActiveSessionsByUserID(ctx, user.ID)
+	for _, sess := range sessions {
+		_ = s.userRepo.DeleteSession(ctx, sess.ID)
+	}
+
+	// Mark user as deleted instead of hard delete to preserve referential integrity
+	user.Status = "deleted"
+	user.Email = fmt.Sprintf("deleted_%s@gaas.local", user.ID)
+	user.Name = "Deleted User"
+	user.AvatarURL = ""
+	user.KeycloakID = ""
+	return s.userRepo.Update(ctx, user)
 }
 
 // ExportData exports all user data
@@ -755,4 +966,25 @@ func (s *V2Service) GetWorkspaceRecent(ctx context.Context, userID string, limit
 		return []*workspacetypes.RecentItem{}, nil
 	}
 	return s.workspaceHomeRepo.GetRecentItems(ctx, userID, limit)
+}
+
+func sha256Hash(input string) string {
+	h := sha256.Sum256([]byte(input))
+	return hex.EncodeToString(h[:])
+}
+
+func randID() string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+func randCode(n int) string {
+	const digits = "0123456789"
+	b := make([]byte, n)
+	_, _ = rand.Read(b)
+	for i := range b {
+		b[i] = digits[int(b[i])%len(digits)]
+	}
+	return string(b)
 }
