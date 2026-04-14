@@ -3,12 +3,13 @@ package service_test
 
 import (
 	"context"
-	"sync"
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 
 	"gaas-platform/backend/internal/rag/generation"
+	"gaas-platform/backend/internal/rag/pipeline"
 	"gaas-platform/backend/internal/rag/repository"
 	"gaas-platform/backend/internal/rag/service"
 	"gaas-platform/backend/internal/rag/types"
@@ -40,9 +41,60 @@ func (m *MockLLMProvider) CompleteStream(ctx context.Context, messages []generat
 	return nil, args.Error(1)
 }
 
+// mockEmbedder is a mock embedding provider for testing
+type mockEmbedder struct {
+	dimensions int
+}
+
+func (m *mockEmbedder) Embed(ctx context.Context, text string) ([]float32, error) {
+	dim := m.dimensions
+	if dim == 0 {
+		dim = 3
+	}
+	vec := make([]float32, dim)
+	for i := range vec {
+		vec[i] = 0.1
+	}
+	return vec, nil
+}
+
+func (m *mockEmbedder) EmbedBatch(ctx context.Context, texts []string) ([][]float32, error) {
+	dim := m.dimensions
+	if dim == 0 {
+		dim = 3
+	}
+	results := make([][]float32, len(texts))
+	for i := range texts {
+		vec := make([]float32, dim)
+		for j := range vec {
+			vec[j] = 0.1
+		}
+		results[i] = vec
+	}
+	return results, nil
+}
+
+func (m *mockEmbedder) Dimensions() int {
+	if m.dimensions == 0 {
+		return 3
+	}
+	return m.dimensions
+}
+
+func (m *mockEmbedder) Model() string {
+	return "mock-embedding"
+}
+
+func newTestPipelineConfig() *pipeline.PipelineConfig {
+	cfg := pipeline.DefaultPipelineConfig()
+	cfg.Embedder = &mockEmbedder{dimensions: cfg.EmbedderConfig.Dimensions}
+	return cfg
+}
+
 // setupTestDB creates a test database
 func setupTestDB(t *testing.T) *gorm.DB {
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	dsn := fmt.Sprintf("file:%s?mode=memory&cache=shared&_busy_timeout=5000&_journal_mode=WAL", t.Name())
+	db, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{})
 	if err != nil {
 		t.Fatalf("failed to open database: %v", err)
 	}
@@ -53,6 +105,13 @@ func setupTestDB(t *testing.T) *gorm.DB {
 		t.Fatalf("failed to migrate: %v", err)
 	}
 
+	// Limit to single connection to avoid SQLite locking with concurrent writes
+	sqlDB, err := db.DB()
+	if err != nil {
+		t.Fatalf("failed to get sql db: %v", err)
+	}
+	sqlDB.SetMaxOpenConns(1)
+
 	return db
 }
 
@@ -61,7 +120,7 @@ func TestRAGService_IngestDocument(t *testing.T) {
 	repo := repository.NewGormRAGRepository(db)
 	llmProvider := generation.NewSimpleLLMProvider()
 
-	svc, err := service.NewRAGService(repo, llmProvider, nil)
+	svc, err := service.NewRAGServiceWithConfig(repo, llmProvider, newTestPipelineConfig(), nil)
 	assert.NoError(t, err)
 
 	ctx := context.Background()
@@ -109,7 +168,7 @@ func TestRAGService_GetDocument(t *testing.T) {
 	repo := repository.NewGormRAGRepository(db)
 	llmProvider := generation.NewSimpleLLMProvider()
 
-	svc, err := service.NewRAGService(repo, llmProvider, nil)
+	svc, err := service.NewRAGServiceWithConfig(repo, llmProvider, newTestPipelineConfig(), nil)
 	assert.NoError(t, err)
 
 	ctx := context.Background()
@@ -146,7 +205,7 @@ func TestRAGService_ListDocuments(t *testing.T) {
 	repo := repository.NewGormRAGRepository(db)
 	llmProvider := generation.NewSimpleLLMProvider()
 
-	svc, err := service.NewRAGService(repo, llmProvider, nil)
+	svc, err := service.NewRAGServiceWithConfig(repo, llmProvider, newTestPipelineConfig(), nil)
 	assert.NoError(t, err)
 
 	ctx := context.Background()
@@ -185,7 +244,7 @@ func TestRAGService_DeleteDocument(t *testing.T) {
 	repo := repository.NewGormRAGRepository(db)
 	llmProvider := generation.NewSimpleLLMProvider()
 
-	svc, err := service.NewRAGService(repo, llmProvider, nil)
+	svc, err := service.NewRAGServiceWithConfig(repo, llmProvider, newTestPipelineConfig(), nil)
 	assert.NoError(t, err)
 
 	ctx := context.Background()
@@ -223,7 +282,7 @@ func TestRAGService_Search(t *testing.T) {
 	repo := repository.NewGormRAGRepository(db)
 	llmProvider := generation.NewSimpleLLMProvider()
 
-	svc, err := service.NewRAGService(repo, llmProvider, nil)
+	svc, err := service.NewRAGServiceWithConfig(repo, llmProvider, newTestPipelineConfig(), nil)
 	assert.NoError(t, err)
 
 	ctx := context.Background()
@@ -294,7 +353,7 @@ func TestRAGService_Generate(t *testing.T) {
 		TotalTokens:      150,
 	}, nil)
 
-	svc, err := service.NewRAGService(repo, mockLLM, nil)
+	svc, err := service.NewRAGServiceWithConfig(repo, mockLLM, newTestPipelineConfig(), nil)
 	assert.NoError(t, err)
 
 	ctx := context.Background()
@@ -347,7 +406,7 @@ func TestRAGService_GetStats(t *testing.T) {
 	repo := repository.NewGormRAGRepository(db)
 	llmProvider := generation.NewSimpleLLMProvider()
 
-	svc, err := service.NewRAGService(repo, llmProvider, nil)
+	svc, err := service.NewRAGServiceWithConfig(repo, llmProvider, newTestPipelineConfig(), nil)
 	assert.NoError(t, err)
 
 	ctx := context.Background()
@@ -380,7 +439,7 @@ func TestRAGService_ConcurrentOperations(t *testing.T) {
 	repo := repository.NewGormRAGRepository(db)
 	llmProvider := generation.NewSimpleLLMProvider()
 
-	svc, err := service.NewRAGService(repo, llmProvider, nil)
+	svc, err := service.NewRAGServiceWithConfig(repo, llmProvider, newTestPipelineConfig(), nil)
 	assert.NoError(t, err)
 
 	ctx := context.Background()
@@ -430,12 +489,13 @@ func TestRAGService_ConcurrentOperations(t *testing.T) {
 // Benchmark tests
 
 func BenchmarkIngestDocument(b *testing.B) {
-	db, _ := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	dsn := fmt.Sprintf("file:%s?mode=memory&cache=shared", b.Name())
+	db, _ := gorm.Open(sqlite.Open(dsn), &gorm.Config{})
 	db.AutoMigrate(&types.Document{}, &types.Chunk{})
 
 	repo := repository.NewGormRAGRepository(db)
 	llmProvider := generation.NewSimpleLLMProvider()
-	svc, _ := service.NewRAGService(repo, llmProvider, nil)
+	svc, _ := service.NewRAGServiceWithConfig(repo, llmProvider, newTestPipelineConfig(), nil)
 
 	ctx := context.Background()
 
@@ -451,12 +511,13 @@ func BenchmarkIngestDocument(b *testing.B) {
 }
 
 func BenchmarkSearch(b *testing.B) {
-	db, _ := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	dsn := fmt.Sprintf("file:%s?mode=memory&cache=shared", b.Name())
+	db, _ := gorm.Open(sqlite.Open(dsn), &gorm.Config{})
 	db.AutoMigrate(&types.Document{}, &types.Chunk{})
 
 	repo := repository.NewGormRAGRepository(db)
 	llmProvider := generation.NewSimpleLLMProvider()
-	svc, _ := service.NewRAGService(repo, llmProvider, nil)
+	svc, _ := service.NewRAGServiceWithConfig(repo, llmProvider, newTestPipelineConfig(), nil)
 
 	ctx := context.Background()
 

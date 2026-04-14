@@ -32,6 +32,7 @@ type PipelineConfig struct {
 	GenerationConfig    *generation.GenerationConfig
 	UseBifrost          bool
 	BifrostURL          string
+	Embedder            embed.EmbeddingProvider
 }
 
 // DefaultPipelineConfig returns default pipeline configuration
@@ -60,7 +61,9 @@ func NewPipeline(config *PipelineConfig, repo repository.RAGRepository, llmProvi
 
 	// Initialize embedding provider
 	var embedProvider embed.EmbeddingProvider
-	if config.UseBifrost && config.BifrostURL != "" {
+	if config.Embedder != nil {
+		embedProvider = config.Embedder
+	} else if config.UseBifrost && config.BifrostURL != "" {
 		embedProvider = embed.NewBifrostEmbedder(embed.BifrostEmbedderConfig{
 			BaseURL:    config.BifrostURL,
 			Model:      config.EmbedderConfig.Model,
