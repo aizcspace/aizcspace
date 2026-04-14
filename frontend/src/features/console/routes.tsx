@@ -69,6 +69,9 @@ const SkillsEditorPage = lazy(() => import('./skills').then(m => ({ default: m.S
 // 虚拟手机投屏模块
 const VPhoneStreamingPage = lazy(() => Promise.resolve({ default: () => <PlaceholderPage title="虚拟手机" /> }));
 
+// Multica ConsoleShell 布局（专注布局）
+const ConsoleShellLayout = lazy(() => import('./layouts/ConsoleShellLayout').then(m => ({ default: m.ConsoleShellLayout })));
+
 // 协作模块
 const CommunityPage = lazy(() => import('./community/CommunityPage').then(m => ({ default: m.CommunityPage })));
 const ForumPage = lazy(() => import('./forum/ForumPage').then(m => ({ default: m.ForumPage })));
@@ -122,7 +125,6 @@ export const consoleRoutes: RouteObject[] = [
       // 系统
       { path: 'workflows/*', element: withSuspense(WorkflowsPage) },
       { path: 'knowledge/*', element: withSuspense(KnowledgePage) },
-      { path: 'skills', element: withSuspense(SkillsEditorPage) },
       { path: 'billing/*', element: withSuspense(BillingPage) },
       { path: 'monitoring', element: withSuspense(MonitoringPage) },
       { path: 'settings/*', element: withSuspense(SettingsPage) },
@@ -135,6 +137,14 @@ export const consoleRoutes: RouteObject[] = [
 
       // 虚拟手机投屏
       { path: 'vphone', element: withSuspense(VPhoneStreamingPage) },
+    ],
+  },
+  // Multica ConsoleShell 专注布局路由
+  {
+    path: '/console',
+    element: withSuspense(ConsoleShellLayout),
+    children: [
+      { path: 'skills', element: withSuspense(SkillsEditorPage) },
     ],
   },
 ];
