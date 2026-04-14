@@ -54,6 +54,17 @@ type WorkflowService interface {
 
 	// 模板管理
 	ListTemplates(ctx interface{}, filter *ListTemplatesRequest) ([]*TemplateResponse, int64, error)
+	GetTemplate(ctx interface{}, id string) (*TemplateResponse, error)
+
+	// 版本管理
+	ListWorkflowVersions(ctx interface{}, workflowID string) ([]*WorkflowVersionResponse, int64, error)
+	CreateWorkflowVersion(ctx interface{}, workflowID string, createdBy string, changeLog string) (*WorkflowVersionResponse, error)
+	RestoreWorkflowVersion(ctx interface{}, workflowID string, versionID string) error
+
+	// 发布与克隆
+	PublishWorkflow(ctx interface{}, id string) error
+	CloneWorkflow(ctx interface{}, id string, newName string, ownerID string) (*WorkflowResponse, error)
+	InstallTemplateAsWorkflow(ctx interface{}, templateID string, userID string) (*WorkflowResponse, error)
 }
 
 // WorkflowHandler 工作流HTTP处理器

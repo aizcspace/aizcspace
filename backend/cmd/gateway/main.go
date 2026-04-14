@@ -459,16 +459,6 @@ func main() {
 		"vphone_svc",       vphoneSvcURL,
 	)
 
-	// 启动 gRPC 服务器
-	grpcServer := vphonegrpc.NewServer(grpcPort)
-	vphoneGrpcServer := vphonegrpc.NewServer(nil, nil, nil, logger)
-	grpcServer.RegisterService(func(s *grpc.Server) {
-		vphonepb.RegisterVPhoneServiceServer(s, vphoneGrpcServer)
-	})
-	if err := grpcServer.Start(); err != nil {
-		log.Fatalf("Failed to start gRPC server: %v", err)
-	}
-
 	// 启动 HTTP 服务器
 	if err := router.Run(":" + port); err != nil {
 		log.Fatalf("Failed to start gateway: %v", err)

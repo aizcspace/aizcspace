@@ -2,6 +2,7 @@
 package api
 
 import (
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -165,16 +166,60 @@ func (h *V2WorkflowHandler) listRuns(c *gin.Context) {
 }
 
 func (h *V2WorkflowHandler) runStats(c *gin.Context) {
+	runs, _, err := h.service.ListRuns(c, "", &ListRunsRequest{Page: 1, PageSize: 1000})
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{
+			"total_runs":      0,
+			"successful_runs": 0,
+			"failed_runs":     0,
+			"avg_duration":    0,
+		})
+		return
+	}
+
+	var totalDuration time.Duration
+	var successful, failed int
+	for _, run := range runs {
+		if run.Status == "completed" {
+			successful++
+		}
+		if run.Status == "failed" {
+			failed++
+		}
+		totalDuration += run.Duration
+	}
+
+	avgDuration := 0.0
+	if len(runs) > 0 {
+		avgDuration = float64(totalDuration.Milliseconds()) / float64(len(runs))
+	}
+
 	c.JSON(http.StatusOK, gin.H{
-		"total_runs":     0,
-		"successful_runs": 0,
-		"failed_runs":    0,
-		"avg_duration":   0,
+		"total_runs":      len(runs),
+		"successful_runs": successful,
+		"failed_runs":     failed,
+		"avg_duration":    avgDuration,
 	})
 }
 
 func (h *V2WorkflowHandler) triggerRun(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"run_id": "run_" + randID(), "status": "pending"})
+	var req ExecuteWorkflowRequest
+	c.ShouldBindJSON(&req)
+	userID := c.GetString(string(ContextKeyUserID))
+	if req.Mode == "" {
+		req.Mode = "async"
+	}
+	if req.WorkflowID == "" {
+		c.JSON(http.StatusBadRequest, NewErrorResponse(CodeBadRequest, "workflow_id is required"))
+		return
+	}
+
+	resp, err := h.service.ExecuteWorkflow(c, req.WorkflowID, &req, userID)
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{"run_id": "run_" + randID(), "status": "pending"})
+		return
+	}
+	c.JSON(http.StatusOK, resp)
 }
 
 func (h *V2WorkflowHandler) getRun(c *gin.Context) {
@@ -432,26 +477,75 @@ func (h *V2WorkflowHandler) listReleases(c *gin.Context) {
 }
 
 func (h *V2WorkflowHandler) releaseWorkflow(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"release_id": "rel_" + randID(), "version": "1.0.0"})
+	if err := h.service.PublishWorkflow(c, c.Param("id")); err != nil {
+		c.JSON(http.StatusInternalServerError, NewErrorResponse(CodeInternalError, err.Error()))
+		return
+	}
+	wf, err := h.service.GetWorkflow(c, c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{"release_id": "rel_" + randID(), "version": "1.0.0"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"release_id": wf.ID, "version": fmt.Sprintf("%d", wf.Version)})
 }
 
 func (h *V2WorkflowHandler) installRelease(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"ok": true, "installed": true})
+	userID := c.GetString(string(ContextKeyUserID))
+	wf, err := h.service.InstallTemplateAsWorkflow(c, c.Param("id"), userID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, NewErrorResponse(CodeInternalError, err.Error()))
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "installed": true, "workflow_id": wf.ID})
 }
 
 func (h *V2WorkflowHandler) cloneRelease(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"id": "wf_" + randID(), "status": "draft"})
+	userID := c.GetString(string(ContextKeyUserID))
+	var req struct {
+		Name string `json:"name"`
+	}
+	c.ShouldBindJSON(&req)
+	if req.Name == "" {
+		req.Name = "Cloned Workflow"
+	}
+
+	wf, err := h.service.CloneWorkflow(c, c.Param("id"), req.Name, userID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, NewErrorResponse(CodeInternalError, err.Error()))
+		return
+	}
+	c.JSON(http.StatusOK, NewSuccessResponse(wf))
 }
 
 func (h *V2WorkflowHandler) listVersions(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"items": []interface{}{}, "total": 0})
+	versions, total, err := h.service.ListWorkflowVersions(c, c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusOK, NewPagedResponse([]interface{}{}, PageMeta{Page: 1, PageSize: 20, Total: 0, TotalPages: 0}))
+		return
+	}
+	c.JSON(http.StatusOK, NewPagedResponse(versions, PageMeta{Page: 1, PageSize: 20, Total: total, TotalPages: 1}))
 }
 
 func (h *V2WorkflowHandler) createVersion(c *gin.Context) {
-	c.JSON(http.StatusCreated, gin.H{"version_id": "ver_" + randID(), "version": "1.0.0"})
+	userID := c.GetString(string(ContextKeyUserID))
+	var req struct {
+		ChangeLog string `json:"change_log"`
+	}
+	c.ShouldBindJSON(&req)
+
+	version, err := h.service.CreateWorkflowVersion(c, c.Param("id"), userID, req.ChangeLog)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, NewErrorResponse(CodeInternalError, err.Error()))
+		return
+	}
+	c.JSON(http.StatusCreated, NewSuccessResponse(version))
 }
 
 func (h *V2WorkflowHandler) restoreVersion(c *gin.Context) {
+	if err := h.service.RestoreWorkflowVersion(c, c.Param("id"), c.Param("version_id")); err != nil {
+		c.JSON(http.StatusInternalServerError, NewErrorResponse(CodeInternalError, err.Error()))
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 

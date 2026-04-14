@@ -21,6 +21,7 @@ import (
 	marketplaceconfig "gaas-platform/backend/internal/marketplace/config"
 	marketplacegrpc "gaas-platform/backend/internal/marketplace/grpc"
 	marketplacemodels "gaas-platform/backend/internal/marketplace/models"
+	"gaas-platform/backend/internal/financial/market"
 	marketplacedata "gaas-platform/backend/internal/marketplace/marketdata"
 	marketplacerepo "gaas-platform/backend/internal/marketplace/repository"
 	marketplaceservice "gaas-platform/backend/internal/marketplace/services"
@@ -115,7 +116,7 @@ func main() {
 	{
 		marketplaceHandler := marketplaceapi.NewHandler(resourceService, paymentService, reviewService, searchService, versionService, securityService)
 		aiModelHandler := marketplaceapi.NewAIModelHandler(resourceService, searchService)
-		marketDataHandler := marketplaceapi.NewMarketDataHandler(marketplacedata.NewService())
+		marketDataHandler := marketplaceapi.NewMarketDataHandler(marketplacedata.NewService(market.NewBinanceProvider()))
 		marketplaceapi.RegisterRoutes(v1, marketplaceHandler, aiModelHandler, marketDataHandler)
 	}
 

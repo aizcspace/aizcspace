@@ -156,6 +156,7 @@ type RetryPolicyDTO struct {
 
 // ExecuteWorkflowRequest 执行工作流请求
 type ExecuteWorkflowRequest struct {
+	WorkflowID  string                 `json:"workflow_id,omitempty" binding:"omitempty,uuid"`
 	Variables   map[string]interface{} `json:"variables,omitempty"`
 	Mode        string                 `json:"mode" binding:"omitempty,oneof=sync async stream"`
 	CallbackURL string                 `json:"callback_url,omitempty"`
@@ -421,6 +422,19 @@ type TemplateResponse struct {
 	Rating      float64   `json:"rating"`
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// WorkflowVersionResponse 工作流版本响应
+type WorkflowVersionResponse struct {
+	ID         string                 `json:"id"`
+	WorkflowID string                 `json:"workflow_id"`
+	Version    int                    `json:"version"`
+	Nodes      []NodeDTO              `json:"nodes"`
+	Edges      []EdgeDTO              `json:"edges"`
+	Variables  map[string]interface{} `json:"variables,omitempty"`
+	ChangeLog  string                 `json:"change_log,omitempty"`
+	CreatedBy  string                 `json:"created_by"`
+	CreatedAt  time.Time              `json:"created_at"`
 }
 
 // ListTemplatesRequest 模板列表请求

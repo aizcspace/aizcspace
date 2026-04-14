@@ -1421,6 +1421,239 @@ func (s *WorkflowService) ListTemplates(ctx interface{}, filter *api.ListTemplat
 	return responses, total, nil
 }
 
+// GetTemplate gets a workflow template by ID
+func (s *WorkflowService) GetTemplate(ctx interface{}, id string) (*api.TemplateResponse, error) {
+	execCtx, ok := ctx.(context.Context)
+	if !ok {
+		execCtx = context.Background()
+	}
+
+	tpl, err := s.repo.Template.GetByID(execCtx, id)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get template: %w", err)
+	}
+
+	return s.toTemplateResponse(tpl), nil
+}
+
+// ListWorkflowVersions lists all versions of a workflow
+func (s *WorkflowService) ListWorkflowVersions(ctx interface{}, workflowID string) ([]*api.WorkflowVersionResponse, int64, error) {
+	execCtx, ok := ctx.(context.Context)
+	if !ok {
+		execCtx = context.Background()
+	}
+
+	versions, err := s.repo.WorkflowVersion.ListByWorkflow(execCtx, workflowID)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to list workflow versions: %w", err)
+	}
+
+	responses := make([]*api.WorkflowVersionResponse, len(versions))
+	for i, v := range versions {
+		responses[i] = s.toVersionResponse(v)
+	}
+
+	return responses, int64(len(versions)), nil
+}
+
+// CreateWorkflowVersion creates a new version snapshot of a workflow
+func (s *WorkflowService) CreateWorkflowVersion(ctx interface{}, workflowID string, createdBy string, changeLog string) (*api.WorkflowVersionResponse, error) {
+	execCtx, ok := ctx.(context.Context)
+	if !ok {
+		execCtx = context.Background()
+	}
+
+	if _, err := uuid.Parse(createdBy); err != nil {
+		createdBy = uuid.NewSHA1(uuid.NameSpaceOID, []byte(createdBy)).String()
+	}
+
+	wf, err := s.repo.Workflow.GetByID(execCtx, workflowID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get workflow: %w", err)
+	}
+
+	version := &storage.WorkflowVersion{
+		WorkflowID: workflowID,
+		Version:    wf.Version + 1,
+		Nodes:      wf.Nodes,
+		Edges:      wf.Edges,
+		Variables:  wf.Variables,
+		ChangeLog:  changeLog,
+		CreatedBy:  createdBy,
+		CreatedAt:  time.Now(),
+	}
+
+	if err := s.repo.WorkflowVersion.Create(execCtx, version); err != nil {
+		return nil, fmt.Errorf("failed to create version: %w", err)
+	}
+
+	if err := s.repo.Workflow.IncrementVersion(execCtx, workflowID); err != nil {
+		return nil, fmt.Errorf("failed to increment workflow version: %w", err)
+	}
+
+	return s.toVersionResponse(version), nil
+}
+
+// RestoreWorkflowVersion restores a workflow to a specific version
+func (s *WorkflowService) RestoreWorkflowVersion(ctx interface{}, workflowID string, versionID string) error {
+	execCtx, ok := ctx.(context.Context)
+	if !ok {
+		execCtx = context.Background()
+	}
+
+	v, err := s.repo.WorkflowVersion.GetByID(execCtx, versionID)
+	if err != nil {
+		return fmt.Errorf("failed to get version: %w", err)
+	}
+
+	if v.WorkflowID != workflowID {
+		return fmt.Errorf("version does not belong to workflow")
+	}
+
+	wf, err := s.repo.Workflow.GetByID(execCtx, workflowID)
+	if err != nil {
+		return fmt.Errorf("failed to get workflow: %w", err)
+	}
+
+	wf.Nodes = v.Nodes
+	wf.Edges = v.Edges
+	wf.Variables = v.Variables
+	wf.Version = v.Version
+	wf.UpdatedAt = time.Now()
+
+	if err := s.repo.Workflow.Update(execCtx, wf); err != nil {
+		return fmt.Errorf("failed to restore workflow version: %w", err)
+	}
+
+	return nil
+}
+
+// PublishWorkflow publishes a workflow (changes status from draft to active)
+func (s *WorkflowService) PublishWorkflow(ctx interface{}, id string) error {
+	execCtx, ok := ctx.(context.Context)
+	if !ok {
+		execCtx = context.Background()
+	}
+
+	return s.repo.Workflow.Publish(execCtx, id)
+}
+
+// CloneWorkflow clones a workflow
+func (s *WorkflowService) CloneWorkflow(ctx interface{}, id string, newName string, ownerID string) (*api.WorkflowResponse, error) {
+	execCtx, ok := ctx.(context.Context)
+	if !ok {
+		execCtx = context.Background()
+	}
+
+	if _, err := uuid.Parse(ownerID); err != nil {
+		ownerID = uuid.NewSHA1(uuid.NameSpaceOID, []byte(ownerID)).String()
+	}
+
+	cloned, err := s.repo.Workflow.Clone(execCtx, id, newName, ownerID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to clone workflow: %w", err)
+	}
+
+	return s.toWorkflowResponse(cloned), nil
+}
+
+// InstallTemplateAsWorkflow creates a new workflow from a template
+func (s *WorkflowService) InstallTemplateAsWorkflow(ctx interface{}, templateID string, userID string) (*api.WorkflowResponse, error) {
+	execCtx, ok := ctx.(context.Context)
+	if !ok {
+		execCtx = context.Background()
+	}
+
+	if _, err := uuid.Parse(userID); err != nil {
+		userID = uuid.NewSHA1(uuid.NameSpaceOID, []byte(userID)).String()
+	}
+
+	tpl, err := s.repo.Template.GetByID(execCtx, templateID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get template: %w", err)
+	}
+
+	wf := &storage.Workflow{
+		Name:        tpl.Name,
+		Description: tpl.Description,
+		Version:     1,
+		Nodes:       tpl.Nodes,
+		Edges:       tpl.Edges,
+		Variables:   tpl.Variables,
+		OwnerID:     userID,
+		Status:      storage.WorkflowStatusDraft,
+		Category:    tpl.Category,
+		Tags:        tpl.Tags,
+		IsPublic:    false,
+	}
+
+	if err := s.repo.Workflow.Create(execCtx, wf); err != nil {
+		return nil, fmt.Errorf("failed to create workflow from template: %w", err)
+	}
+
+	if err := s.repo.Template.IncrementUsage(execCtx, templateID); err != nil {
+		// Non-fatal: log and continue
+		_ = err
+	}
+
+	return s.toWorkflowResponse(wf), nil
+}
+
+func (s *WorkflowService) toVersionResponse(v *storage.WorkflowVersion) *api.WorkflowVersionResponse {
+	resp := &api.WorkflowVersionResponse{
+		ID:         v.ID,
+		WorkflowID: v.WorkflowID,
+		Version:    v.Version,
+		ChangeLog:  v.ChangeLog,
+		CreatedBy:  v.CreatedBy,
+		CreatedAt:  v.CreatedAt,
+	}
+
+	if v.Nodes != nil {
+		nodes := make([]api.NodeDTO, len(v.Nodes))
+		for i, n := range v.Nodes {
+			node := api.NodeDTO{
+				ID:   getString(n, "id"),
+				Type: getString(n, "type"),
+				Name: getString(n, "name"),
+			}
+			if pos, ok := n["position"].(map[string]interface{}); ok {
+				if x, ok := pos["x"].(float64); ok {
+					node.Position.X = x
+				}
+				if y, ok := pos["y"].(float64); ok {
+					node.Position.Y = y
+				}
+			}
+			if cfg, ok := n["config"].(map[string]interface{}); ok {
+				node.Config = cfg
+			}
+			nodes[i] = node
+		}
+		resp.Nodes = nodes
+	}
+
+	if v.Edges != nil {
+		edges := make([]api.EdgeDTO, len(v.Edges))
+		for i, e := range v.Edges {
+			edges[i] = api.EdgeDTO{
+				ID:           getString(e, "id"),
+				Source:       getString(e, "source"),
+				Target:       getString(e, "target"),
+				SourceHandle: getString(e, "source_handle"),
+				TargetHandle: getString(e, "target_handle"),
+			}
+		}
+		resp.Edges = edges
+	}
+
+	if v.Variables != nil {
+		resp.Variables = map[string]interface{}(v.Variables)
+	}
+
+	return resp
+}
+
 // Helper method to convert storage schedule to response
 func (s *WorkflowService) toScheduleResponse(sch *storage.WorkflowSchedule) *api.ScheduleResponse {
 	resp := &api.ScheduleResponse{
