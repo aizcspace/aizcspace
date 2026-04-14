@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
+	"time"
 
 	"gorm.io/gorm"
 )
@@ -361,26 +363,264 @@ func (s *UnifiedService) SyncProductFromSource(ctx context.Context, platform str
 
 // 平台数据标准化 - 需要集成具体连接器
 func (s *UnifiedService) normalizeShopifyProduct(data json.RawMessage) (*UnifiedProduct, error) {
-	// TODO: 实现Shopify数据标准化
-	return nil, fmt.Errorf("not implemented")
+	var raw struct {
+		ID          int64  `json:"id"`
+		Title       string `json:"title"`
+		BodyHTML    string `json:"body_html"`
+		ProductType string `json:"product_type"`
+		Tags        string `json:"tags"`
+		Status      string `json:"status"`
+		Images      []struct {
+			Src string `json:"src"`
+		} `json:"images"`
+		Variants []struct {
+			ID    int64  `json:"id"`
+			SKU   string `json:"sku"`
+			Price string `json:"price"`
+		} `json:"variants"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return nil, err
+	}
+
+	product := &UnifiedProduct{
+		Name:        raw.Title,
+		Description: raw.BodyHTML,
+		CategoryL1:  raw.ProductType,
+		Status:      raw.Status,
+		Sources: []ProductSource{{
+			Platform:     "shopify",
+			ProductID:    fmt.Sprintf("%d", raw.ID),
+			RawData:      data,
+			LastSyncedAt: time.Now(),
+		}},
+	}
+
+	if raw.Tags != "" {
+		product.Tags = StringArray(strings.Split(raw.Tags, ", "))
+	}
+
+	for _, img := range raw.Images {
+		product.Images = append(product.Images, Image{URL: img.Src})
+	}
+
+	for _, v := range raw.Variants {
+		variant := Variant{
+			ID:  fmt.Sprintf("%d", v.ID),
+			SKU: v.SKU,
+		}
+		if v.Price != "" {
+			var price float64
+			fmt.Sscanf(v.Price, "%f", &price)
+			variant.Prices = map[string]int64{"shopify": int64(price * 100)}
+		}
+		product.Variants = append(product.Variants, variant)
+	}
+
+	return product, nil
 }
 
 func (s *UnifiedService) normalizeAmazonProduct(data json.RawMessage) (*UnifiedProduct, error) {
-	// TODO: 实现Amazon数据标准化
-	return nil, fmt.Errorf("not implemented")
+	var raw map[string]interface{}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return nil, err
+	}
+
+	product := &UnifiedProduct{
+		Name:        getString(raw, "item_name"),
+		Description: getString(raw, "product_description"),
+		CategoryL1:  getString(raw, "item_type_keyword"),
+		Status:      "active",
+		Sources: []ProductSource{{
+			Platform:     "amazon",
+			ProductID:    getString(raw, "asin"),
+			RawData:      data,
+			LastSyncedAt: time.Now(),
+		}},
+	}
+
+	if bullets, ok := raw["bullet_point"].([]interface{}); ok {
+		for _, b := range bullets {
+			product.Tags = append(product.Tags, fmt.Sprintf("%v", b))
+		}
+	}
+
+	if images, ok := raw["main_image_url"].(string); ok && images != "" {
+		product.Images = append(product.Images, Image{URL: images})
+	}
+
+	return product, nil
 }
 
 func (s *UnifiedService) normalizeShopeeProduct(data json.RawMessage) (*UnifiedProduct, error) {
-	// TODO: 实现Shopee数据标准化
-	return nil, fmt.Errorf("not implemented")
+	var raw struct {
+		ItemID      int64  `json:"item_id"`
+		ItemName    string `json:"item_name"`
+		Description string `json:"description"`
+		CategoryID  int64  `json:"category_id"`
+		Image       struct {
+			ImageURLList []string `json:"image_url_list"`
+		} `json:"image"`
+		ModelList []struct {
+			ModelID   int64  `json:"model_id"`
+			ModelSKU  string `json:"model_sku"`
+			ModelName string `json:"model_name"`
+			Price     int64  `json:"price"`
+		} `json:"model_list"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return nil, err
+	}
+
+	product := &UnifiedProduct{
+		Name:        raw.ItemName,
+		Description: raw.Description,
+		CategoryL1:  fmt.Sprintf("%d", raw.CategoryID),
+		Status:      "active",
+		Sources: []ProductSource{{
+			Platform:     "shopee",
+			ProductID:    fmt.Sprintf("%d", raw.ItemID),
+			RawData:      data,
+			LastSyncedAt: time.Now(),
+		}},
+	}
+
+	for _, url := range raw.Image.ImageURLList {
+		product.Images = append(product.Images, Image{URL: url})
+	}
+
+	for _, m := range raw.ModelList {
+		product.Variants = append(product.Variants, Variant{
+			ID:         fmt.Sprintf("%d", m.ModelID),
+			SKU:        m.ModelSKU,
+			Attributes: map[string]string{"name": m.ModelName},
+			Prices:     map[string]int64{"shopee": m.Price},
+		})
+	}
+
+	return product, nil
 }
 
 func (s *UnifiedService) normalizeTiktokProduct(data json.RawMessage) (*UnifiedProduct, error) {
-	// TODO: 实现TikTok数据标准化
-	return nil, fmt.Errorf("not implemented")
+	var raw struct {
+		ProductID   string `json:"product_id"`
+		Title       string `json:"title"`
+		Description string `json:"description"`
+		CategoryID  string `json:"category_id"`
+		Status      string `json:"status"`
+		Images      []struct {
+			URL string `json:"url"`
+		} `json:"images"`
+		Skus []struct {
+			SkuID   string `json:"sku_id"`
+			SkuCode string `json:"sku_code"`
+			Price   struct {
+				SalePrice string `json:"sale_price"`
+			} `json:"price"`
+		} `json:"skus"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return nil, err
+	}
+
+	product := &UnifiedProduct{
+		Name:        raw.Title,
+		Description: raw.Description,
+		CategoryL1:  raw.CategoryID,
+		Status:      raw.Status,
+		Sources: []ProductSource{{
+			Platform:     "tiktok",
+			ProductID:    raw.ProductID,
+			RawData:      data,
+			LastSyncedAt: time.Now(),
+		}},
+	}
+
+	for _, img := range raw.Images {
+		product.Images = append(product.Images, Image{URL: img.URL})
+	}
+
+	for _, sku := range raw.Skus {
+		variant := Variant{
+			ID:  sku.SkuID,
+			SKU: sku.SkuCode,
+		}
+		if sku.Price.SalePrice != "" {
+			var price float64
+			fmt.Sscanf(sku.Price.SalePrice, "%f", &price)
+			variant.Prices = map[string]int64{"tiktok": int64(price * 100)}
+		}
+		product.Variants = append(product.Variants, variant)
+	}
+
+	return product, nil
 }
 
 func (s *UnifiedService) normalizeTaobaoProduct(data json.RawMessage) (*UnifiedProduct, error) {
-	// TODO: 实现淘宝数据标准化
-	return nil, fmt.Errorf("not implemented")
+	var raw struct {
+		NumIID        int64  `json:"num_iid"`
+		Title         string `json:"title"`
+		Desc          string `json:"desc"`
+		Cid           int64  `json:"cid"`
+		ApproveStatus string `json:"approve_status"`
+		PropImg       []struct {
+			URL string `json:"url"`
+		} `json:"prop_img"`
+		Skus struct {
+			Sku []struct {
+				SkuID          string `json:"sku_id"`
+				OuterID        string `json:"outer_id"`
+				Price          string `json:"price"`
+				PropertiesName string `json:"properties_name"`
+			} `json:"sku"`
+		} `json:"skus"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return nil, err
+	}
+
+	status := "active"
+	if raw.ApproveStatus == "instock" {
+		status = "inactive"
+	}
+
+	product := &UnifiedProduct{
+		Name:        raw.Title,
+		Description: raw.Desc,
+		CategoryL1:  fmt.Sprintf("%d", raw.Cid),
+		Status:      status,
+		Sources: []ProductSource{{
+			Platform:     "taobao",
+			ProductID:    fmt.Sprintf("%d", raw.NumIID),
+			RawData:      data,
+			LastSyncedAt: time.Now(),
+		}},
+	}
+
+	for _, img := range raw.PropImg {
+		product.Images = append(product.Images, Image{URL: img.URL})
+	}
+
+	for _, sku := range raw.Skus.Sku {
+		variant := Variant{
+			ID:         sku.SkuID,
+			SKU:        sku.OuterID,
+			Attributes: map[string]string{"properties": sku.PropertiesName},
+		}
+		if sku.Price != "" {
+			var price float64
+			fmt.Sscanf(sku.Price, "%f", &price)
+			variant.Prices = map[string]int64{"taobao": int64(price * 100)}
+		}
+		product.Variants = append(product.Variants, variant)
+	}
+
+	return product, nil
+}
+
+func getString(m map[string]interface{}, key string) string {
+	if v, ok := m[key]; ok {
+		return fmt.Sprintf("%v", v)
+	}
+	return ""
 }

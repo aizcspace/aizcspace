@@ -276,6 +276,21 @@ func (s *PostService) ExtractMentions(message string) []string {
 
 // SearchPosts searches posts
 func (s *PostService) SearchPosts(ctx context.Context, query string, channelID, teamID string, page, pageSize int) ([]*model.Post, int64, error) {
-	// TODO: implement search with Elasticsearch
-	return nil, 0, errors.New("search not implemented")
+	if query == "" {
+		return nil, 0, errors.New("search query is required")
+	}
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 || pageSize > 100 {
+		pageSize = 20
+	}
+	offset := (page - 1) * pageSize
+
+	posts, total, err := s.store.SearchPosts(ctx, query, channelID, teamID, offset, pageSize)
+	if err != nil {
+		return nil, 0, fmt.Errorf("search failed: %w", err)
+	}
+
+	return posts, total, nil
 }

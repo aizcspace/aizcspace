@@ -356,69 +356,93 @@ func TestTransactionService_CountTransactions(t *testing.T) {
 		UserID: "user-1",
 	}
 
+	repo.On("CountByFilter", ctx, mock.Anything).Return(int64(5), nil).Once()
+
 	count, err := service.CountTransactions(ctx, options)
 
-	assert.Error(t, err) // Not implemented yet
-	assert.Equal(t, int64(0), count)
+	assert.NoError(t, err)
+	assert.Equal(t, int64(5), count)
+	repo.AssertExpectations(t)
 }
 
-func TestTransactionService_GetUserTransactions_NotImplemented(t *testing.T) {
+func TestTransactionService_GetUserTransactions(t *testing.T) {
 	repo := new(mockTransactionRepository)
 	service := NewTransactionService(repo)
 	ctx := context.Background()
+
+	tx := models.NewTransaction("user-1", "resource-1", "owner-1", 1000, models.PaymentTypeOneTime)
+	repo.On("ListByUser", ctx, "user-1", 0, 10).Return([]*models.Transaction{tx}, int64(1), nil).Once()
 
 	result, err := service.GetUserTransactions(ctx, "user-1", 10, 0)
 
-	assert.Error(t, err)
-	assert.Nil(t, result)
-	assert.Contains(t, err.Error(), "not implemented")
+	assert.NoError(t, err)
+	assert.Len(t, result, 1)
+	assert.Equal(t, "user-1", result[0].UserID)
+	repo.AssertExpectations(t)
 }
 
-func TestTransactionService_GetUserTransactionsByStatus_NotImplemented(t *testing.T) {
+func TestTransactionService_GetUserTransactionsByStatus(t *testing.T) {
 	repo := new(mockTransactionRepository)
 	service := NewTransactionService(repo)
 	ctx := context.Background()
+
+	tx := models.NewTransaction("user-1", "resource-1", "owner-1", 1000, models.PaymentTypeOneTime)
+	tx.Status = models.TransactionStatusCompleted
+	repo.On("ListByStatus", ctx, models.TransactionStatusCompleted, 0, 10).Return([]*models.Transaction{tx}, int64(1), nil).Once()
 
 	result, err := service.GetUserTransactionsByStatus(ctx, "user-1", models.TransactionStatusCompleted, 10, 0)
 
-	assert.Error(t, err)
-	assert.Nil(t, result)
-	assert.Contains(t, err.Error(), "not implemented")
+	assert.NoError(t, err)
+	assert.Len(t, result, 1)
+	assert.Equal(t, models.TransactionStatusCompleted, result[0].Status)
+	repo.AssertExpectations(t)
 }
 
-func TestTransactionService_GetResourceTransactions_NotImplemented(t *testing.T) {
+func TestTransactionService_GetResourceTransactions(t *testing.T) {
 	repo := new(mockTransactionRepository)
 	service := NewTransactionService(repo)
 	ctx := context.Background()
+
+	tx := models.NewTransaction("user-1", "resource-1", "owner-1", 1000, models.PaymentTypeOneTime)
+	repo.On("ListByResource", ctx, "resource-1", 0, 10).Return([]*models.Transaction{tx}, int64(1), nil).Once()
 
 	result, err := service.GetResourceTransactions(ctx, "resource-1", 10, 0)
 
-	assert.Error(t, err)
-	assert.Nil(t, result)
-	assert.Contains(t, err.Error(), "not implemented")
+	assert.NoError(t, err)
+	assert.Len(t, result, 1)
+	assert.Equal(t, "resource-1", result[0].ResourceID)
+	repo.AssertExpectations(t)
 }
 
-func TestTransactionService_GetPendingTransactions_NotImplemented(t *testing.T) {
+func TestTransactionService_GetPendingTransactions(t *testing.T) {
 	repo := new(mockTransactionRepository)
 	service := NewTransactionService(repo)
 	ctx := context.Background()
 
+	tx := models.NewTransaction("user-1", "resource-1", "owner-1", 1000, models.PaymentTypeOneTime)
+	tx.Status = models.TransactionStatusPending
+	repo.On("ListByStatus", ctx, models.TransactionStatusPending, 0, 100).Return([]*models.Transaction{tx}, int64(1), nil).Once()
+
 	result, err := service.GetPendingTransactions(ctx, 100)
 
-	assert.Error(t, err)
-	assert.Nil(t, result)
-	assert.Contains(t, err.Error(), "not implemented")
+	assert.NoError(t, err)
+	assert.Len(t, result, 1)
+	assert.Equal(t, models.TransactionStatusPending, result[0].Status)
+	repo.AssertExpectations(t)
 }
 
-func TestTransactionService_GetTransactionsNeedingSettlement_NotImplemented(t *testing.T) {
+func TestTransactionService_GetTransactionsNeedingSettlement(t *testing.T) {
 	repo := new(mockTransactionRepository)
 	service := NewTransactionService(repo)
 	ctx := context.Background()
 
 	now := time.Now()
+	tx := models.NewTransaction("user-1", "resource-1", "owner-1", 1000, models.PaymentTypeOneTime)
+	repo.On("ListNeedingSettlement", ctx, now, 100).Return([]*models.Transaction{tx}, nil).Once()
+
 	result, err := service.GetTransactionsNeedingSettlement(ctx, now, 100)
 
-	assert.Error(t, err)
-	assert.Nil(t, result)
-	assert.Contains(t, err.Error(), "not implemented")
+	assert.NoError(t, err)
+	assert.Len(t, result, 1)
+	repo.AssertExpectations(t)
 }

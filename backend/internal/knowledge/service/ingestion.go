@@ -2,10 +2,15 @@
 package service
 
 import (
+	"archive/zip"
 	"bufio"
+	"bytes"
 	"context"
+	"encoding/xml"
 	"fmt"
+	"io"
 	"log/slog"
+	"os/exec"
 	"strings"
 	"time"
 
@@ -18,6 +23,7 @@ type IngestionService struct {
 	chunkRepo   domain.ChunkRepository
 	vectorStore domain.VectorStore
 	embedding   EmbeddingService
+	fileStore   domain.FileStore
 }
 
 // NewIngestionService creates a new ingestion service
@@ -26,12 +32,14 @@ func NewIngestionService(
 	chunkRepo domain.ChunkRepository,
 	vectorStore domain.VectorStore,
 	embedding EmbeddingService,
+	fileStore domain.FileStore,
 ) *IngestionService {
 	return &IngestionService{
 		docRepo:     docRepo,
 		chunkRepo:   chunkRepo,
 		vectorStore: vectorStore,
 		embedding:   embedding,
+		fileStore:   fileStore,
 	}
 }
 
@@ -116,11 +124,9 @@ func (s *IngestionService) extractText(docType domain.DocType, content []byte) (
 	case domain.DocTypeHTML:
 		return s.extractTextFromHTML(content)
 	case domain.DocTypePDF:
-		// TODO: Implement PDF text extraction
-		return "", fmt.Errorf("PDF extraction not implemented")
+		return s.extractTextFromPDF(content)
 	case domain.DocTypeWord:
-		// TODO: Implement Word document text extraction
-		return "", fmt.Errorf("Word document extraction not implemented")
+		return s.extractTextFromWord(content)
 	default:
 		return string(content), nil
 	}
@@ -189,6 +195,83 @@ func removeTag(text, tag string) string {
 	}
 
 	return text
+}
+
+// extractTextFromPDF extracts text from PDF using pdftotext if available
+func (s *IngestionService) extractTextFromPDF(content []byte) (string, error) {
+	// Check if pdftotext is available
+	if _, err := exec.LookPath("pdftotext"); err != nil {
+		return "", fmt.Errorf("pdftotext not found in PATH; install poppler-utils for PDF extraction")
+	}
+
+	cmd := exec.Command("pdftotext", "-", "-")
+	cmd.Stdin = bytes.NewReader(content)
+	out, err := cmd.Output()
+	if err != nil {
+		return "", fmt.Errorf("pdftotext failed: %w", err)
+	}
+
+	return strings.TrimSpace(string(out)), nil
+}
+
+// extractTextFromWord extracts text from a .docx file using pure Go
+func (s *IngestionService) extractTextFromWord(content []byte) (string, error) {
+	zr, err := zip.NewReader(bytes.NewReader(content), int64(len(content)))
+	if err != nil {
+		return "", fmt.Errorf("invalid docx file: %w", err)
+	}
+
+	var documentXML io.ReadCloser
+	for _, f := range zr.File {
+		if f.Name == "word/document.xml" {
+			documentXML, err = f.Open()
+			if err != nil {
+				return "", fmt.Errorf("failed to open document.xml: %w", err)
+			}
+			break
+		}
+	}
+	if documentXML == nil {
+		return "", fmt.Errorf("document.xml not found in docx")
+	}
+	defer documentXML.Close()
+
+	data, err := io.ReadAll(documentXML)
+	if err != nil {
+		return "", fmt.Errorf("failed to read document.xml: %w", err)
+	}
+
+	// Simple XML token parsing to extract text between <w:t> tags
+	decoder := xml.NewDecoder(bytes.NewReader(data))
+	var result strings.Builder
+	inTextTag := false
+
+	for {
+		tok, err := decoder.Token()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return "", fmt.Errorf("failed to parse document.xml: %w", err)
+		}
+
+		switch t := tok.(type) {
+		case xml.StartElement:
+			if t.Name.Local == "t" {
+				inTextTag = true
+			}
+		case xml.EndElement:
+			if t.Name.Local == "t" {
+				inTextTag = false
+			}
+		case xml.CharData:
+			if inTextTag {
+				result.Write(t)
+			}
+		}
+	}
+
+	return strings.TrimSpace(result.String()), nil
 }
 
 // chunkText splits text into overlapping chunks
@@ -301,9 +384,18 @@ func (s *IngestionService) ReindexDocument(ctx context.Context, docID string, co
 
 // GetDocumentContent retrieves document content from storage
 func (s *IngestionService) GetDocumentContent(ctx context.Context, docID string) ([]byte, error) {
-	// This would typically fetch from MinIO/S3
-	// For now, return placeholder
-	return nil, fmt.Errorf("document content retrieval not implemented")
+	doc, err := s.docRepo.GetByID(ctx, docID)
+	if err != nil {
+		return nil, fmt.Errorf("document not found: %w", err)
+	}
+	if doc.StorageKey == "" {
+		return nil, fmt.Errorf("document has no storage key")
+	}
+	content, err := s.fileStore.Download(ctx, doc.StorageKey)
+	if err != nil {
+		return nil, fmt.Errorf("failed to download document: %w", err)
+	}
+	return content, nil
 }
 
 // BatchProcessDocuments processes multiple documents

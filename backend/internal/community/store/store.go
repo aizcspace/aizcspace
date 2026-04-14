@@ -337,6 +337,33 @@ func (s *Store) GetThreadPosts(ctx context.Context, rootID string) ([]*model.Pos
 	return posts, nil
 }
 
+// SearchPosts searches posts by query string with optional channel and team filters
+func (s *Store) SearchPosts(ctx context.Context, query string, channelID, teamID string, offset, limit int) ([]*model.Post, int64, error) {
+	var posts []*model.Post
+	var total int64
+
+	db := s.db.WithContext(ctx).Model(&model.Post{}).Where("message ILIKE ?", "%"+query+"%")
+
+	if channelID != "" {
+		db = db.Where("channel_id = ?", channelID)
+	}
+	if teamID != "" {
+		// Join with channels to filter by team
+		db = db.Joins("JOIN community_channels ON community_channels.id = community_posts.channel_id").
+			Where("community_channels.team_id = ?", teamID)
+	}
+
+	if err := db.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	if err := db.Order("create_at DESC").Offset(offset).Limit(limit).Find(&posts).Error; err != nil {
+		return nil, 0, err
+	}
+
+	return posts, total, nil
+}
+
 // AddReaction adds a reaction to a post
 func (s *Store) AddReaction(ctx context.Context, reaction *model.Reaction) error {
 	return s.db.WithContext(ctx).Create(reaction).Error

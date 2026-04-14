@@ -106,6 +106,75 @@ func (m *mockTransactionRepository) ListByResource(ctx context.Context, resource
 	return args.Get(0).([]*models.Transaction), args.Get(1).(int64), args.Error(2)
 }
 
+func (m *mockTransactionRepository) ListByUser(ctx context.Context, userID string, offset, limit int) ([]*models.Transaction, int64, error) {
+	args := m.Called(ctx, userID, offset, limit)
+	if args.Get(0) == nil {
+		return nil, args.Get(1).(int64), args.Error(2)
+	}
+	return args.Get(0).([]*models.Transaction), args.Get(1).(int64), args.Error(2)
+}
+
+func (m *mockTransactionRepository) ListByStatus(ctx context.Context, status models.TransactionStatus, offset, limit int) ([]*models.Transaction, int64, error) {
+	args := m.Called(ctx, status, offset, limit)
+	if args.Get(0) == nil {
+		return nil, args.Get(1).(int64), args.Error(2)
+	}
+	return args.Get(0).([]*models.Transaction), args.Get(1).(int64), args.Error(2)
+}
+
+func (m *mockTransactionRepository) ListBySeller(ctx context.Context, sellerID string, offset, limit int) ([]*models.Transaction, int64, error) {
+	args := m.Called(ctx, sellerID, offset, limit)
+	if args.Get(0) == nil {
+		return nil, args.Get(1).(int64), args.Error(2)
+	}
+	return args.Get(0).([]*models.Transaction), args.Get(1).(int64), args.Error(2)
+}
+
+func (m *mockTransactionRepository) ListByFilter(ctx context.Context, filter TransactionFilter) ([]*models.Transaction, int64, error) {
+	args := m.Called(ctx, filter)
+	if args.Get(0) == nil {
+		return nil, args.Get(1).(int64), args.Error(2)
+	}
+	return args.Get(0).([]*models.Transaction), args.Get(1).(int64), args.Error(2)
+}
+
+func (m *mockTransactionRepository) CountByFilter(ctx context.Context, filter TransactionFilter) (int64, error) {
+	args := m.Called(ctx, filter)
+	return args.Get(0).(int64), args.Error(1)
+}
+
+func (m *mockTransactionRepository) ListNeedingSettlement(ctx context.Context, before time.Time, limit int) ([]*models.Transaction, error) {
+	args := m.Called(ctx, before, limit)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]*models.Transaction), args.Error(1)
+}
+
+func (m *mockTransactionRepository) GetResourceStats(ctx context.Context, resourceID string) (*models.TransactionResourceStats, error) {
+	args := m.Called(ctx, resourceID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*models.TransactionResourceStats), args.Error(1)
+}
+
+func (m *mockTransactionRepository) GetDeveloperStats(ctx context.Context, developerID string, startTime, endTime *time.Time) (*DeveloperStats, error) {
+	args := m.Called(ctx, developerID, startTime, endTime)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*DeveloperStats), args.Error(1)
+}
+
+func (m *mockTransactionRepository) GetPlatformStats(ctx context.Context, startTime, endTime *time.Time) (*PlatformStats, error) {
+	args := m.Called(ctx, startTime, endTime)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*PlatformStats), args.Error(1)
+}
+
 type mockPayoutRepository struct {
 	mock.Mock
 }
