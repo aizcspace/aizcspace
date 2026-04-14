@@ -2,7 +2,11 @@ package storage
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -158,7 +162,22 @@ func (sm *StorageManager) validateFile(data []byte, filename string) error {
 	}
 
 	// 检查文件格式
-	// TODO: 实现格式检查
+	if len(sm.Config.AllowedFormats) > 0 {
+		ext := strings.ToLower(filepath.Ext(filename))
+		if ext == "" {
+			return fmt.Errorf("file extension required")
+		}
+		allowed := false
+		for _, format := range sm.Config.AllowedFormats {
+			if strings.EqualFold(ext, format) || strings.EqualFold(ext, "."+format) {
+				allowed = true
+				break
+			}
+		}
+		if !allowed {
+			return fmt.Errorf("file format not allowed: %s", ext)
+		}
+	}
 
 	return nil
 }
@@ -176,8 +195,16 @@ func (sm *StorageManager) getCacheKey(key string) string {
 
 // generateRandomString 生成随机字符串
 func generateRandomString(length int) string {
-	// 实现随机字符串生成
-	return "random"
+	const charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+	b := make([]byte, length)
+	if _, err := rand.Read(b); err != nil {
+		// Fallback to timestamp-based string on error
+		return fmt.Sprintf("%d", time.Now().UnixNano())[:length]
+	}
+	for i := range b {
+		b[i] = charset[b[i]%byte(len(charset))]
+	}
+	return string(b)
 }
 
 // VideoStorageResult 视频存储结果
@@ -198,10 +225,17 @@ type TempStorage struct {
 // SaveTemp 保存临时文件
 func (ts *TempStorage) SaveTemp(ctx context.Context, data []byte, ext string) (string, error) {
 	filename := fmt.Sprintf("%d.%s", time.Now().UnixNano(), ext)
-	path := fmt.Sprintf("%s/%s", ts.BasePath, filename)
+	path := filepath.Join(ts.BasePath, filename)
+
+	// Ensure base path exists
+	if err := os.MkdirAll(ts.BasePath, 0755); err != nil {
+		return "", fmt.Errorf("create temp directory failed: %w", err)
+	}
 
 	// 保存到本地
-	// TODO: 实现实际保存逻辑
+	if err := os.WriteFile(path, data, 0644); err != nil {
+		return "", fmt.Errorf("save temp file failed: %w", err)
+	}
 
 	// 设置自动清理
 	time.AfterFunc(ts.TTL, func() {
@@ -213,8 +247,7 @@ func (ts *TempStorage) SaveTemp(ctx context.Context, data []byte, ext string) (s
 
 // DeleteTemp 删除临时文件
 func (ts *TempStorage) DeleteTemp(ctx context.Context, path string) error {
-	// 删除文件
-	return nil
+	return os.Remove(path)
 }
 
 // ProgressTracker 进度跟踪器

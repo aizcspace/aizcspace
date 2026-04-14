@@ -503,6 +503,66 @@ func (s *AIZCService) parseBacktestResult(response *aizc.TaskResponse, req *RunB
 	return result
 }
 
+// GetAgentDecisions returns agent trading decisions
+func (s *AIZCService) GetAgentDecisions(ctx context.Context, userID, agentID string) ([]*agent.TradeDecision, error) {
+	domainAgent, err := s.agentRepo.GetByID(ctx, agentID)
+	if err != nil {
+		return nil, fmt.Errorf("agent not found: %w", err)
+	}
+	if domainAgent.UserID != userID {
+		return nil, fmt.Errorf("unauthorized access to agent")
+	}
+	return s.orchestrator.GetAgentDecisions(agentID)
+}
+
+// AnalyzeMarket performs market analysis
+func (s *AIZCService) AnalyzeMarket(ctx context.Context, symbol string) (*agent.AnalysisResult, error) {
+	return s.orchestrator.AnalyzeMarket(ctx, symbol)
+}
+
+// AnalyzeSentiment performs sentiment analysis
+func (s *AIZCService) AnalyzeSentiment(ctx context.Context, symbol string) (*agent.SentimentAnalysis, error) {
+	return s.orchestrator.AnalyzeSentiment(ctx, symbol)
+}
+
+// GetPositions returns trading positions for an agent
+func (s *AIZCService) GetPositions(ctx context.Context, userID, agentID string) ([]domain.Position, error) {
+	domainAgent, err := s.agentRepo.GetByID(ctx, agentID)
+	if err != nil {
+		return nil, fmt.Errorf("agent not found: %w", err)
+	}
+	if domainAgent.UserID != userID {
+		return nil, fmt.Errorf("unauthorized access to agent")
+	}
+	return s.positionRepo.ListByAgentID(ctx, agentID)
+}
+
+// GetPerformance returns trading performance for an agent
+func (s *AIZCService) GetPerformance(ctx context.Context, userID, agentID string) (map[string]interface{}, error) {
+	domainAgent, err := s.agentRepo.GetByID(ctx, agentID)
+	if err != nil {
+		return nil, fmt.Errorf("agent not found: %w", err)
+	}
+	if domainAgent.UserID != userID {
+		return nil, fmt.Errorf("unauthorized access to agent")
+	}
+
+	stats, err := s.tradeRepo.GetPnLStats(ctx, agentID)
+	if err != nil {
+		return nil, fmt.Errorf("get performance failed: %w", err)
+	}
+
+	// Add agent summary fields
+	stats["agent_id"] = agentID
+	stats["status"] = domainAgent.Status
+	stats["symbol"] = domainAgent.Symbol
+	stats["total_trades_db"] = domainAgent.TotalTrades
+	stats["winning_trades_db"] = domainAgent.WinningTrades
+	stats["total_pnl_db"] = domainAgent.TotalPnL
+
+	return stats, nil
+}
+
 // GetOrchestrator returns the agent orchestrator
 func (s *AIZCService) GetOrchestrator() *agent.Orchestrator {
 	return s.orchestrator

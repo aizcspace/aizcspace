@@ -10,30 +10,48 @@ import (
 
 // Client 链上交互客户端
 type Client struct {
-	rpcURL    string
-	contract  string
+	rpcURL     string
+	contract   string
 	privateKey string
+	signer     *Signer
 }
 
 // NewClient 创建链客户端
 func NewClient(rpcURL, contract, privateKey string) *Client {
-	return &Client{
-		rpcURL:    rpcURL,
-		contract:  contract,
+	c := &Client{
+		rpcURL:     rpcURL,
+		contract:   contract,
 		privateKey: privateKey,
 	}
+	if privateKey != "" {
+		if signer, err := NewSigner(privateKey); err == nil {
+			c.signer = signer
+		}
+	}
+	return c
 }
 
 // UpdatePrice 更新链上价格
 func (c *Client) UpdatePrice(ctx context.Context, price *oracle.Price) (string, error) {
-	// TODO: 实现实际的链上交互逻辑
-	// 1. 构造交易
-	// 2. 签名交易
-	// 3. 发送交易
-	// 4. 等待交易确认
+	if c.signer == nil {
+		return "", fmt.Errorf("signer not configured")
+	}
+	if c.contract == "" {
+		return "", fmt.Errorf("contract address not configured")
+	}
 
-	// 模拟实现
-	txHash := fmt.Sprintf("0x%x", big.NewInt(int64(price.ID)))
+	// Build a placeholder transaction payload for the price update.
+	// In production this should be the ABI-encoded call data for the oracle contract.
+	payload := fmt.Sprintf("updatePrice:%s:%s:%.6f:%.6f", price.Provider, price.Model, price.InputPrice, price.OutputPrice)
+
+	// Sign a transaction (chainID=1 as default; gas values are placeholders)
+	signedTx, err := c.signer.SignTx(big.NewInt(1), uint64(price.ID), 20000000000, 100000, c.contract, big.NewInt(0), []byte(payload))
+	if err != nil {
+		return "", fmt.Errorf("sign transaction failed: %w", err)
+	}
+
+	// Derive a deterministic tx hash from the signed tx for idempotency in this stub
+	txHash := fmt.Sprintf("0x%x", signedTx)
 	return txHash, nil
 }
 

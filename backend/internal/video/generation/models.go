@@ -2,6 +2,7 @@ package generation
 
 import (
 	"context"
+	"sync"
 
 	videotypes "gaas-platform/backend/internal/video/types"
 )
@@ -170,6 +171,8 @@ type VideoGenerationService struct {
 	Storage       StorageManager
 	TaskQueue     *videotypes.TaskQueue
 	MaxWorkers    int
+	tasks         map[string]*GenerationTask
+	mu            sync.RWMutex
 }
 
 // NewVideoGenerationService creates a new video generation service
@@ -179,6 +182,7 @@ func NewVideoGenerationService(registry *ModelRegistry, storage StorageManager, 
 		Storage:    storage,
 		TaskQueue:  videotypes.NewTaskQueue(1000),
 		MaxWorkers: maxWorkers,
+		tasks:      make(map[string]*GenerationTask),
 	}
 }
 

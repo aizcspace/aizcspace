@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"gaas-platform/backend/internal/financial/agent"
 	"gaas-platform/backend/internal/financial/service"
 
 	"github.com/gin-gonic/gin"
@@ -266,10 +267,15 @@ func (h *AIZCHandler) getAgentDecisions(c *gin.Context) {
 	}
 	id := c.Param("id")
 
-	// TODO: Implement decision tracking
+	decisions, err := h.aizcService.GetAgentDecisions(c.Request.Context(), userID, id)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"agent_id":  id,
-		"decisions": []interface{}{},
+		"decisions": decisions,
 	})
 }
 
@@ -280,10 +286,15 @@ func (h *AIZCHandler) analyzeMarket(c *gin.Context) {
 		symbol = "BTC/USDT"
 	}
 
-	// TODO: Implement market analysis via AIZC
+	result, err := h.aizcService.AnalyzeMarket(c.Request.Context(), symbol)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"symbol":   symbol,
-		"analysis": "pending AIZC integration",
+		"analysis": result,
 	})
 }
 
@@ -294,11 +305,17 @@ func (h *AIZCHandler) analyzeSentiment(c *gin.Context) {
 		symbol = "BTC/USDT"
 	}
 
-	// TODO: Implement sentiment analysis via AIZC
+	result, err := h.aizcService.AnalyzeSentiment(c.Request.Context(), symbol)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{
-		"symbol":   symbol,
-		"sentiment": "neutral",
-		"score":    0.5,
+		"symbol":    symbol,
+		"sentiment": result.Overall,
+		"score":     result.Score,
+		"details":   result,
 	})
 }
 
@@ -321,12 +338,25 @@ func (h *AIZCHandler) executeTrade(c *gin.Context) {
 		return
 	}
 
-	// TODO: Execute trade via AIZC
+	decision := &agent.TradeDecision{
+		AgentID: req.AgentID,
+		Action:  req.Action,
+		Size:    req.Size,
+		Price:   req.Price,
+	}
+
+	order, err := h.aizcService.ExecuteTrade(c.Request.Context(), userID, decision)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{
-		"status":   "pending",
+		"status":   "executed",
 		"agent_id": req.AgentID,
 		"action":   req.Action,
 		"size":     req.Size,
+		"order":    order,
 	})
 }
 
@@ -343,10 +373,15 @@ func (h *AIZCHandler) getPositions(c *gin.Context) {
 		return
 	}
 
-	// TODO: Get positions from AIZC
+	positions, err := h.aizcService.GetPositions(c.Request.Context(), userID, agentID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"agent_id":  agentID,
-		"positions": []interface{}{},
+		"positions": positions,
 	})
 }
 
@@ -363,14 +398,14 @@ func (h *AIZCHandler) getPerformance(c *gin.Context) {
 		return
 	}
 
-	// TODO: Get performance from AIZC
+	performance, err := h.aizcService.GetPerformance(c.Request.Context(), userID, agentID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{
-		"agent_id": agentID,
-		"performance": gin.H{
-			"total_pnl":     "0",
-			"total_trades":  0,
-			"win_rate":      "0",
-			"profit_factor": "0",
-		},
+		"agent_id":    agentID,
+		"performance": performance,
 	})
 }
