@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"gaas-platform/backend/internal/miner/v2/account"
+	"gaas-platform/backend/internal/miner/v2/pricing"
 	"gaas-platform/backend/internal/miner/v2/proxy"
 )
 
@@ -17,7 +18,8 @@ type Router struct {
 	config        *Config
 	accountManager *account.Manager
 	proxyPool     *proxy.Pool
-	
+	pricingEngine *pricing.Engine
+
 	// Request tracking
 	mu         sync.RWMutex
 	inFlight   map[string]int // accountID -> count
@@ -31,19 +33,20 @@ type Config struct {
 }
 
 // NewRouter creates a new router
-func NewRouter(cfg *Config, am *account.Manager, pp *proxy.Pool, logger *slog.Logger) (*Router, error) {
+func NewRouter(cfg *Config, am *account.Manager, pp *proxy.Pool, pe *pricing.Engine, logger *slog.Logger) (*Router, error) {
 	if cfg.MaxRetries == 0 {
 		cfg.MaxRetries = 3
 	}
 	if cfg.RetryDelay == 0 {
 		cfg.RetryDelay = 100 * time.Millisecond
 	}
-	
+
 	return &Router{
 		logger:         logger,
 		config:        cfg,
 		accountManager: am,
 		proxyPool:     pp,
+		pricingEngine: pe,
 		inFlight:      make(map[string]int),
 	}, nil
 }
@@ -110,17 +113,22 @@ type PricingInfo struct {
 
 // CalculatePricing calculates the cost for a request
 func (r *Router) CalculatePricing(acc *account.Account, p *proxy.Proxy, model string) *PricingInfo {
-	// Base cost from account (USD)
-	baseCost := 0.001 // placeholder, should come from pricing engine
-	
+	// Base cost per token from pricing engine (USD)
+	baseCost := 0.001
+	if r.pricingEngine != nil {
+		if price, err := r.pricingEngine.GetPrice(model); err == nil && price > 0 {
+			baseCost = price / 1_000_000 // convert per-1M price to per-token
+		}
+	}
+
 	// Proxy markup (percentage)
 	proxyMarkup := 1.0
 	if p != nil {
 		proxyMarkup = 1.0 + (100.0 - p.Quality) / 100.0 * 0.5 // Up to 50% markup for low quality
 	}
-	
+
 	totalCost := baseCost * acc.BasePrice * proxyMarkup
-	
+
 	return &PricingInfo{
 		AccountID:   acc.ID,
 		ProxyID:     p.ID,

@@ -3,8 +3,10 @@ package api
 import (
 	"errors"
 	"net/http"
+	"time"
 
 	"gaas-platform/backend/internal/miner/v2/deployment"
+	"gaas-platform/backend/internal/miner/v2/gateway"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -161,6 +163,24 @@ func (h *Handler) GetProxyStats(c *gin.Context) {
 	// Get time range from query
 	timeRange := c.DefaultQuery("range", "24h")
 
+	// Parse time range
+	var startTime time.Time
+	switch timeRange {
+	case "7d":
+		startTime = time.Now().AddDate(0, 0, -7)
+	case "30d":
+		startTime = time.Now().AddDate(0, 0, -30)
+	default: // "24h" or anything else
+		startTime = time.Now().Add(-24 * time.Hour)
+	}
+
+	// Type assert db to *gorm.DB
+	db, ok := h.db.(*gorm.DB)
+	if !ok {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "database not initialized"})
+		return
+	}
+
 	// Query usage stats from database
 	type Stats struct {
 		TotalRequests  int64    `json:"total_requests"`
@@ -171,18 +191,25 @@ func (h *Handler) GetProxyStats(c *gin.Context) {
 
 	var stats Stats
 
-	// TODO: Implement actual stats query from usage records table
-	// For now, return placeholder data
-	stats = Stats{
-		TotalRequests:  0,
-		TotalBandwidth: 0,
-		UniqueIPs:      0,
-		TopCountries:   []string{},
+	// Query total requests and token volume from usage records
+	var result struct {
+		TotalRequests int64
+		TotalTokens   int64
 	}
+	db.Model(&gateway.UsageRecord{}).
+		Select("COUNT(*) as total_requests, COALESCE(SUM(total_tokens), 0) as total_tokens").
+		Where("miner_id = ? AND timestamp >= ?", minerID, startTime).
+		Scan(&result)
+
+	stats.TotalRequests = result.TotalRequests
+	// Approximate bandwidth: 1 token ~= 4 bytes, convert to GB
+	stats.TotalBandwidth = result.TotalTokens * 4 / 1_000_000_000
+	stats.UniqueIPs = 0
+	stats.TopCountries = []string{}
 
 	c.JSON(http.StatusOK, gin.H{
-		"miner_id":  minerID,
+		"miner_id":   minerID,
 		"time_range": timeRange,
-		"stats":     stats,
+		"stats":      stats,
 	})
 }

@@ -33,13 +33,35 @@ type Timeslot struct {
 	Discount   float64   `json:"discount" gorm:"not null"`    // 0.01-0.99
 }
 
-// GetDiscount returns the effective discount for a given time
+// GetDiscount returns the base discount for the strategy.
+// For time-based discounts, use Engine.GetEffectiveDiscount.
 func (s *Strategy) GetDiscount(hour int) float64 {
-	// Base discount
-	discount := s.BaseDiscount
-	
-	// TODO: Check timeslots for time-based discount
-	
+	if s == nil {
+		return 1.0
+	}
+	return s.BaseDiscount
+}
+
+// GetEffectiveDiscount returns the effective discount for a strategy at a given hour,
+// checking the database for any active timeslots that may provide a better discount.
+func (e *Engine) GetEffectiveDiscount(strategyID string, hour int) float64 {
+	var strategy Strategy
+	if err := e.db.Where("id = ?", strategyID).First(&strategy).Error; err != nil {
+		return 0.80
+	}
+
+	discount := strategy.BaseDiscount
+
+	// Check timeslots for time-based discount
+	var slots []Timeslot
+	if err := e.db.Where("strategy_id = ? AND start_hour <= ? AND end_hour > ?", strategyID, hour, hour).Find(&slots).Error; err == nil {
+		for _, slot := range slots {
+			if slot.Discount < discount {
+				discount = slot.Discount
+			}
+		}
+	}
+
 	return discount
 }
 
@@ -103,11 +125,20 @@ func (e *Engine) AddTimeslot(slot *Timeslot) error {
 
 // CalculatePrice calculates the final price for a model
 func (e *Engine) CalculatePrice(ctx context.Context, model string, tokens int64) (cost int64, err error) {
-	// Get official price from oracle (placeholder)
+	// Try to get official price from database first
+	var mp ModelPricing
+	if err := e.db.Where("model_id = ? AND is_default = ?", model, true).First(&mp).Error; err == nil {
+		if mp.OfficialInputPrice > 0 {
+			cost = int64(mp.OfficialInputPrice * float64(tokens) / 1_000_000)
+			return cost, nil
+		}
+	}
+
+	// Fallback to built-in official prices
 	officialPrice := getOfficialPrice(model)
 
 	// Calculate cost per 1M tokens
-	cost = int64(float64(officialPrice) * float64(tokens) / 1_000_000)
+	cost = int64(officialPrice * float64(tokens) / 1_000_000)
 
 	return cost, nil
 }
@@ -147,7 +178,10 @@ func NewCalculator(strategy *Strategy) *Calculator {
 // CalculateCost calculates the cost for a request
 func (c *Calculator) CalculateCost(officialPrice float64, tokens int64, hour int) float64 {
 	// Apply base discount
-	discount := c.strategy.GetDiscount(hour)
+	discount := 1.0
+	if c.strategy != nil {
+		discount = c.strategy.GetDiscount(hour)
+	}
 	finalPrice := officialPrice * discount
 
 	// Calculate cost

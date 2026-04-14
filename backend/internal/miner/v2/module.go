@@ -79,7 +79,7 @@ func NewModule(cfg *Config) (*Module, error) {
 	rewardService := reward.NewService(cfg.DB, reward.NewTokenAdapter(ts), pricingEngine)
 
 	// Initialize router
-	r, err := router.NewRouter(&cfg.RouterConfig, accountManager, proxyPool, cfg.Logger)
+	r, err := router.NewRouter(&cfg.RouterConfig, accountManager, proxyPool, pricingEngine, cfg.Logger)
 	if err != nil {
 		return nil, err
 	}

@@ -68,23 +68,11 @@ func (b *RewardBridge) ProcessUsage(ctx context.Context, record *UsageRecord) er
 	return nil
 }
 
-// calculateCost calculates the cost for a model usage
+// calculateCost calculates the cost for a model usage in cents.
 func (b *RewardBridge) calculateCost(model string, tokens int64) int64 {
-	// Official pricing (per 1M tokens)
-	prices := map[string]float64{
-		"gpt-4":           30.0,
-		"gpt-4-turbo":     10.0,
-		"gpt-3.5-turbo":   2.0,
-		"claude-3-opus":   15.0,
-		"claude-3-sonnet": 3.0,
-		"claude-3-haiku":  0.25,
-		"gemini-pro":      1.25,
-		"gemini-ultra":    10.0,
-	}
-
-	price, ok := prices[model]
-	if !ok {
-		price = 10.0 // default price
+	price, err := b.rewardService.GetPrice(model)
+	if err != nil || price <= 0 {
+		price = 10.0 // default fallback price
 	}
 
 	// Calculate cost in cents

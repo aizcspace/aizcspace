@@ -70,6 +70,24 @@ func NewService(db *gorm.DB, token TokenService, oracle OracleService) *Service 
 	}
 }
 
+// getMinerDiscount returns the miner's revenue share discount.
+// It queries the pricing strategy from the database, defaulting to 0.80 (80% to miner).
+func (s *Service) getMinerDiscount(minerID string) float64 {
+	if s.db == nil {
+		return 0.80
+	}
+	var strategy struct {
+		BaseDiscount float64
+	}
+	if err := s.db.Table("pricing_strategies").Where("account_id = ?", minerID).Select("base_discount").Scan(&strategy).Error; err != nil {
+		return 0.80
+	}
+	if strategy.BaseDiscount > 0 && strategy.BaseDiscount <= 1.0 {
+		return strategy.BaseDiscount
+	}
+	return 0.80
+}
+
 // CalculateReward calculates the AIT reward for usage
 func (s *Service) CalculateReward(ctx context.Context, minerID string, usage *ModelUsage) (reward, platformFee int64, err error) {
 	// 1. Get official price from oracle
@@ -78,21 +96,26 @@ func (s *Service) CalculateReward(ctx context.Context, minerID string, usage *Mo
 		return 0, 0, err
 	}
 
-	// 2. Get miner strategy discount (placeholder)
-	_ = 0.80 // 20% platform fee
+	// 2. Get miner strategy discount
+	minerDiscount := s.getMinerDiscount(minerID)
 
-	// 3. Calculate cost
-	cost := int64(officialPrice * float64(usage.Tokens) / 1_000_000)
+	// 3. Calculate cost in cents (officialPrice is USD per 1M tokens)
+	cost := int64(officialPrice * float64(usage.Tokens) / 1_000_000 * 100)
 
-	// 4. Platform 20% fee
-	platformFee = int64(float64(cost) * 0.20)
-	reward = cost - platformFee
+	// 4. Platform fee is the remainder after miner discount
+	// Calculate reward first to avoid floating-point drift, then derive fee.
+	reward = int64(float64(cost) * minerDiscount)
+	platformFee = cost - reward
 
 	return reward, platformFee, nil
 }
 
 // IssueReward issues rewards with 30-day lock
 func (s *Service) IssueReward(ctx context.Context, minerID string, amount int64) error {
+	if s.db == nil {
+		return errors.New("database not initialized")
+	}
+
 	// 1. Mint AIT tokens
 	if err := s.tokenService.MintTo(minerID, amount); err != nil {
 		return err
@@ -185,6 +208,11 @@ func (s *Service) GetAvailableRewards(minerID string) (int64, error) {
 		Scan(&locked)
 
 	return balance - locked, nil
+}
+
+// GetPrice delegates to the oracle to retrieve the official price for a model.
+func (s *Service) GetPrice(model string) (float64, error) {
+	return s.oracle.GetPrice(model)
 }
 
 // UnlockExpiredRewards unlocks rewards past their lock period
