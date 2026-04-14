@@ -38,6 +38,9 @@ type Bot struct {
 	// Token
 	AccessToken string `json:"access_token,omitempty" gorm:"size:256"`
 
+	// Webhook
+	WebhookURL string `json:"webhook_url,omitempty" gorm:"size:512"`
+
 	// Permissions
 	Permissions []string `json:"permissions,omitempty" gorm:"type:jsonb"`
 
@@ -86,6 +89,7 @@ type CreateBotRequest struct {
 	Permissions      []string `json:"permissions,omitempty"`
 	IconURL          string   `json:"icon_url,omitempty"`
 	DefaultChannelID string   `json:"default_channel_id,omitempty"`
+	WebhookURL       string   `json:"webhook_url,omitempty"` // For webhook bots
 }
 
 // UpdateBotRequest represents a request to update a bot
@@ -96,6 +100,7 @@ type UpdateBotRequest struct {
 	Permissions      []string `json:"permissions,omitempty"`
 	IconURL          string   `json:"icon_url,omitempty"`
 	DefaultChannelID string   `json:"default_channel_id,omitempty"`
+	WebhookURL       string   `json:"webhook_url,omitempty"`
 	IsActive         *bool    `json:"is_active,omitempty"`
 }
 

@@ -2,11 +2,14 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
@@ -60,6 +63,7 @@ func (s *BotService) CreateBot(ctx context.Context, req *model.CreateBotRequest,
 		Skills:          req.Skills,
 		IconURL:         req.IconURL,
 		DefaultChannelID: req.DefaultChannelID,
+		WebhookURL:      req.WebhookURL,
 		AccessToken:     accessToken,
 		Permissions:     req.Permissions,
 		IsActive:        true,
@@ -112,6 +116,9 @@ func (s *BotService) UpdateBot(ctx context.Context, botID string, req *model.Upd
 	}
 	if req.DefaultChannelID != "" {
 		bot.DefaultChannelID = req.DefaultChannelID
+	}
+	if req.WebhookURL != "" {
+		bot.WebhookURL = req.WebhookURL
 	}
 	if len(req.Skills) > 0 {
 		bot.Skills = req.Skills

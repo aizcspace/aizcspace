@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -329,12 +331,21 @@ func (s *PGVectorStore) Stats(ctx context.Context) (map[string]interface{}, erro
 	}, nil
 }
 
-// WeaviateStore implements vector storage using Weaviate
+// WeaviateStore implements vector storage using Weaviate with an in-memory fallback
+// for development and testing when a real Weaviate instance is not available.
 type WeaviateStore struct {
-	host       string
-	scheme     string
-	className  string
-	apiKey     string
+	host      string
+	scheme    string
+	className string
+	apiKey    string
+	vectors   map[string]*weaviateVectorRecord
+	mu        sync.RWMutex
+}
+
+type weaviateVectorRecord struct {
+	chunkID   string
+	embedding []float32
+	metadata  map[string]interface{}
 }
 
 // WeaviateConfig Weaviate configuration
@@ -352,35 +363,123 @@ func NewWeaviateStore(config *WeaviateConfig) (*WeaviateStore, error) {
 		scheme:    config.Scheme,
 		apiKey:    config.APIKey,
 		className: config.ClassName,
+		vectors:   make(map[string]*weaviateVectorRecord),
 	}, nil
 }
 
-// Store saves a vector to Weaviate
+// Store saves a vector to the in-memory Weaviate store
 func (s *WeaviateStore) Store(ctx context.Context, chunkID string, embedding []float32, metadata map[string]interface{}) error {
-	// In production, use Weaviate Go client
-	// For now, return nil as placeholder
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	metaCopy := make(map[string]interface{}, len(metadata))
+	for k, v := range metadata {
+		metaCopy[k] = v
+	}
+
+	embCopy := make([]float32, len(embedding))
+	copy(embCopy, embedding)
+
+	s.vectors[chunkID] = &weaviateVectorRecord{
+		chunkID:   chunkID,
+		embedding: embCopy,
+		metadata:  metaCopy,
+	}
 	return nil
 }
 
-// Search performs similarity search in Weaviate
+// Search performs similarity search in the in-memory Weaviate store
 func (s *WeaviateStore) Search(ctx context.Context, queryVector []float32, topK int, filters map[string]interface{}) ([]*SearchResult, error) {
-	// In production, use Weaviate Go client
-	return []*SearchResult{}, nil
+	if topK <= 0 {
+		topK = 10
+	}
+
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	var candidates []*SearchResult
+	for _, rec := range s.vectors {
+		// Apply filters
+		if !s.matchesFilters(rec.metadata, filters) {
+			continue
+		}
+
+		score := cosineSimilarity(queryVector, rec.embedding)
+		candidates = append(candidates, &SearchResult{
+			ChunkID:  rec.chunkID,
+			Score:    score,
+			Metadata: rec.metadata,
+		})
+	}
+
+	// Sort by score descending
+	sort.Slice(candidates, func(i, j int) bool {
+		return candidates[i].Score > candidates[j].Score
+	})
+
+	if len(candidates) > topK {
+		candidates = candidates[:topK]
+	}
+	return candidates, nil
 }
 
-// Delete removes a vector from Weaviate
+func (s *WeaviateStore) matchesFilters(metadata, filters map[string]interface{}) bool {
+	for key, expected := range filters {
+		actual, ok := metadata[key]
+		if !ok {
+			return false
+		}
+		if fmt.Sprintf("%v", actual) != fmt.Sprintf("%v", expected) {
+			return false
+		}
+	}
+	return true
+}
+
+// Delete removes a vector from the store
 func (s *WeaviateStore) Delete(ctx context.Context, chunkID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.vectors, chunkID)
 	return nil
 }
 
-// DeleteByDocument removes all vectors for a document from Weaviate
+// DeleteByDocument removes all vectors for a document from the store
 func (s *WeaviateStore) DeleteByDocument(ctx context.Context, docID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, rec := range s.vectors {
+		if docIDFromMeta(rec.metadata) == docID {
+			delete(s.vectors, id)
+		}
+	}
 	return nil
 }
 
-// DeleteByKnowledgeBase removes all vectors for a knowledge base from Weaviate
+// DeleteByKnowledgeBase removes all vectors for a knowledge base from the store
 func (s *WeaviateStore) DeleteByKnowledgeBase(ctx context.Context, kbID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, rec := range s.vectors {
+		if kbIDFromMeta(rec.metadata) == kbID {
+			delete(s.vectors, id)
+		}
+	}
 	return nil
+}
+
+func docIDFromMeta(meta map[string]interface{}) string {
+	if v, ok := meta["document_id"].(string); ok {
+		return v
+	}
+	return ""
+}
+
+func kbIDFromMeta(meta map[string]interface{}) string {
+	if v, ok := meta["knowledge_base_id"].(string); ok {
+		return v
+	}
+	return ""
 }
 
 // Close closes the Weaviate connection

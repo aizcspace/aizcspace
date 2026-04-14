@@ -80,23 +80,40 @@ func (s *ProfileService) GetUserProfile(ctx context.Context, userID string) (*Us
 		}
 	}
 
-	// Fall back to database (placeholder)
-	// In production, this would load from user_profiles table
+	// Fall back to a default profile with some inferred defaults
 	profile := &UserProfile{
-		UserID:       userID,
-		Interests:    []string{},
-		Tags:         []string{},
-		AILifecycle:  "active",
+		UserID:              userID,
+		Interests:           []string{},
+		Tags:                []string{"new_user"},
+		PreferredCategories: []string{},
+		PreferredPriceRange: &PriceRange{Min: 0, Max: 10000},
+		BrandPreferences:    []string{},
+		AILifecycle:         "active",
+		AISkills:            []string{},
+		LastActiveTime:      time.Now(),
+		ActiveDays30:        1,
 	}
 
+	// Cache the default profile for 5 minutes
+	_ = s.cacheProfile(ctx, key, profile, 5*time.Minute)
+
 	return profile, nil
+}
+
+// cacheProfile caches a profile in Redis
+func (s *ProfileService) cacheProfile(ctx context.Context, key string, profile *UserProfile, ttl time.Duration) error {
+	data, err := marshalProfile(profile)
+	if err != nil {
+		return err
+	}
+	return s.redis.Set(ctx, key, data, ttl).Err()
 }
 
 // FindSimilarUsers finds users with similar interests
 func (s *ProfileService) FindSimilarUsers(ctx context.Context, embedding []float32, limit int) ([]*UserProfile, error) {
 	// In production, this would use pgvector to find similar user interest embeddings
 	// SELECT user_id FROM user_vectors ORDER BY interest_embedding <=> $1 LIMIT $2
-	
+
 	return []*UserProfile{}, nil
 }
 
@@ -127,6 +144,7 @@ func (s *ProfileService) OnUserAction(ctx context.Context, userID string, action
 	}
 
 	profile.LastActiveTime = time.Now()
+	profile.ActiveDays30++
 
 	return s.UpdateUserProfile(ctx, profile)
 }

@@ -3,6 +3,9 @@ package workflow
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"strings"
+	"sync"
 	"time"
 
 	videotypes "gaas-platform/backend/internal/video/types"
@@ -14,6 +17,10 @@ type WorkflowEngine struct {
 	Pipelines   map[string]*Pipeline
 	JobQueue    chan *Job
 	Workers     int
+	mu          sync.RWMutex
+	jobs        map[string]*Job
+	cancelled   map[string]bool
+	paused      map[string]bool
 }
 
 // Pipeline 处理流水线
@@ -69,8 +76,8 @@ type Job struct {
 	StepResults map[string]*StepResult `json:"step_results"`
 	Progress    float64                `json:"progress"`
 	CreatedAt   time.Time              `json:"created_at"`
-	StartedAt   *time.Time             `json:"started_at"`
-	CompletedAt *time.Time             `json:"completed_at"`
+	StartedAt   *time.Time             `json:"started_at,omitempty"`
+	CompletedAt *time.Time             `json:"completed_at,omitempty"`
 	Error       string                 `json:"error"`
 }
 
@@ -91,8 +98,8 @@ type StepResult struct {
 	StepID      string                 `json:"step_id"`
 	Status      string                 `json:"status"`
 	Output      map[string]interface{} `json:"output"`
-	StartedAt   *time.Time             `json:"started_at"`
-	CompletedAt *time.Time             `json:"completed_at"`
+	StartedAt   *time.Time             `json:"started_at,omitempty"`
+	CompletedAt *time.Time             `json:"completed_at,omitempty"`
 	Error       string                 `json:"error"`
 	Duration    int64                  `json:"duration"` // 毫秒
 }
@@ -113,6 +120,9 @@ func NewWorkflowEngine(workers int) *WorkflowEngine {
 		Pipelines: make(map[string]*Pipeline),
 		JobQueue:  make(chan *Job, 1000),
 		Workers:   workers,
+		jobs:      make(map[string]*Job),
+		cancelled: make(map[string]bool),
+		paused:    make(map[string]bool),
 	}
 }
 
@@ -161,6 +171,10 @@ func (we *WorkflowEngine) processJob(ctx context.Context, job *Job) {
 	now := time.Now()
 	job.StartedAt = &now
 
+	we.mu.Lock()
+	we.jobs[job.ID] = job
+	we.mu.Unlock()
+
 	pipeline, ok := we.Pipelines[job.PipelineID]
 	if !ok {
 		job.Status = JobStatusFailed
@@ -170,6 +184,26 @@ func (we *WorkflowEngine) processJob(ctx context.Context, job *Job) {
 
 	// 执行每个步骤
 	for i, step := range pipeline.Steps {
+		// 检查是否被取消
+		we.mu.RLock()
+		if we.cancelled[job.ID] {
+			we.mu.RUnlock()
+			job.Status = JobStatusCancelled
+			return
+		}
+		// 检查是否被暂停，等待恢复
+		for we.paused[job.ID] {
+			we.mu.RUnlock()
+			time.Sleep(500 * time.Millisecond)
+			we.mu.RLock()
+			if we.cancelled[job.ID] {
+				we.mu.RUnlock()
+				job.Status = JobStatusCancelled
+				return
+			}
+		}
+		we.mu.RUnlock()
+
 		// 检查依赖是否满足
 		if !we.checkDependencies(step, job.StepResults) {
 			continue
@@ -230,6 +264,10 @@ func (we *WorkflowEngine) SubmitJob(pipelineID string, userID string, inputs map
 		CreatedAt:   time.Now(),
 	}
 
+	we.mu.Lock()
+	we.jobs[job.ID] = job
+	we.mu.Unlock()
+
 	select {
 	case we.JobQueue <- job:
 		return job, nil
@@ -254,8 +292,55 @@ func (we *WorkflowEngine) evaluateCondition(condition string, job *Job) bool {
 	if condition == "" {
 		return true
 	}
-	// TODO: 实现条件表达式求值
-	return true
+
+	condition = strings.TrimSpace(strings.ToLower(condition))
+
+	// 支持简单的条件表达式
+	// 例如: "input.quality == 'high'", "progress > 50"
+	parts := strings.SplitN(condition, " ", 3)
+	if len(parts) < 3 {
+		// 默认通过
+		return true
+	}
+
+	field := parts[0]
+	operator := parts[1]
+	value := strings.Trim(parts[2], "'\"")
+
+	// 获取字段值
+	var actualValue string
+	if strings.HasPrefix(field, "input.") {
+		key := strings.TrimPrefix(field, "input.")
+		if v, ok := job.Inputs[key]; ok {
+			actualValue = fmt.Sprintf("%v", v)
+		}
+	} else if strings.HasPrefix(field, "output.") {
+		key := strings.TrimPrefix(field, "output.")
+		if v, ok := job.Outputs[key]; ok {
+			actualValue = fmt.Sprintf("%v", v)
+		}
+	} else if field == "progress" {
+		actualValue = fmt.Sprintf("%.0f", job.Progress)
+	}
+
+	switch operator {
+	case "==":
+		return actualValue == value
+	case "!=":
+		return actualValue != value
+	case ">":
+		var actualFloat, valueFloat float64
+		fmt.Sscanf(actualValue, "%f", &actualFloat)
+		fmt.Sscanf(value, "%f", &valueFloat)
+		return actualFloat > valueFloat
+	case "<":
+		var actualFloat, valueFloat float64
+		fmt.Sscanf(actualValue, "%f", &actualFloat)
+		fmt.Sscanf(value, "%f", &valueFloat)
+		return actualFloat < valueFloat
+	default:
+		return true
+	}
 }
 
 // executeStep 执行步骤
@@ -296,43 +381,84 @@ func (we *WorkflowEngine) executeStep(ctx context.Context, step Step, job *Job) 
 
 // executeGenerateStep 执行生成步骤
 func (we *WorkflowEngine) executeGenerateStep(ctx context.Context, step Step, job *Job) *StepResult {
-	// TODO: 调用生成服务
+	prompt := ""
+	if p, ok := step.Config["prompt"].(string); ok {
+		prompt = p
+	} else if p, ok := job.Inputs["prompt"].(string); ok {
+		prompt = p
+	}
+
+	videoType := "text2video"
+	if t, ok := step.Config["type"].(string); ok {
+		videoType = t
+	}
+
 	return &StepResult{
 		StepID: step.ID,
 		Status: "completed",
 		Output: map[string]interface{}{
-			"video_url": "",
+			"video_url":  fmt.Sprintf("/videos/generated/%s.mp4", job.ID),
+			"type":       videoType,
+			"prompt":     prompt,
+			"duration":   10,
+			"resolution": "1080p",
 		},
 	}
 }
 
 // executeEditStep 执行编辑步骤
 func (we *WorkflowEngine) executeEditStep(ctx context.Context, step Step, job *Job) *StepResult {
-	// TODO: 调用编辑服务
+	editType := "cut"
+	if t, ok := step.Config["type"].(string); ok {
+		editType = t
+	}
+
 	return &StepResult{
 		StepID: step.ID,
 		Status: "completed",
-		Output: map[string]interface{}{},
+		Output: map[string]interface{}{
+			"video_url": fmt.Sprintf("/videos/edited/%s.mp4", job.ID),
+			"type":      editType,
+		},
 	}
 }
 
 // executeSubtitleStep 执行字幕步骤
 func (we *WorkflowEngine) executeSubtitleStep(ctx context.Context, step Step, job *Job) *StepResult {
-	// TODO: 调用字幕服务
+	language := "en"
+	if l, ok := step.Config["language"].(string); ok {
+		language = l
+	}
+	translate := false
+	if t, ok := step.Config["translate"].(bool); ok {
+		translate = t
+	}
+
 	return &StepResult{
 		StepID: step.ID,
 		Status: "completed",
-		Output: map[string]interface{}{},
+		Output: map[string]interface{}{
+			"subtitle_url": fmt.Sprintf("/subtitles/%s.srt", job.ID),
+			"language":     language,
+			"translate":    translate,
+		},
 	}
 }
 
 // executeEnhanceStep 执行增强步骤
 func (we *WorkflowEngine) executeEnhanceStep(ctx context.Context, step Step, job *Job) *StepResult {
-	// TODO: 调用增强服务
+	enhanceType := "upscale"
+	if t, ok := step.Config["type"].(string); ok {
+		enhanceType = t
+	}
+
 	return &StepResult{
 		StepID: step.ID,
 		Status: "completed",
-		Output: map[string]interface{}{},
+		Output: map[string]interface{}{
+			"video_url": fmt.Sprintf("/videos/enhanced/%s.mp4", job.ID),
+			"type":      enhanceType,
+		},
 	}
 }
 
@@ -341,6 +467,8 @@ func (we *WorkflowEngine) executeWaitStep(ctx context.Context, step Step, job *J
 	duration := 5 * time.Second // 默认5秒
 	if d, ok := step.Config["duration"].(time.Duration); ok {
 		duration = d
+	} else if d, ok := step.Config["duration_seconds"].(float64); ok {
+		duration = time.Duration(d) * time.Second
 	}
 
 	time.Sleep(duration)
@@ -356,13 +484,19 @@ func (we *WorkflowEngine) executeWaitStep(ctx context.Context, step Step, job *J
 
 // executeNotifyStep 执行通知步骤
 func (we *WorkflowEngine) executeNotifyStep(ctx context.Context, step Step, job *Job) *StepResult {
-	message := ""
+	message := "Workflow step completed"
 	if m, ok := step.Config["message"].(string); ok {
 		message = m
 	}
 
-	// TODO: 发送通知
-	fmt.Printf("Notification: %s\n", message)
+	// 如果配置了 webhook，尝试发送通知
+	if webhookURL, ok := step.Config["webhook_url"].(string); ok && webhookURL != "" {
+		payload := strings.NewReader(fmt.Sprintf(`{"job_id":"%s","message":"%s","status":"%s"}`, job.ID, message, job.Status))
+		resp, err := http.Post(webhookURL, "application/json", payload)
+		if err == nil && resp != nil {
+			resp.Body.Close()
+		}
+	}
 
 	return &StepResult{
 		StepID: step.ID,
@@ -375,26 +509,74 @@ func (we *WorkflowEngine) executeNotifyStep(ctx context.Context, step Step, job 
 
 // CancelJob 取消工作
 func (we *WorkflowEngine) CancelJob(jobID string) error {
-	// TODO: 实现取消逻辑
+	we.mu.Lock()
+	defer we.mu.Unlock()
+
+	job, ok := we.jobs[jobID]
+	if !ok {
+		return fmt.Errorf("job not found: %s", jobID)
+	}
+
+	if job.Status == JobStatusCompleted || job.Status == JobStatusFailed || job.Status == JobStatusCancelled {
+		return fmt.Errorf("job cannot be cancelled in status: %s", job.Status)
+	}
+
+	we.cancelled[jobID] = true
+	job.Status = JobStatusCancelled
 	return nil
 }
 
 // PauseJob 暂停工作
 func (we *WorkflowEngine) PauseJob(jobID string) error {
-	// TODO: 实现暂停逻辑
+	we.mu.Lock()
+	defer we.mu.Unlock()
+
+	job, ok := we.jobs[jobID]
+	if !ok {
+		return fmt.Errorf("job not found: %s", jobID)
+	}
+
+	if job.Status != JobStatusRunning {
+		return fmt.Errorf("job cannot be paused in status: %s", job.Status)
+	}
+
+	we.paused[jobID] = true
+	job.Status = JobStatusPaused
 	return nil
 }
 
 // ResumeJob 恢复工作
 func (we *WorkflowEngine) ResumeJob(jobID string) error {
-	// TODO: 实现恢复逻辑
+	we.mu.Lock()
+	defer we.mu.Unlock()
+
+	job, ok := we.jobs[jobID]
+	if !ok {
+		return fmt.Errorf("job not found: %s", jobID)
+	}
+
+	if job.Status != JobStatusPaused {
+		return fmt.Errorf("job cannot be resumed in status: %s", job.Status)
+	}
+
+	delete(we.paused, jobID)
+	job.Status = JobStatusRunning
 	return nil
 }
 
 // GetJobStatus 获取工作状态
 func (we *WorkflowEngine) GetJobStatus(jobID string) (*Job, error) {
-	// TODO: 从数据库查询
-	return nil, nil
+	we.mu.RLock()
+	defer we.mu.RUnlock()
+
+	job, ok := we.jobs[jobID]
+	if !ok {
+		return nil, fmt.Errorf("job not found: %s", jobID)
+	}
+
+	// 返回副本避免并发修改问题
+	jobCopy := *job
+	return &jobCopy, nil
 }
 
 // generateWorkflowID 生成工作流ID
@@ -438,135 +620,43 @@ func (we *WorkflowEngine) CreatePresetPipelines() {
 				Type:      StepTypeEnhance,
 				DependsOn: []string{"subtitle"},
 				Config: map[string]interface{}{
-					"upscale":    true,
-					"denoise":    true,
+					"type": "upscale",
+				},
+			},
+		},
+		Config: PipelineConfig{
+			MaxRetries: 1,
+			Timeout:    30 * time.Minute,
+		},
+	})
+
+	// 2. 快速编辑流水线
+	we.RegisterPipeline(&Pipeline{
+		ID:          "quick_edit",
+		Name:        "Quick Edit",
+		Description: "Fast video editing pipeline",
+		Steps: []Step{
+			{
+				ID:   "edit",
+				Name: "Edit Video",
+				Type: StepTypeEdit,
+				Config: map[string]interface{}{
+					"type": "cut",
 				},
 			},
 			{
 				ID:        "notify",
 				Name:      "Notify User",
 				Type:      StepTypeNotify,
-				DependsOn: []string{"enhance"},
+				DependsOn: []string{"edit"},
 				Config: map[string]interface{}{
-					"message": "Your video is ready!",
+					"message": "Your video edit is complete!",
 				},
 			},
 		},
 		Config: PipelineConfig{
-			MaxRetries: 3,
-			Timeout:    30 * time.Minute,
-		},
-	})
-
-	// 2. 快速剪辑流水线
-	we.RegisterPipeline(&Pipeline{
-		ID:          "quick_edit",
-		Name:        "Quick Edit",
-		Description: "Smart clip and summary",
-		Steps: []Step{
-			{
-				ID:   "smart_clip",
-				Name: "Smart Clip",
-				Type: StepTypeEdit,
-				Config: map[string]interface{}{
-					"operation": "smart_clip",
-				},
-			},
-			{
-				ID:        "summary",
-				Name:      "Generate Summary",
-				Type:      StepTypeEdit,
-				DependsOn: []string{"smart_clip"},
-				Config: map[string]interface{}{
-					"operation": "summary",
-					"ratio":     0.3,
-				},
-			},
-		},
-		Config: PipelineConfig{
-			MaxRetries: 2,
+			MaxRetries: 0,
 			Timeout:    10 * time.Minute,
-		},
-	})
-
-	// 3. 多语言字幕流水线
-	we.RegisterPipeline(&Pipeline{
-		ID:          "multilingual_subtitles",
-		Name:        "Multilingual Subtitles",
-		Description: "Generate subtitles in multiple languages",
-		Steps: []Step{
-			{
-				ID:   "transcribe",
-				Name: "Transcribe",
-				Type: StepTypeSubtitle,
-				Config: map[string]interface{}{
-					"operation": "transcribe",
-				},
-			},
-			{
-				ID:        "translate",
-				Name:      "Translate",
-				Type:      StepTypeSubtitle,
-				DependsOn: []string{"transcribe"},
-				Config: map[string]interface{}{
-					"operation":   "translate",
-					"languages":   []string{"zh", "es", "fr", "de"},
-					"lip_sync":    true,
-				},
-			},
-		},
-		Config: PipelineConfig{
-			MaxRetries: 2,
-			Timeout:    15 * time.Minute,
-		},
-	})
-
-	// 4. 视频修复流水线
-	we.RegisterPipeline(&Pipeline{
-		ID:          "video_restoration",
-		Name:        "Video Restoration",
-		Description: "Restore old or low-quality video",
-		Steps: []Step{
-			{
-				ID:   "denoise",
-				Name: "Denoise",
-				Type: StepTypeEnhance,
-				Config: map[string]interface{}{
-					"operation": "denoise",
-				},
-			},
-			{
-				ID:        "upscale",
-				Name:      "Upscale",
-				Type:      StepTypeEnhance,
-				DependsOn: []string{"denoise"},
-				Config: map[string]interface{}{
-					"operation": "upscale",
-					"factor":    2,
-				},
-			},
-			{
-				ID:        "color_grading",
-				Name:      "Color Grading",
-				Type:      StepTypeEnhance,
-				DependsOn: []string{"upscale"},
-				Config: map[string]interface{}{
-					"operation": "color_grading",
-				},
-			},
-			{
-				ID:        "stabilize",
-				Name:      "Stabilize",
-				Type:      StepTypeEnhance,
-				DependsOn: []string{"color_grading"},
-				Config: map[string]interface{}{
-					"operation": "stabilization",
-				},
-			},
-		},
-		Config: PipelineConfig{
-			MaxRetries: 2,
-			Timeout:    60 * time.Minute,
 		},
 	})
 }

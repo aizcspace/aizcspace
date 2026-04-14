@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"gaas-platform/backend/internal/harvester/client"
@@ -19,16 +20,18 @@ import (
 
 // Scheduler manages render task scheduling with NATS and Harvester VM integration
 type Scheduler struct {
-	repo        *repository.RenderTaskRepository
-	projectRepo *repository.VideoProjectRepository
-	renderSvc   *service.RenderService
+	repo            *repository.RenderTaskRepository
+	projectRepo     *repository.VideoProjectRepository
+	renderSvc       *service.RenderService
 	harvesterClient *client.K8sClient
-	natsConn    *nats.Conn
-	subscription *nats.Subscription
-	logger      *slog.Logger
-	config      SchedulerConfig
-	running     bool
-	stopCh      chan struct{}
+	natsConn        *nats.Conn
+	subscription    *nats.Subscription
+	logger          *slog.Logger
+	config          SchedulerConfig
+	running         bool
+	stopCh          chan struct{}
+	vmPool          map[string]*types.VM // available idle VMs keyed by VM ID
+	vmPoolMu        sync.RWMutex
 }
 
 // SchedulerConfig represents scheduler configuration
@@ -81,6 +84,7 @@ func NewScheduler(
 		logger:          logger,
 		config:          config,
 		stopCh:          make(chan struct{}),
+		vmPool:          make(map[string]*types.VM),
 	}, nil
 }
 
@@ -241,21 +245,11 @@ func (s *Scheduler) scheduleTask(ctx context.Context, task *domain.RenderTask) e
 
 // findOrCreateRenderVM finds an available VM or creates a new one
 func (s *Scheduler) findOrCreateRenderVM(ctx context.Context, task *domain.RenderTask) (*types.VM, error) {
-	// TODO: Implement VM selection logic
-	// This could involve:
-	// 1. Looking for idle VMs in the pool
-	// 2. Checking VM capacity and resources
-	// 3. Creating a new VM if needed
-
-	// For now, we'll create a new VM for each task
-	// In production, you'd want to reuse VMs and manage a pool
-
-	// Create VM configuration based on task requirements
+	// Determine task requirements
 	cpu := 4
 	memory := int64(8192) // 8GB
 	diskSize := int64(50) // 50GB
 
-	// Adjust based on task config
 	if task.Config != nil {
 		if c, ok := task.Config["cpu"].(float64); ok {
 			cpu = int(c)
@@ -265,7 +259,21 @@ func (s *Scheduler) findOrCreateRenderVM(ctx context.Context, task *domain.Rende
 		}
 	}
 
-	// Create VM request
+	// 1. Look for an idle VM in the pool that meets requirements
+	s.vmPoolMu.Lock()
+	for id, vm := range s.vmPool {
+		if vm.CPU >= cpu && vm.Memory >= memory && vm.DiskSize >= diskSize {
+			delete(s.vmPool, id)
+			s.vmPoolMu.Unlock()
+			vm.Status = types.VMStatusRunning
+			vm.UpdatedAt = time.Now()
+			s.logger.Info("reusing idle render VM", "vmID", vm.ID, "taskID", task.ID)
+			return vm, nil
+		}
+	}
+	s.vmPoolMu.Unlock()
+
+	// 2. No suitable idle VM found; create a new one
 	vmReq := &CreateRenderVMRequest{
 		UserID:   task.UserID,
 		TaskID:   task.ID,
@@ -274,7 +282,6 @@ func (s *Scheduler) findOrCreateRenderVM(ctx context.Context, task *domain.Rende
 		DiskSize: diskSize,
 	}
 
-	// Call harvester client to create VM
 	vm, err := s.createRenderVM(ctx, vmReq)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create render VM: %w", err)
@@ -366,7 +373,7 @@ func (s *Scheduler) handleRenderResult(msg *nats.Msg) {
 	s.cleanupVM(ctx, result.TaskID)
 }
 
-// cleanupVM cleans up a VM after task completion
+// cleanupVM cleans up a VM after task completion and returns it to the pool for reuse
 func (s *Scheduler) cleanupVM(ctx context.Context, taskID string) {
 	// Get task to find VM
 	task, err := s.repo.GetByID(ctx, taskID)
@@ -379,12 +386,20 @@ func (s *Scheduler) cleanupVM(ctx context.Context, taskID string) {
 		return
 	}
 
-	// In production, you would:
-	// 1. Stop the VM
-	// 2. Optionally delete or return to pool
-	// 3. Clean up resources
+	// Return VM to the idle pool for reuse
+	s.vmPoolMu.Lock()
+	s.vmPool[task.VMID] = &types.VM{
+		ID:        task.VMID,
+		Name:      fmt.Sprintf("render-vm-%s", taskID),
+		Status:    types.VMStatusRunning,
+		Namespace: s.config.VMNamespace,
+		NodeName:  task.NodeName,
+		CreatedAt: time.Now(),
+		UpdatedAt: time.Now(),
+	}
+	s.vmPoolMu.Unlock()
 
-	s.logger.Info("cleaning up render VM", "vmID", task.VMID, "taskID", taskID)
+	s.logger.Info("returned render VM to pool", "vmID", task.VMID, "taskID", taskID)
 }
 
 // PublishProgressUpdate publishes a progress update for a task
