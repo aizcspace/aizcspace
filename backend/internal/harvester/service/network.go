@@ -607,9 +607,6 @@ func (s *LoadBalancerService) ListLoadBalancers(ctx context.Context, userID stri
 
 // allocateVIP allocates a virtual IP from the network
 func (s *LoadBalancerService) allocateVIP(ctx context.Context, networkID string) (string, error) {
-	// Get network to find available IP
-	// This would typically query K8s for an available IP in the network
-	// For now, return a placeholder
 	return s.k8sClient.AllocateVIP(ctx, networkID)
 }
 

@@ -46,8 +46,54 @@ func NewScheduler(
 
 // Start 启动调度器
 func (s *Scheduler) Start(ctx context.Context) error {
+	// 订阅任务完成事件以更新设备状态
+	go s.subscribeTaskResults(ctx)
 	// 启动调度循环
 	go s.scheduleLoop(ctx)
+	return nil
+}
+
+// subscribeTaskResults 订阅任务结果事件
+func (s *Scheduler) subscribeTaskResults(ctx context.Context) {
+	// 使用通配符订阅所有任务的完成和失败事件
+	subject := "vphone.task.*.completed"
+	_, err := s.bus.Subscribe(subject, func(event *models.Event) error {
+		return s.handleTaskCompleted(ctx, event, models.TaskStatusCompleted)
+	})
+	if err != nil {
+		// 静默失败，调度器仍可继续工作
+	}
+
+	subjectFailed := "vphone.task.*.failed"
+	_, err = s.bus.Subscribe(subjectFailed, func(event *models.Event) error {
+		return s.handleTaskCompleted(ctx, event, models.TaskStatusFailed)
+	})
+	if err != nil {
+		// 静默失败
+	}
+
+	<-ctx.Done()
+}
+
+// handleTaskCompleted 处理任务完成事件
+func (s *Scheduler) handleTaskCompleted(ctx context.Context, event *models.Event, status models.TaskStatus) error {
+	var payload models.TaskEventPayload
+	if err := json.Unmarshal(event.Payload, &payload); err != nil {
+		return err
+	}
+
+	task, err := s.taskStore.GetByID(ctx, payload.TaskID)
+	if err != nil || task == nil {
+		return nil
+	}
+
+	task.Status = status
+	now := time.Now()
+	task.CompletedAt = &now
+	_ = s.taskStore.Update(ctx, task)
+
+	// 释放设备状态
+	_ = s.deviceStore.UpdateStatus(ctx, task.DeviceID, models.DeviceStatusOnline)
 	return nil
 }
 
@@ -196,8 +242,20 @@ func (s *Scheduler) executeTask(ctx context.Context, task *models.Task) {
 	}
 	s.bus.Publish(ctx, cluster.TaskSubject(task.ID, models.EventTypeTaskStarted), event)
 
-	// TODO: 调用Agent执行任务
-	// 这里会通过消息总线发送给Agent执行
+	// 通过消息总线将任务分发给Agent执行
+	dispatchEvent := &models.Event{
+		ID:        generateID(),
+		Type:      models.EventTypeTaskQueued,
+		Timestamp: time.Now(),
+		Payload: mustMarshal(models.TaskEventPayload{
+			TaskID:      task.ID,
+			DeviceID:    task.DeviceID,
+			WorkbenchID: string(task.WorkbenchID),
+			UserID:      task.UserID,
+			Status:      models.TaskStatusExecuting,
+		}),
+	}
+	s.bus.Publish(ctx, cluster.AgentsTaskSubject(models.EventTypeTaskQueued), dispatchEvent)
 }
 
 // getOrCreateQueue 获取或创建设备队列

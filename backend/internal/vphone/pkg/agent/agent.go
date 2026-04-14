@@ -305,18 +305,27 @@ func (a *Agent) discoverDevices(ctx context.Context) {
 
 // subscribeTasks 订阅任务
 func (a *Agent) subscribeTasks(ctx context.Context) {
+	// 订阅Agent专属任务
 	subject := fmt.Sprintf("vphone.agent.%s.tasks.*", a.ID)
-
 	_, err := a.Bus.Subscribe(subject, func(event *models.Event) error {
 		return a.handleTaskEvent(ctx, event)
 	})
-
 	if err != nil {
 		a.Logger.Error("Failed to subscribe to tasks", "error", err)
 		return
 	}
-
 	a.Logger.Info("Subscribed to tasks", "subject", subject)
+
+	// 订阅广播任务分发（Scheduler 发送）
+	broadcastSubject := "vphone.agents.tasks.*"
+	_, err = a.Bus.Subscribe(broadcastSubject, func(event *models.Event) error {
+		return a.handleTaskEvent(ctx, event)
+	})
+	if err != nil {
+		a.Logger.Error("Failed to subscribe to broadcast tasks", "error", err)
+		return
+	}
+	a.Logger.Info("Subscribed to broadcast tasks", "subject", broadcastSubject)
 
 	<-ctx.Done()
 }

@@ -547,7 +547,183 @@ func (s *WorkflowService) validateWorkflow(workflow *types.WorkflowTemplate) err
 	if workflow.Graph == nil || len(workflow.Graph) == 0 {
 		return fmt.Errorf("workflow graph is required")
 	}
-	// TODO: Add more validation logic
+
+	// Extract and validate nodes
+	nodesVal, ok := workflow.Graph["nodes"]
+	if !ok {
+		return fmt.Errorf("workflow graph must contain nodes")
+	}
+	nodesRaw, ok := nodesVal.([]interface{})
+	if !ok {
+		return fmt.Errorf("workflow nodes must be an array")
+	}
+	if len(nodesRaw) == 0 {
+		return fmt.Errorf("workflow must contain at least one node")
+	}
+
+	nodeIDs := make(map[string]bool)
+	nodeTypes := make(map[string]string)
+	validNodeTypes := map[string]bool{
+		string(workflowmodels.NodeTypeTask): true,
+		string(workflowmodels.NodeTypeLLM): true,
+		string(workflowmodels.NodeTypeLLMTools): true,
+		string(workflowmodels.NodeTypeCondition): true,
+		string(workflowmodels.NodeTypeSwitch): true,
+		string(workflowmodels.NodeTypeLoop): true,
+		string(workflowmodels.NodeTypeHTTP): true,
+		string(workflowmodels.NodeTypeHTTPGet): true,
+		string(workflowmodels.NodeTypeHTTPPost): true,
+		string(workflowmodels.NodeTypeCode): true,
+		string(workflowmodels.NodeTypeRAGSearch): true,
+		string(workflowmodels.NodeTypeRAG): true,
+		string(workflowmodels.NodeTypeMCP): true,
+		string(workflowmodels.NodeTypeTransform): true,
+		string(workflowmodels.NodeTypeFilter): true,
+		string(workflowmodels.NodeTypeInput): true,
+		string(workflowmodels.NodeTypeOutput): true,
+		string(workflowmodels.NodeTypeDelay): true,
+		string(workflowmodels.NodeTypeRetry): true,
+		string(workflowmodels.NodeTypeParallel): true,
+		string(workflowmodels.NodeTypeSubflow): true,
+		string(workflowmodels.NodeTypeDBQuery): true,
+		string(workflowmodels.NodeTypeVectorDB): true,
+		string(workflowmodels.NodeTypePinecone): true,
+		string(workflowmodels.NodeTypeNotifyEmail): true,
+		string(workflowmodels.NodeTypeNotifySMS): true,
+		string(workflowmodels.NodeTypeKafka): true,
+		string(workflowmodels.NodeTypeBrowser): true,
+		string(workflowmodels.NodeTypeParseHTML): true,
+		string(workflowmodels.NodeTypeParseJSON): true,
+		string(workflowmodels.NodeTypeSkill): true,
+		string(workflowmodels.NodeTypeTriggerCron): true,
+		string(workflowmodels.NodeTypeTriggerWebhook): true,
+		string(workflowmodels.NodeTypeAutoResearch): true,
+	}
+
+	hasInput := false
+	hasOutput := false
+
+	for i, n := range nodesRaw {
+		node, ok := n.(map[string]interface{})
+		if !ok {
+			return fmt.Errorf("node at index %d is not a valid object", i)
+		}
+		idVal, ok := node["id"]
+		if !ok {
+			return fmt.Errorf("node at index %d is missing id", i)
+		}
+		nodeID, ok := idVal.(string)
+		if !ok || nodeID == "" {
+			return fmt.Errorf("node at index %d has invalid id", i)
+		}
+		if nodeIDs[nodeID] {
+			return fmt.Errorf("duplicate node id: %s", nodeID)
+		}
+		nodeIDs[nodeID] = true
+
+		typeVal, ok := node["type"]
+		if !ok {
+			return fmt.Errorf("node %s is missing type", nodeID)
+		}
+		nodeType, ok := typeVal.(string)
+		if !ok || nodeType == "" {
+			return fmt.Errorf("node %s has invalid type", nodeID)
+		}
+		if !validNodeTypes[nodeType] {
+			return fmt.Errorf("node %s has unsupported type: %s", nodeID, nodeType)
+		}
+		nodeTypes[nodeID] = nodeType
+
+		if nodeType == string(workflowmodels.NodeTypeInput) {
+			hasInput = true
+		}
+		if nodeType == string(workflowmodels.NodeTypeOutput) {
+			hasOutput = true
+		}
+	}
+
+	if !hasInput {
+		return fmt.Errorf("workflow must contain at least one input node")
+	}
+	if !hasOutput {
+		return fmt.Errorf("workflow must contain at least one output node")
+	}
+
+	// Extract and validate edges
+	edgesVal, ok := workflow.Graph["edges"]
+	if !ok {
+		return fmt.Errorf("workflow graph must contain edges")
+	}
+	edgesRaw, ok := edgesVal.([]interface{})
+	if !ok {
+		return fmt.Errorf("workflow edges must be an array")
+	}
+
+	adj := make(map[string][]string)
+	inDegree := make(map[string]int)
+	for id := range nodeIDs {
+		inDegree[id] = 0
+	}
+
+	for i, e := range edgesRaw {
+		edge, ok := e.(map[string]interface{})
+		if !ok {
+			return fmt.Errorf("edge at index %d is not a valid object", i)
+		}
+		srcVal, ok := edge["source"]
+		if !ok {
+			return fmt.Errorf("edge at index %d is missing source", i)
+		}
+		src, ok := srcVal.(string)
+		if !ok || src == "" {
+			return fmt.Errorf("edge at index %d has invalid source", i)
+		}
+		targetVal, ok := edge["target"]
+		if !ok {
+			return fmt.Errorf("edge at index %d is missing target", i)
+		}
+		target, ok := targetVal.(string)
+		if !ok || target == "" {
+			return fmt.Errorf("edge at index %d has invalid target", i)
+		}
+		if !nodeIDs[src] {
+			return fmt.Errorf("edge at index %d references unknown source node: %s", i, src)
+		}
+		if !nodeIDs[target] {
+			return fmt.Errorf("edge at index %d references unknown target node: %s", i, target)
+		}
+		if src == target {
+			return fmt.Errorf("edge at index %d connects node %s to itself", i, src)
+		}
+		adj[src] = append(adj[src], target)
+		inDegree[target]++
+	}
+
+	// Cycle detection using Kahn's algorithm
+	queue := make([]string, 0)
+	for id, deg := range inDegree {
+		if deg == 0 {
+			queue = append(queue, id)
+		}
+	}
+
+	visitedCount := 0
+	for len(queue) > 0 {
+		curr := queue[0]
+		queue = queue[1:]
+		visitedCount++
+		for _, neighbor := range adj[curr] {
+			inDegree[neighbor]--
+			if inDegree[neighbor] == 0 {
+				queue = append(queue, neighbor)
+			}
+		}
+	}
+
+	if visitedCount != len(nodeIDs) {
+		return fmt.Errorf("workflow graph contains cycles")
+	}
+
 	return nil
 }
 

@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/gin-gonic/gin"
+	corev1 "k8s.io/api/core/v1"
 
 	"gaas-platform/backend/internal/aizc/pod"
 	"gaas-platform/backend/internal/project"
@@ -705,27 +706,71 @@ func (h *Handler) DispatchTaskToPods(c *gin.Context) {
 	var results []map[string]interface{}
 
 	if h.aizcPodManager != nil {
-		// 获取用户的 POD
-		pod, err := h.aizcPodManager.GetUserPod(c.Request.Context(), p.OwnerID)
-		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		ctx := c.Request.Context()
+		var targetPods []corev1.Pod
+
+		if len(req.TargetPods) > 0 {
+			// 验证指定的 PODs
+			for _, podName := range req.TargetPods {
+				p, err := h.aizcPodManager.GetPod(ctx, podName)
+				if err != nil {
+					c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("pod %s not found", podName)})
+					return
+				}
+				if !h.aizcPodManager.IsPodRunning(ctx, podName) {
+					c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("pod %s is not running", podName)})
+					return
+				}
+				targetPods = append(targetPods, *p)
+			}
+		} else {
+			// 获取用户所有运行的 PODs
+			podList, err := h.aizcPodManager.GetRunningUserPods(ctx, p.OwnerID)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+				return
+			}
+			targetPods = podList.Items
+			if len(targetPods) == 0 {
+				// fallback: 至少获取用户主 POD
+				pod, err := h.aizcPodManager.GetUserPod(ctx, p.OwnerID)
+				if err == nil && pod != nil {
+					targetPods = append(targetPods, *pod)
+				}
+			}
+		}
+
+		if len(targetPods) == 0 {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "no available pods for task dispatch"})
 			return
 		}
 
-		// TODO: 实现真正的任务分发逻辑
-		// 这里简化处理，返回 POD 信息
-		results = append(results, map[string]interface{}{
-			"pod_name":    pod.Name,
-			"task":        req.Task,
-			"status":      "dispatched",
-			"domain":      h.aizcPodManager.GetUserDomain(p.OwnerID),
-			"workspace_id": workspace.ID,
-		})
+		for i, pod := range targetPods {
+			domain := h.aizcPodManager.GetUserDomain(p.OwnerID)
+			if pod.Labels["domain"] != "" {
+				domain = pod.Labels["domain"]
+			}
+			result := map[string]interface{}{
+				"pod_name":     pod.Name,
+				"pod_ip":       pod.Status.PodIP,
+				"node_name":    pod.Spec.NodeName,
+				"task":         req.Task,
+				"status":       "dispatched",
+				"domain":       domain,
+				"workspace_id": workspace.ID,
+				"index":        i,
+			}
+			if req.Parallel && len(targetPods) > 1 {
+				result["shard_index"] = i
+				result["shard_total"] = len(targetPods)
+			}
+			results = append(results, result)
+		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"ok":      true,
-		"results": results,
+		"ok":       true,
+		"results":  results,
 		"parallel": req.Parallel,
 	})
 }

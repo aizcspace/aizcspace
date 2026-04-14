@@ -106,6 +106,11 @@ func AgentSubject(agentID string, eventType models.EventType) string {
 	return fmt.Sprintf("vphone.agent.%s.%s", agentID, eventType)
 }
 
+// AgentsTaskSubject returns the broadcast subject for task dispatch to all agents.
+func AgentsTaskSubject(eventType models.EventType) string {
+	return fmt.Sprintf("vphone.agents.tasks.%s", eventType)
+}
+
 // MockBus 模拟消息总线 (用于测试)
 type MockBus struct {
 	handlers map[string][]EventHandler

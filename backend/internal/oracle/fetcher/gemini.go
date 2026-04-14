@@ -9,7 +9,7 @@ import (
 	"gaas-platform/backend/internal/oracle"
 )
 
-// Gemini 抓取器 (TODO: 实现)
+// Gemini 抓取器
 type Gemini struct {
 	manager *Manager
 }

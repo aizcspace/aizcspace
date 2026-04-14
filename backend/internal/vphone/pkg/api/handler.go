@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"gaas-platform/backend/internal/vphone/pkg/device"
@@ -646,12 +648,36 @@ func (h *Handler) UpdateUserSettings(w http.ResponseWriter, r *http.Request) {
 
 // WebSocket upgrader
 var upgrader = websocket.Upgrader{
-	CheckOrigin: func(r *http.Request) bool {
-		// TODO: 配置允许的源
-		return true
-	},
+	CheckOrigin:     checkOrigin,
 	ReadBufferSize:  1024,
 	WriteBufferSize: 1024,
+}
+
+// checkOrigin validates WebSocket origin for security.
+// Allows same-origin requests, requests without Origin header (native clients),
+// and origins listed in ALLOWED_WS_ORIGINS environment variable.
+func checkOrigin(r *http.Request) bool {
+	origin := r.Header.Get("Origin")
+	if origin == "" {
+		return true
+	}
+
+	// Same-origin check
+	if origin == "http://"+r.Host || origin == "https://"+r.Host {
+		return true
+	}
+
+	// Environment variable override
+	allowed := os.Getenv("ALLOWED_WS_ORIGINS")
+	if allowed == "" {
+		return false
+	}
+	for _, o := range strings.Split(allowed, ",") {
+		if strings.TrimSpace(o) == origin {
+			return true
+		}
+	}
+	return false
 }
 
 // HandleScreenStream 处理屏幕流WebSocket
