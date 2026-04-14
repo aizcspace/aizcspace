@@ -21,6 +21,7 @@ import (
 type IngestionService struct {
 	docRepo     domain.DocumentRepository
 	chunkRepo   domain.ChunkRepository
+	kbRepo      domain.KnowledgeBaseRepository
 	vectorStore domain.VectorStore
 	embedding   EmbeddingService
 	fileStore   domain.FileStore
@@ -30,6 +31,7 @@ type IngestionService struct {
 func NewIngestionService(
 	docRepo domain.DocumentRepository,
 	chunkRepo domain.ChunkRepository,
+	kbRepo domain.KnowledgeBaseRepository,
 	vectorStore domain.VectorStore,
 	embedding EmbeddingService,
 	fileStore domain.FileStore,
@@ -37,6 +39,7 @@ func NewIngestionService(
 	return &IngestionService{
 		docRepo:     docRepo,
 		chunkRepo:   chunkRepo,
+		kbRepo:      kbRepo,
 		vectorStore: vectorStore,
 		embedding:   embedding,
 		fileStore:   fileStore,
@@ -64,9 +67,16 @@ func (s *IngestionService) ProcessDocument(ctx context.Context, docID string, co
 	}
 
 	// Get knowledge base config for chunking
-	// TODO: Get actual config from KB
 	chunkSize := 1000
 	chunkOverlap := 200
+	if kb, err := s.kbRepo.GetByID(ctx, doc.KnowledgeBaseID); err == nil && kb != nil {
+		if kb.Config.ChunkSize > 0 {
+			chunkSize = kb.Config.ChunkSize
+		}
+		if kb.Config.ChunkOverlap >= 0 {
+			chunkOverlap = kb.Config.ChunkOverlap
+		}
+	}
 
 	// Chunk the document
 	chunks := s.chunkText(text, chunkSize, chunkOverlap)

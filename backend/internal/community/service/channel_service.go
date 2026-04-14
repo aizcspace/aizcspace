@@ -249,8 +249,8 @@ func (s *ChannelService) CanUserAccessChannel(ctx context.Context, channelID, us
 	// Public channels are accessible to all team members
 	if channel.Type == "public" {
 		// Check if user is team member
-		// TODO: implement team member check
-		return true
+		_, err := s.store.GetTeamMember(ctx, channel.TeamID, userID)
+		return err == nil
 	}
 
 	// Private channels require membership

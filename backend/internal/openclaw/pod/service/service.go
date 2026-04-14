@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
+	"strings"
 	"time"
 
 	"gaas-platform/backend/internal/openclaw/pod/repository"
@@ -858,8 +860,92 @@ func (s *PodService) executeAITask(ctx context.Context, task *types.Task) error 
 // Helper functions
 
 func (s *PodService) checkResourceQuota(ctx context.Context, userID string, req *types.ResourceRequirements) error {
-	// TODO: Implement actual quota check
+	// 1. Check active pod quota: 1 active pod per user
+	existing, err := s.podRepo.GetActivePodByUserID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if existing != nil {
+		return ErrInsufficientQuota
+	}
+
+	// 2. Check per-pod resource limits
+	cpu := s.getCPU(req)
+	memory := s.getMemory(req)
+
+	if err := checkCPULimit(cpu, s.config.MaxCPU); err != nil {
+		return err
+	}
+	if err := checkMemoryLimit(memory, s.config.MaxMemory); err != nil {
+		return err
+	}
+
 	return nil
+}
+
+func checkCPULimit(requested, max string) error {
+	reqVal, err := strconv.ParseFloat(strings.TrimSpace(requested), 64)
+	if err != nil {
+		return fmt.Errorf("invalid CPU format: %w", err)
+	}
+	maxVal, err := strconv.ParseFloat(strings.TrimSpace(max), 64)
+	if err != nil {
+		return fmt.Errorf("invalid max CPU format: %w", err)
+	}
+	if reqVal > maxVal {
+		return ErrInsufficientQuota
+	}
+	return nil
+}
+
+func checkMemoryLimit(requested, max string) error {
+	reqVal, err := parseMemoryToMi(requested)
+	if err != nil {
+		return fmt.Errorf("invalid memory format: %w", err)
+	}
+	maxVal, err := parseMemoryToMi(max)
+	if err != nil {
+		return fmt.Errorf("invalid max memory format: %w", err)
+	}
+	if reqVal > maxVal {
+		return ErrInsufficientQuota
+	}
+	return nil
+}
+
+func parseMemoryToMi(val string) (float64, error) {
+	val = strings.ToLower(strings.TrimSpace(val))
+	if val == "" {
+		return 0, nil
+	}
+
+	var multiplier float64 = 1
+	switch {
+	case strings.HasSuffix(val, "gi"):
+		multiplier = 1024
+		val = strings.TrimSuffix(val, "gi")
+	case strings.HasSuffix(val, "mi"):
+		multiplier = 1
+		val = strings.TrimSuffix(val, "mi")
+	case strings.HasSuffix(val, "ki"):
+		multiplier = 1.0 / 1024
+		val = strings.TrimSuffix(val, "ki")
+	case strings.HasSuffix(val, "g"):
+		multiplier = 1000 * 1000 * 1000 / (1024 * 1024)
+		val = strings.TrimSuffix(val, "g")
+	case strings.HasSuffix(val, "m"):
+		multiplier = 1000 * 1000 / (1024 * 1024)
+		val = strings.TrimSuffix(val, "m")
+	case strings.HasSuffix(val, "k"):
+		multiplier = 1000.0 / (1024 * 1024)
+		val = strings.TrimSuffix(val, "k")
+	}
+
+	num, err := strconv.ParseFloat(strings.TrimSpace(val), 64)
+	if err != nil {
+		return 0, err
+	}
+	return num * multiplier, nil
 }
 
 func (s *PodService) getCPU(req *types.ResourceRequirements) string {

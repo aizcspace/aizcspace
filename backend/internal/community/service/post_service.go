@@ -26,7 +26,19 @@ func NewPostService(store *store.Store) *PostService {
 // CreatePost creates a new post
 func (s *PostService) CreatePost(ctx context.Context, req *model.CreatePostRequest, userID string) (*model.Post, error) {
 	// Verify user can access channel
-	// TODO: check channel access
+	channel, err := s.store.GetChannelByID(ctx, req.ChannelID)
+	if err != nil {
+		return nil, errors.New("channel not found")
+	}
+	if channel.Type == "public" || channel.Type == "open" {
+		if _, err := s.store.GetTeamMember(ctx, channel.TeamID, userID); err != nil {
+			return nil, errors.New("not a team member")
+		}
+	} else {
+		if _, err := s.store.GetChannelMember(ctx, req.ChannelID, userID); err != nil {
+			return nil, errors.New("not a channel member")
+		}
+	}
 
 	// Validate message
 	if strings.TrimSpace(req.Message) == "" {
@@ -47,11 +59,6 @@ func (s *PostService) CreatePost(ctx context.Context, req *model.CreatePostReque
 		UpdateAt:  now,
 	}
 
-	// Get team ID from channel
-	channel, err := s.store.GetChannelByID(ctx, req.ChannelID)
-	if err != nil {
-		return nil, fmt.Errorf("channel not found: %w", err)
-	}
 	post.TeamID = channel.TeamID
 
 	// If this is a reply, set root ID
@@ -158,8 +165,17 @@ func (s *PostService) DeletePost(ctx context.Context, postID string, userID stri
 
 	// Check permission (owner or admin)
 	if post.UserID != userID {
-		// TODO: check if user is admin
-		return errors.New("permission denied")
+		channel, err := s.store.GetChannelByID(ctx, post.ChannelID)
+		if err != nil {
+			return errors.New("permission denied")
+		}
+		teamMember, err := s.store.GetTeamMember(ctx, channel.TeamID, userID)
+		if err != nil || (teamMember.Role != "admin" && teamMember.Role != "owner") {
+			channelMember, err := s.store.GetChannelMember(ctx, post.ChannelID, userID)
+			if err != nil || (channelMember.Role != "admin" && channelMember.Role != "channel_admin") {
+				return errors.New("permission denied")
+			}
+		}
 	}
 
 	return s.store.DeletePost(ctx, postID)

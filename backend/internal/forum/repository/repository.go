@@ -91,6 +91,7 @@ type ForumRepository interface {
 	// Notification operations
 	CreateNotification(ctx context.Context, notification *types.Notification) error
 	ListNotifications(ctx context.Context, userID string, page, pageSize int) ([]types.Notification, int64, error)
+	GetNotificationByID(ctx context.Context, notificationID string) (*types.Notification, error)
 	MarkNotificationAsRead(ctx context.Context, notificationID string) error
 	MarkAllNotificationsAsRead(ctx context.Context, userID string) error
 	CountUnreadNotifications(ctx context.Context, userID string) (int64, error)
@@ -715,6 +716,15 @@ func (r *GormForumRepository) ListNotifications(ctx context.Context, userID stri
 		Find(&notifications).Error
 
 	return notifications, total, err
+}
+
+// GetNotificationByID gets a notification by ID
+func (r *GormForumRepository) GetNotificationByID(ctx context.Context, notificationID string) (*types.Notification, error) {
+	var notification types.Notification
+	if err := r.db.WithContext(ctx).Where("id = ?", notificationID).First(&notification).Error; err != nil {
+		return nil, err
+	}
+	return &notification, nil
 }
 
 // MarkNotificationAsRead marks a notification as read

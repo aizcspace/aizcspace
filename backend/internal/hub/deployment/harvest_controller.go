@@ -4,6 +4,7 @@ package deployment
 import (
 	"context"
 	"fmt"
+	"os"
 	"time"
 )
 
@@ -343,7 +344,7 @@ runcmd:
 		deployment.UserID,
 		deployment.WorkspaceID,
 		deployment.Workbench,
-		"https://hub.gaas-platform.com", // TODO: make configurable
+		getHubURL(),
 		deployment.NetworkConfig.HTTPPort,
 		c.getAgentImage(deployment.AgentType),
 	)
@@ -365,6 +366,14 @@ func (c *HarvestController) getAgentImage(agentType AgentType) string {
 	default:
 		return "gaas/agent:latest"
 	}
+}
+
+// getHubURL returns the Hub URL from environment or default
+func getHubURL() string {
+	if url := os.Getenv("GAAS_HUB_URL"); url != "" {
+		return url
+	}
+	return "https://hub.gaas-platform.com"
 }
 
 // parseCPU parses CPU string to cores (e.g., "1000m" -> 1)

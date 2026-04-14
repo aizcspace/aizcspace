@@ -281,6 +281,14 @@ func (m *MockForumRepository) ListNotifications(ctx context.Context, userID stri
 	return args.Get(0).([]types.Notification), args.Get(1).(int64), args.Error(2)
 }
 
+func (m *MockForumRepository) GetNotificationByID(ctx context.Context, notificationID string) (*types.Notification, error) {
+	args := m.Called(ctx, notificationID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*types.Notification), args.Error(1)
+}
+
 func (m *MockForumRepository) MarkNotificationAsRead(ctx context.Context, notificationID string) error {
 	args := m.Called(ctx, notificationID)
 	return args.Error(0)

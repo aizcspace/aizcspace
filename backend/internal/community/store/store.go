@@ -508,6 +508,19 @@ func (s *Store) DeleteSlashCommand(ctx context.Context, id string) error {
 	return s.db.WithContext(ctx).Delete(&model.SlashCommand{}, "id = ?", id).Error
 }
 
+// GetLastPostTimeByTeam gets the last post creation time for a team
+func (s *Store) GetLastPostTimeByTeam(ctx context.Context, teamID string) (int64, error) {
+	var result struct {
+		LastPostAt int64
+	}
+	err := s.db.WithContext(ctx).
+		Model(&model.Post{}).
+		Select("COALESCE(MAX(create_at), 0) as last_post_at").
+		Where("team_id = ?", teamID).
+		Scan(&result).Error
+	return result.LastPostAt, err
+}
+
 // GenerateToken generates a unique token
 func GenerateToken() string {
 	// Simple token generation - in production use crypto/rand

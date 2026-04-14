@@ -1124,7 +1124,13 @@ func (s *forumService) ListNotifications(ctx context.Context, userID string, pag
 
 // MarkNotificationAsRead marks a notification as read
 func (s *forumService) MarkNotificationAsRead(ctx context.Context, notificationID, userID string) error {
-	// TODO: Verify ownership
+	notification, err := s.repo.GetNotificationByID(ctx, notificationID)
+	if err != nil {
+		return err
+	}
+	if notification.UserID != userID {
+		return errors.New("notification does not belong to user")
+	}
 	return s.repo.MarkNotificationAsRead(ctx, notificationID)
 }
 

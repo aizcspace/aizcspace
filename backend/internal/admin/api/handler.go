@@ -3,6 +3,7 @@ package api
 
 import (
 	"log/slog"
+	"os"
 	"strconv"
 	"strings"
 
@@ -137,10 +138,35 @@ func (h *Handler) authMiddleware() gin.HandlerFunc {
 		if h.keycloakClient != nil {
 			userInfo, err := h.keycloakClient.GetUserInfo(c, token)
 			if err == nil && userInfo != nil && userInfo.Sub != "" {
-				// For now, allow admin@aizcspace.com as admin
-				// TODO: check Keycloak roles via introspection endpoint
 				userID := userInfo.Sub
-				if userID != "" {
+				// Check admin table or allowed admin emails
+				isAdmin := false
+				if h.db != nil {
+					adminRepo := repository.NewGormAdminRepository(h.db)
+					if userInfo.Email != "" {
+						admin, dbErr := adminRepo.GetByEmail(c.Request.Context(), userInfo.Email)
+						if dbErr == nil && admin != nil && admin.Status == types.AdminStatusActive {
+							isAdmin = true
+							userID = admin.ID
+						}
+					}
+					if !isAdmin && userInfo.Preferred != "" {
+						admin, dbErr := adminRepo.GetByUsername(c.Request.Context(), userInfo.Preferred)
+						if dbErr == nil && admin != nil && admin.Status == types.AdminStatusActive {
+							isAdmin = true
+							userID = admin.ID
+						}
+					}
+				}
+				if !isAdmin && userInfo.Email != "" {
+					for _, email := range strings.Split(getAdminEmails(), ",") {
+						if strings.EqualFold(strings.TrimSpace(email), userInfo.Email) {
+							isAdmin = true
+							break
+						}
+					}
+				}
+				if isAdmin && userID != "" {
 					slog.Info("admin auth passed: Keycloak userinfo", "path", c.Request.URL.Path, "user_id", userID)
 					c.Set("admin_id", userID)
 					c.Next()
@@ -358,4 +384,12 @@ func parsePagination(c *gin.Context) (offset, limit int) {
 	}
 
 	return offset, limit
+}
+
+// getAdminEmails returns allowed admin emails from environment variable
+func getAdminEmails() string {
+	if emails := os.Getenv("ADMIN_EMAILS"); emails != "" {
+		return emails
+	}
+	return "admin@aizcspace.com"
 }
