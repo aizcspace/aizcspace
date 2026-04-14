@@ -186,7 +186,7 @@ func (s *InMemoryMetricsStore) GetHistory(ctx context.Context, vmID string, star
 
 	var result []*VMMetrics
 	for _, m := range metrics {
-		if m.Timestamp.After(start) && m.Timestamp.Before(end) {
+		if !m.Timestamp.Before(start) && !m.Timestamp.After(end) {
 			result = append(result, m)
 		}
 	}
@@ -224,6 +224,9 @@ func (m *CPUMonitor) GetCPUUsage(ctx context.Context, vmID string) (float64, err
 // GetCPUHistory gets CPU usage history for a VM
 func (m *CPUMonitor) GetCPUHistory(ctx context.Context, vmID string, duration time.Duration) ([]*CPUMetricPoint, error) {
 	end := time.Now()
+	if latest, err := m.store.GetLatest(ctx, vmID); err == nil {
+		end = latest.Timestamp
+	}
 	start := end.Add(-duration)
 
 	metrics, err := m.store.GetHistory(ctx, vmID, start, end)
@@ -284,6 +287,9 @@ func (m *MemoryMonitor) GetMemoryUsage(ctx context.Context, vmID string) (*Memor
 // GetMemoryHistory gets memory usage history for a VM
 func (m *MemoryMonitor) GetMemoryHistory(ctx context.Context, vmID string, duration time.Duration) ([]*MemoryMetricPoint, error) {
 	end := time.Now()
+	if latest, err := m.store.GetLatest(ctx, vmID); err == nil {
+		end = latest.Timestamp
+	}
 	start := end.Add(-duration)
 
 	metrics, err := m.store.GetHistory(ctx, vmID, start, end)
@@ -355,6 +361,9 @@ func (m *DiskMonitor) GetDiskIO(ctx context.Context, vmID string) (*DiskIO, erro
 // GetDiskIOHistory gets disk I/O history for a VM
 func (m *DiskMonitor) GetDiskIOHistory(ctx context.Context, vmID string, duration time.Duration) ([]*DiskIOMetricPoint, error) {
 	end := time.Now()
+	if latest, err := m.store.GetLatest(ctx, vmID); err == nil {
+		end = latest.Timestamp
+	}
 	start := end.Add(-duration)
 
 	metrics, err := m.store.GetHistory(ctx, vmID, start, end)
@@ -433,6 +442,9 @@ func (m *NetworkMonitor) GetNetworkTraffic(ctx context.Context, vmID string) (*N
 // GetNetworkTrafficHistory gets network traffic history for a VM
 func (m *NetworkMonitor) GetNetworkTrafficHistory(ctx context.Context, vmID string, duration time.Duration) ([]*NetworkTrafficPoint, error) {
 	end := time.Now()
+	if latest, err := m.store.GetLatest(ctx, vmID); err == nil {
+		end = latest.Timestamp
+	}
 	start := end.Add(-duration)
 
 	metrics, err := m.store.GetHistory(ctx, vmID, start, end)

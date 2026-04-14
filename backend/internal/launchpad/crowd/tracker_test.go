@@ -11,8 +11,12 @@ import (
 	"gorm.io/gorm"
 )
 
+var testDBCounter int64
+
 func setupTrackerTestDB() *gorm.DB {
-	db, err := gorm.Open(sqlite.Open("file::memory:?cache=shared"), &gorm.Config{})
+	testDBCounter++
+	dbName := fmt.Sprintf("file:memdb%d?mode=memory&cache=shared", testDBCounter)
+	db, err := gorm.Open(sqlite.Open(dbName), &gorm.Config{})
 	if err != nil {
 		panic(err)
 	}

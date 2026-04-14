@@ -98,6 +98,12 @@ func (s *VMService) createVMInK8s(vm *types.VM) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 
+	// Skip if no K8s client is configured
+	if s.k8sClient == nil {
+		s.logger.Debug("no K8s client configured, skipping VM creation in K8s", "id", vm.ID)
+		return
+	}
+
 	// Update status to creating
 	if err := s.repo.UpdateStatus(ctx, vm.ID, types.VMStatusCreating, "Creating VM in Kubernetes"); err != nil {
 		s.logger.Error("failed to update VM status", "id", vm.ID, "error", err)

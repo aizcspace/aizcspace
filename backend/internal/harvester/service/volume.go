@@ -90,6 +90,11 @@ func (s *VolumeService) createVolumeInK8s(volume *types.Volume) {
 		return
 	}
 
+	if s.k8sClient == nil {
+		s.logger.Debug("no K8s client configured, skipping volume creation in K8s", "id", volume.ID)
+		return
+	}
+
 	// Create PVC in K8s
 	if err := s.k8sClient.CreateVolume(ctx, volume); err != nil {
 		s.logger.Error("failed to create volume in K8s", "id", volume.ID, "error", err)
