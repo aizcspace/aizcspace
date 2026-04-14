@@ -202,7 +202,24 @@ func (s *BotService) PostAsBot(ctx context.Context, botID string, channelID stri
 	}
 
 	// Check if bot can post to this channel
-	// TODO: check channel permissions
+	if bot.DefaultChannelID != "" && bot.DefaultChannelID != channelID {
+		channel, err := s.store.GetChannelByID(ctx, channelID)
+		if err != nil {
+			return nil, errors.New("channel not found")
+		}
+
+		// For private channels, owner must be a member
+		if channel.Type == "private" {
+			if _, err := s.store.GetChannelMember(ctx, channelID, bot.OwnerID); err != nil {
+				return nil, errors.New("bot owner is not a member of this private channel")
+			}
+		} else {
+			// For public channels, owner must be a team member
+			if _, err := s.store.GetTeamMember(ctx, channel.TeamID, bot.OwnerID); err != nil {
+				return nil, errors.New("bot owner is not a member of this team")
+			}
+		}
+	}
 
 	postService := NewPostService(s.store)
 	return postService.CreateBotPost(ctx, channelID, botID, message, props)

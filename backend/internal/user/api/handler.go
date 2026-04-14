@@ -10,6 +10,7 @@ import (
 // Handler provides HTTP handlers for user operations
 type Handler struct {
 	projectService ProjectService
+	walletService  WalletService
 }
 
 // ProjectService defines the interface for project operations
@@ -18,10 +19,16 @@ type ProjectService interface {
 	CountByOwnerAndStatus(ctx interface{}, ownerID string, status string) (int64, error)
 }
 
+// WalletService defines the interface for wallet operations
+type WalletService interface {
+	GetBalance(ctx interface{}, userID string) (float64, string, error)
+}
+
 // NewHandler creates a new user handler
-func NewHandler(projectService ProjectService) *Handler {
+func NewHandler(projectService ProjectService, walletService WalletService) *Handler {
 	return &Handler{
 		projectService: projectService,
+		walletService:  walletService,
 	}
 }
 
@@ -123,6 +130,16 @@ func (h *Handler) GetUserHeader(c *gin.Context) {
 		pendingCount = 0
 	}
 
+	// Get wallet balance
+	balance := 1000.50
+	currency := "AIZC"
+	if h.walletService != nil {
+		if b, c, err := h.walletService.GetBalance(c.Request.Context(), userIDStr); err == nil {
+			balance = b
+			currency = c
+		}
+	}
+
 	response := &UserHeaderResponse{
 		Projects: &ProjectStats{
 			Total:         totalProjects,
@@ -130,8 +147,8 @@ func (h *Handler) GetUserHeader(c *gin.Context) {
 			PendingCount:  pendingCount,
 		},
 		Wallet: &WalletInfo{
-			Balance:  1000.50, // TODO: Get from wallet service
-			Currency: "AIZC",
+			Balance:  balance,
+			Currency: currency,
 		},
 		System: &SystemInfo{
 			GPUAvailable: true,

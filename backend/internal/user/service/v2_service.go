@@ -17,6 +17,7 @@ import (
 	"gaas-platform/backend/internal/auth/keycloak"
 	billingSvc "gaas-platform/backend/internal/billing/service"
 	knowledgedomain "gaas-platform/backend/internal/knowledge/domain"
+	notificationtypes "gaas-platform/backend/internal/notifications/types"
 	"gaas-platform/backend/internal/user/domain"
 	workspacetypes "gaas-platform/backend/internal/workspace/types"
 )
@@ -37,14 +38,21 @@ type WorkspaceHomeRepository interface {
 	GetRecentItems(ctx context.Context, userID string, limit int) ([]*workspacetypes.RecentItem, error)
 }
 
+// NotificationService defines the interface for notification operations
+type NotificationService interface {
+	GetUnreadCount(ctx context.Context, userID string) (int64, error)
+	SendSystemNotification(ctx context.Context, userID, title, content string, priority notificationtypes.NotificationPriority) error
+}
+
 // V2Service provides implementation for user v2 operations
 type V2Service struct {
-	keycloakClient    *keycloak.Client
-	userRepo          UserRepository
-	knowledgeRepo     KnowledgeRepository
-	documentRepo      DocumentRepository
-	workspaceHomeRepo WorkspaceHomeRepository
-	billingService    billingSvc.BillingService
+	keycloakClient       *keycloak.Client
+	userRepo             UserRepository
+	knowledgeRepo        KnowledgeRepository
+	documentRepo         DocumentRepository
+	workspaceHomeRepo    WorkspaceHomeRepository
+	billingService       billingSvc.BillingService
+	notificationService  NotificationService
 }
 
 // UserRepository defines the interface for user data access
@@ -66,14 +74,15 @@ type UserRepository interface {
 }
 
 // NewV2Service creates a new user v2 service
-func NewV2Service(keycloakClient *keycloak.Client, userRepo UserRepository, knowledgeRepo KnowledgeRepository, documentRepo DocumentRepository, workspaceHomeRepo WorkspaceHomeRepository, billingService billingSvc.BillingService) *V2Service {
+func NewV2Service(keycloakClient *keycloak.Client, userRepo UserRepository, knowledgeRepo KnowledgeRepository, documentRepo DocumentRepository, workspaceHomeRepo WorkspaceHomeRepository, billingService billingSvc.BillingService, notificationService NotificationService) *V2Service {
 	return &V2Service{
-		keycloakClient:    keycloakClient,
-		userRepo:          userRepo,
-		knowledgeRepo:     knowledgeRepo,
-		documentRepo:      documentRepo,
-		workspaceHomeRepo: workspaceHomeRepo,
-		billingService:    billingService,
+		keycloakClient:      keycloakClient,
+		userRepo:            userRepo,
+		knowledgeRepo:       knowledgeRepo,
+		documentRepo:        documentRepo,
+		workspaceHomeRepo:   workspaceHomeRepo,
+		billingService:      billingService,
+		notificationService: notificationService,
 	}
 }
 
@@ -286,9 +295,13 @@ func (s *V2Service) SendVerifyEmail(ctx context.Context, userID string) error {
 	if err != nil {
 		return fmt.Errorf("user not found: %w", err)
 	}
-	fmt.Printf("Sending verification email for user %s (%s)\n", userID, user.Email)
-	// TODO: Implement email sending
-	return nil
+	if s.notificationService != nil {
+		return s.notificationService.SendSystemNotification(ctx, userID,
+			"Email Verification",
+			fmt.Sprintf("Please verify your email address: %s", user.Email),
+			notificationtypes.NotificationPriorityNormal)
+	}
+	return fmt.Errorf("email service not available; please verify your email %s manually", user.Email)
 }
 
 // CheckUsernameUnique checks if username is unique
@@ -668,11 +681,16 @@ func (s *V2Service) GetUserHeader(ctx context.Context, userID string) (*UserHead
 		return nil, fmt.Errorf("user not found: %w", err)
 	}
 
+	unread := int64(0)
+	if s.notificationService != nil {
+		unread, _ = s.notificationService.GetUnreadCount(ctx, userID)
+	}
+
 	return &UserHeader{
 		UserID:              userID,
 		DisplayName:         user.Name,
 		AvatarURL:           user.AvatarURL,
-		NotificationsUnread: 0, // TODO: Get from notification service
+		NotificationsUnread: int(unread),
 		WalletConnected:     user.AizcAddress != "",
 	}, nil
 }

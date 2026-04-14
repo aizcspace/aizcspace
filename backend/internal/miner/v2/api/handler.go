@@ -53,6 +53,7 @@ type Handler struct {
 	registryManager      *registry.Manager
 	billingScheduler     *billing.Scheduler
 	userProviderManager  *deployment.UserProviderManager
+	trafficManager       *proxy.TrafficManager
 	db                   interface{} // Database connection for proxy config
 	config               *Config     // Configuration for proxy gateway URL
 	oauthMu              sync.RWMutex
@@ -65,7 +66,7 @@ type Config struct {
 }
 
 // NewHandler creates a new handler
-func NewHandler(am *account.Manager, pe *pricing.Engine, mpmgr *pricing.ModelPricingManager, pp *proxy.Pool, rs *reward.Service, cpm CLIPROXYPodManagerInterface, rm *registry.Manager, bs *billing.Scheduler, upm *deployment.UserProviderManager, db interface{}, cfg *Config) *Handler {
+func NewHandler(am *account.Manager, pe *pricing.Engine, mpmgr *pricing.ModelPricingManager, pp *proxy.Pool, rs *reward.Service, cpm CLIPROXYPodManagerInterface, rm *registry.Manager, bs *billing.Scheduler, upm *deployment.UserProviderManager, tm *proxy.TrafficManager, db interface{}, cfg *Config) *Handler {
 	if cfg == nil {
 		cfg = &Config{}
 	}
@@ -79,6 +80,7 @@ func NewHandler(am *account.Manager, pe *pricing.Engine, mpmgr *pricing.ModelPri
 		registryManager:     rm,
 		billingScheduler:    bs,
 		userProviderManager: upm,
+		trafficManager:      tm,
 		db:                  db,
 		config:              cfg,
 		oauthSessions:       make(map[string]*OAuthSessionStore),

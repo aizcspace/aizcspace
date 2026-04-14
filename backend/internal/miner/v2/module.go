@@ -127,7 +127,7 @@ func NewModule(cfg *Config) (*Module, error) {
 	userProviderManager := deployment.NewUserProviderManager(cfg.DB, "", "", cfg.Logger)
 
 	// Initialize API handler with all dependencies
-	handler := api.NewHandler(accountManager, pricingEngine, modelPricingManager, proxyPool, rewardService, cliproxyPodMgr, registryManager, billingScheduler, userProviderManager, cfg.DB, &api.Config{})
+	handler := api.NewHandler(accountManager, pricingEngine, modelPricingManager, proxyPool, rewardService, cliproxyPodMgr, registryManager, billingScheduler, userProviderManager, trafficMgr, cfg.DB, &api.Config{})
 
 	// Initialize Harness safety controller
 	safetyController := NewSafetyController(cfg.Logger)

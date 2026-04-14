@@ -8,6 +8,8 @@ import (
 	billingRepo "gaas-platform/backend/internal/billing/repository"
 	billingService "gaas-platform/backend/internal/billing/service"
 	knowledgerepo "gaas-platform/backend/internal/knowledge/repository"
+	notificationRepo "gaas-platform/backend/internal/notifications/repository"
+	notificationService "gaas-platform/backend/internal/notifications/service"
 	"gaas-platform/backend/internal/user/api"
 	"gaas-platform/backend/internal/user/repository"
 	"gaas-platform/backend/internal/user/service"
@@ -36,7 +38,9 @@ func NewModule(db *gorm.DB, logger *slog.Logger, keycloakClient *keycloak.Client
 
 	// Create services
 	billingSvc := billingService.NewBillingService(billingRepository, logger)
-	svc := service.NewV2Service(keycloakClient, userRepo, knowledgeRepo, docRepo, workspaceRepo, billingSvc)
+	notifRepo := notificationRepo.NewGormNotificationRepository(db)
+	notifSvc := notificationService.NewNotificationService(notifRepo)
+	svc := service.NewV2Service(keycloakClient, userRepo, knowledgeRepo, docRepo, workspaceRepo, billingSvc, notifSvc)
 
 	// Create handler
 	handler := api.NewV2Handler(svc)

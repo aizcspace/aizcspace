@@ -3,6 +3,8 @@ package gateway
 import (
 	"context"
 	"net/http"
+	"net/http/httputil"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -200,8 +202,32 @@ func (g *Gateway) Start(ctx context.Context, addr string) error {
 
 // registerRoutes 注册路由
 func (g *Gateway) registerRoutes() {
-	// TODO: 注册各模块路由
 	g.router.GET("/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
 	})
+
+	// 注册各模块反向代理路由
+	routes := map[string]string{
+		"/api/v1/token":        "http://localhost:8081",
+		"/api/v1/marketplace":  "http://localhost:8082",
+		"/api/v1/dex":          "http://localhost:8083",
+		"/api/v1/miner":        "http://localhost:8084",
+		"/api/v1/billing":      "http://localhost:8085",
+		"/api/v1/workspace":    "http://localhost:8086",
+		"/api/v1/workflow":     "http://localhost:8087",
+		"/api/v1/rag":          "http://localhost:8088",
+		"/api/v1/user":         "http://localhost:8089",
+		"/api/v1/notifications":"http://localhost:8090",
+	}
+
+	for path, target := range routes {
+		targetURL, err := url.Parse(target)
+		if err != nil {
+			continue
+		}
+		proxy := httputil.NewSingleHostReverseProxy(targetURL)
+		g.router.Any(path+"/*proxyPath", g.CircuitBreakerMiddleware(path), func(c *gin.Context) {
+			proxy.ServeHTTP(c.Writer, c.Request)
+		})
+	}
 }
