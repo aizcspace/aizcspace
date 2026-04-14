@@ -9,6 +9,7 @@ import (
 	"net/http"
 
 	"gaas-platform/backend/internal/aizc/daemon"
+	"gaas-platform/backend/internal/aizc/learning"
 	"gaas-platform/backend/internal/aizc/pod"
 	"gaas-platform/backend/internal/aizc/session"
 	"gaas-platform/backend/internal/aizc/stream"
@@ -34,19 +35,23 @@ type HealthCheckerInterface interface {
 
 // Handler handles HTTP requests for AIZC module
 type Handler struct {
-	module         ModuleInterface
-	podManager     *pod.Manager
-	taskQueue      task.Queue
-	daemonRegistry daemon.Registry
-	sessionManager session.Manager
-	streamReporter stream.Reporter
+	module          ModuleInterface
+	podManager      *pod.Manager
+	stateManager    *pod.StateManager
+	strategyEngine  *learning.StrategyEngine
+	taskQueue       task.Queue
+	daemonRegistry  daemon.Registry
+	sessionManager  session.Manager
+	streamReporter  stream.Reporter
 }
 
 // NewHandler creates a new Handler
-func NewHandler(module ModuleInterface, podManager *pod.Manager, sessMgr session.Manager, reporter stream.Reporter) *Handler {
+func NewHandler(module ModuleInterface, podManager *pod.Manager, sessMgr session.Manager, reporter stream.Reporter, stateManager *pod.StateManager, strategyEngine *learning.StrategyEngine) *Handler {
 	return &Handler{
 		module:         module,
 		podManager:     podManager,
+		stateManager:   stateManager,
+		strategyEngine: strategyEngine,
 		taskQueue:      module.GetTaskQueue(),
 		daemonRegistry: module.GetDaemonRegistry(),
 		sessionManager: sessMgr,
@@ -66,6 +71,8 @@ func (h *Handler) RegisterRoutes(r *gin.RouterGroup) {
 			pods.POST("/:userID", h.createUserPod)
 			pods.DELETE("/:userID", h.deleteUserPod)
 			pods.POST("/:userID/restart", h.restartUserPod)
+			pods.POST("/:userID/hibernate", h.hibernateUserPod)
+			pods.POST("/:userID/wake", h.wakeUserPod)
 		}
 
 		// Task execution routes
@@ -89,6 +96,12 @@ func (h *Handler) RegisterRoutes(r *gin.RouterGroup) {
 		// Stream reporting
 		aizc.POST("/stream/batch", h.reportStreamBatch)
 		aizc.POST("/tasks/report", h.reportTaskProgress) // Python daemon compat
+
+		// Strategy routes
+		strategies := aizc.Group("/strategies")
+		{
+			strategies.POST("/:id/rollback", h.rollbackStrategy)
+		}
 
 		// Session resume
 		aizc.POST("/sessions/:id/resume", h.resumeSession)
@@ -442,4 +455,74 @@ func (h *Handler) resumeSession(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, state)
+}
+
+// hibernateUserPod handles POST /api/v1/aizc/pods/:userID/hibernate
+func (h *Handler) hibernateUserPod(c *gin.Context) {
+	userID := c.Param("userID")
+	podName := fmt.Sprintf("aizc-%s", userID)
+
+	if h.stateManager == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "state manager not available"})
+		return
+	}
+
+	if err := h.stateManager.HibernatePod(c.Request.Context(), podName); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"ok":      true,
+		"status":  "hibernating",
+		"message": "Pod is being hibernated",
+	})
+}
+
+// wakeUserPod handles POST /api/v1/aizc/pods/:userID/wake
+func (h *Handler) wakeUserPod(c *gin.Context) {
+	userID := c.Param("userID")
+	podName := fmt.Sprintf("aizc-%s", userID)
+
+	if h.stateManager == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "state manager not available"})
+		return
+	}
+
+	if err := h.stateManager.WakePod(c.Request.Context(), podName, userID); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"ok":      true,
+		"status":  "waking",
+		"message": "Pod is being woken up",
+	})
+}
+
+// rollbackStrategy handles POST /api/v1/aizc/strategies/:id/rollback
+func (h *Handler) rollbackStrategy(c *gin.Context) {
+	strategyID := c.Param("id")
+
+	if h.strategyEngine == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "strategy engine not available"})
+		return
+	}
+
+	rolledBack, err := h.strategyEngine.RollbackStrategy(c.Request.Context(), strategyID)
+	if err != nil {
+		if err == types.ErrStrategyNotFound {
+			c.JSON(http.StatusNotFound, gin.H{"error": "strategy not found"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"ok":       true,
+		"strategy": rolledBack,
+		"message":  "Strategy rolled back successfully",
+	})
 }

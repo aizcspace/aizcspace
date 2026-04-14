@@ -41,6 +41,7 @@ import (
 	"gaas-platform/backend/internal/aizc/task"
 	"gaas-platform/backend/internal/aizc/types"
 	"gaas-platform/backend/internal/insights"
+	"gaas-platform/backend/internal/project"
 	"gaas-platform/backend/internal/realtime"
 
 	"github.com/gin-gonic/gin"
@@ -59,6 +60,7 @@ type Module struct {
 	fineTuneService   *learning.FineTuneService
 	insightsEngine    *insights.Engine
 	monitor           *pod.Monitor
+	stateManager      *pod.StateManager
 	taskQueue         task.Queue
 	daemonRegistry    daemon.Registry
 	sessionManager    session.Manager
@@ -104,6 +106,12 @@ func NewModule(db *gorm.DB, hub *realtime.Hub) (*Module, error) {
 	// Initialize monitor
 	monitor := pod.NewMonitor(podManager, nil)
 
+	// Initialize state manager
+	stateManager, err := pod.NewStateManager(podManager)
+	if err != nil {
+		return nil, err
+	}
+
 	// Initialize insights engine
 	insightsEngine := insights.NewEngine(db)
 
@@ -126,6 +134,7 @@ func NewModule(db *gorm.DB, hub *realtime.Hub) (*Module, error) {
 		fineTuneService:   fineTuneService,
 		insightsEngine:    insightsEngine,
 		monitor:           monitor,
+		stateManager:      stateManager,
 		taskQueue:         taskQueue,
 		daemonRegistry:    daemonRegistry,
 		sessionManager:    sessionManager,
@@ -159,7 +168,7 @@ func (m *Module) migrate() error {
 
 // RegisterRoutes registers module routes using the new handler
 func (m *Module) RegisterRoutes(router *gin.RouterGroup) {
-	handler := api.NewHandler(m, m.podManager, m.sessionManager, m.streamReporter)
+	handler := api.NewHandler(m, m.podManager, m.sessionManager, m.streamReporter, m.stateManager, m.strategyEngine)
 	handler.RegisterRoutes(router)
 }
 
@@ -170,6 +179,10 @@ func (m *Module) ExecuteTask(ctx context.Context, userID, workspaceID string, re
 	if err != nil {
 		return nil, err
 	}
+
+	// Register pod with state manager for activity tracking
+	podName := fmt.Sprintf("aizc-%s", userID)
+	m.stateManager.RegisterPod(podName, userID, workspaceID, project.PodRuntimeModeAutoSuspend)
 
 	// Set request metadata
 	req.UserID = userID
@@ -233,6 +246,10 @@ func (m *Module) ExecuteTaskStream(ctx context.Context, userID, workspaceID stri
 		return nil, err
 	}
 
+	// Register pod with state manager for activity tracking
+	podName := fmt.Sprintf("aizc-%s", userID)
+	m.stateManager.RegisterPod(podName, userID, workspaceID, project.PodRuntimeModeAutoSuspend)
+
 	// Set request metadata
 	req.UserID = userID
 	req.WorkspaceID = workspaceID
@@ -273,6 +290,11 @@ func (m *Module) GetMonitor() *pod.Monitor {
 	return m.monitor
 }
 
+// GetStateManager returns the pod state manager
+func (m *Module) GetStateManager() *pod.StateManager {
+	return m.stateManager
+}
+
 // GetInsightsEngine returns the insights engine
 func (m *Module) GetInsightsEngine() *insights.Engine {
 	return m.insightsEngine
@@ -285,6 +307,9 @@ func (m *Module) StartBackgroundTasks(ctx context.Context) {
 
 	// Start monitor
 	go m.monitor.Start(ctx)
+
+	// Start state manager hibernate checker
+	m.stateManager.Start()
 
 	// Start daemon stale-offline checker
 	go m.startDaemonStaleChecker(ctx)
@@ -309,6 +334,7 @@ func (m *Module) startDaemonStaleChecker(ctx context.Context) {
 func (m *Module) Stop() {
 	m.healthChecker.Stop()
 	m.monitor.Stop()
+	m.stateManager.Stop()
 	m.aizcClient.Close()
 }
 
