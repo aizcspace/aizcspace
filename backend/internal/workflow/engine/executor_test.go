@@ -1359,21 +1359,94 @@ func TestConditionExecutor_evaluateExpression(t *testing.T) {
 	tests := []struct {
 		name       string
 		expression string
+		vars       map[string]interface{}
 		expected   bool
 	}{
 		{
-			name:       "contains true",
+			name:       "boolean literal true",
 			expression: "true",
 			expected:   true,
 		},
 		{
-			name:       "contains true in expression",
-			expression: "x == true",
+			name:       "boolean literal false",
+			expression: "false",
+			expected:   false,
+		},
+		{
+			name:       "numeric equality true",
+			expression: "5 == 5",
 			expected:   true,
 		},
 		{
-			name:       "does not contain true",
-			expression: "false",
+			name:       "numeric equality false",
+			expression: "5 == 6",
+			expected:   false,
+		},
+		{
+			name:       "numeric greater than",
+			expression: "10 > 5",
+			expected:   true,
+		},
+		{
+			name:       "numeric less than",
+			expression: "3 < 5",
+			expected:   true,
+		},
+		{
+			name:       "numeric greater or equal",
+			expression: "5 >= 5",
+			expected:   true,
+		},
+		{
+			name:       "numeric less or equal false",
+			expression: "6 <= 5",
+			expected:   false,
+		},
+		{
+			name:       "string equality",
+			expression: `"hello" == "hello"`,
+			expected:   true,
+		},
+		{
+			name:       "string inequality",
+			expression: `"hello" != "world"`,
+			expected:   true,
+		},
+		{
+			name:       "logical AND true",
+			expression: "true && true",
+			expected:   true,
+		},
+		{
+			name:       "logical AND false",
+			expression: "true && false",
+			expected:   false,
+		},
+		{
+			name:       "logical OR true",
+			expression: "false || true",
+			expected:   true,
+		},
+		{
+			name:       "logical OR false",
+			expression: "false || false",
+			expected:   false,
+		},
+		{
+			name:       "complex logical",
+			expression: "5 > 3 && 10 < 20",
+			expected:   true,
+		},
+		{
+			name:       "variable substitution true",
+			expression: "{{score}} > 50",
+			vars:       map[string]interface{}{"score": int64(75)},
+			expected:   true,
+		},
+		{
+			name:       "variable substitution false",
+			expression: "{{score}} > 50",
+			vars:       map[string]interface{}{"score": int64(25)},
 			expected:   false,
 		},
 		{
@@ -1385,7 +1458,7 @@ func TestConditionExecutor_evaluateExpression(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			execCtx := models.NewExecutionContext("exec-1", "wf-1", nil, models.DefaultWorkflowSettings())
+			execCtx := models.NewExecutionContext("exec-1", "wf-1", tt.vars, models.DefaultWorkflowSettings())
 			result := executor.evaluateExpression(tt.expression, execCtx)
 			if result != tt.expected {
 				t.Errorf("expected %v, got %v", tt.expected, result)

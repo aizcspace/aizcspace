@@ -4,6 +4,7 @@ package engine
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -272,11 +273,104 @@ func (e *ConditionExecutor) Execute(ctx context.Context, execCtx *models.Executi
 	return models.NewExecutionResult(output)
 }
 
-// evaluateExpression evaluates a simple expression
+// evaluateExpression evaluates a condition expression with support for
+// literals, comparisons (==, !=, >, <, >=, <=), and logical operators (&&, ||).
 func (e *ConditionExecutor) evaluateExpression(expr string, execCtx *models.ExecutionContext) bool {
-	// Simple contains check for now
-	// TODO: Implement proper expression evaluation
-	return strings.Contains(expr, "true")
+	expr = strings.TrimSpace(expr)
+	if expr == "" {
+		return false
+	}
+
+	// Resolve template variables
+	if execCtx != nil {
+		expr = execCtx.ResolveTemplate(expr)
+	}
+
+	expr = strings.TrimSpace(strings.ToLower(expr))
+
+	// Boolean/numeric literals
+	switch expr {
+	case "true", "1", "yes":
+		return true
+	case "false", "0", "no":
+		return false
+	}
+
+	// Logical OR
+	if strings.Contains(expr, "||") {
+		parts := strings.Split(expr, "||")
+		for _, p := range parts {
+			if e.evaluateExpression(strings.TrimSpace(p), nil) {
+				return true
+			}
+		}
+		return false
+	}
+
+	// Logical AND
+	if strings.Contains(expr, "&&") {
+		parts := strings.Split(expr, "&&")
+		for _, p := range parts {
+			if !e.evaluateExpression(strings.TrimSpace(p), nil) {
+				return false
+			}
+		}
+		return true
+	}
+
+	// Comparison operators (check longer operators first)
+	for _, op := range []string{"!=", "==", ">=", "<=", ">", "<"} {
+		if strings.Contains(expr, op) {
+			parts := strings.SplitN(expr, op, 2)
+			if len(parts) == 2 {
+				left := strings.TrimSpace(parts[0])
+				right := strings.TrimSpace(parts[1])
+				return e.compareValues(left, right, op)
+			}
+		}
+	}
+
+	// Fallback: truthy check
+	return expr != "" && expr != "false" && expr != "0" && expr != "null" && expr != "undefined"
+}
+
+// compareValues compares two values using the given operator.
+// It attempts numeric comparison first, then falls back to string comparison.
+func (e *ConditionExecutor) compareValues(left, right, op string) bool {
+	if lNum, lErr := strconv.ParseFloat(left, 64); lErr == nil {
+		if rNum, rErr := strconv.ParseFloat(right, 64); rErr == nil {
+			switch op {
+			case "==":
+				return lNum == rNum
+			case "!=":
+				return lNum != rNum
+			case ">":
+				return lNum > rNum
+			case "<":
+				return lNum < rNum
+			case ">=":
+				return lNum >= rNum
+			case "<=":
+				return lNum <= rNum
+			}
+		}
+	}
+
+	switch op {
+	case "==":
+		return left == right
+	case "!=":
+		return left != right
+	case ">":
+		return left > right
+	case "<":
+		return left < right
+	case ">=":
+		return left >= right
+	case "<=":
+		return left <= right
+	}
+	return false
 }
 
 // LoopExecutor executes loop nodes

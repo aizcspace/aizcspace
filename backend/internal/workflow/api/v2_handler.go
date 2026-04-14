@@ -2,6 +2,7 @@
 package api
 
 import (
+	"log/slog"
 	"net/http"
 	"strconv"
 	"time"
@@ -332,8 +333,40 @@ func (h *V2WorkflowHandler) deleteWebhook(c *gin.Context) {
 }
 
 func (h *V2WorkflowHandler) testWebhook(c *gin.Context) {
-	// TODO: Implement actual webhook testing
-	c.JSON(http.StatusOK, gin.H{"ok": true, "status_code": 200})
+	webhook, err := h.service.GetWebhook(c, c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusNotFound, NewErrorResponse(CodeNotFound, "webhook not found"))
+		return
+	}
+
+	if !webhook.IsActive {
+		c.JSON(http.StatusBadRequest, NewErrorResponse(CodeBadRequest, "webhook is inactive"))
+		return
+	}
+
+	userID := c.GetString(string(ContextKeyUserID))
+	var req ExecuteWorkflowRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		req = ExecuteWorkflowRequest{Mode: "async"}
+	}
+	if req.Mode == "" {
+		req.Mode = "async"
+	}
+
+	resp, err := h.service.ExecuteWorkflow(c, webhook.WorkflowID, &req, userID)
+	if err != nil {
+		slog.Error("failed to execute workflow via webhook test", "error", err, "webhook_id", webhook.ID, "workflow_id", webhook.WorkflowID)
+		c.JSON(http.StatusInternalServerError, NewErrorResponse(CodeInternalError, err.Error()))
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"ok":          true,
+		"webhook_id":  webhook.ID,
+		"workflow_id": webhook.WorkflowID,
+		"run_id":      resp.RunID,
+		"status":      resp.Status,
+	})
 }
 
 func (h *V2WorkflowHandler) regenerateSecret(c *gin.Context) {

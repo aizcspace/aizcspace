@@ -423,10 +423,28 @@ func (r *Router) registerAuthRoutes(group *gin.RouterGroup) error {
 		return fmt.Errorf("failed to migrate users table: %w", err)
 	}
 
-	// TODO: Load auth config from environment or config file
+	// Load auth config from environment variables
+	keycloakURL := os.Getenv("KEYCLOAK_URL")
+	if keycloakURL == "" {
+		keycloakURL = "http://localhost:8080"
+	}
+	keycloakRealm := os.Getenv("KEYCLOAK_REALM")
+	if keycloakRealm == "" {
+		keycloakRealm = "gaas-platform"
+	}
+	keycloakClientID := os.Getenv("KEYCLOAK_CLIENT_ID")
+	if keycloakClientID == "" {
+		keycloakClientID = "gaas-backend"
+	}
+	keycloakClientSecret := os.Getenv("KEYCLOAK_CLIENT_SECRET")
+	jwtSecret := os.Getenv("JWT_SECRET")
+	if jwtSecret == "" {
+		jwtSecret = "default-secret-change-in-production"
+	}
+
 	// walletSvc 暂时传 nil，sync-user 会优雅降级（跳过钱包创建）
 	logger := slog.Default()
-	module := auth.NewModule(r.db, "", "", "", "", []byte("default-secret"), uRepo, nil, logger)
+	module := auth.NewModule(r.db, keycloakURL, keycloakRealm, keycloakClientID, keycloakClientSecret, []byte(jwtSecret), uRepo, nil, logger)
 
 	authGroup := group.Group("/auth")
 	module.RegisterRoutes(authGroup)

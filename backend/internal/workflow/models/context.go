@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -257,9 +260,44 @@ func (c *ExecutionContext) ResolveValue(value string) (interface{}, error) {
 
 // ResolveTemplate resolves variable references in a template string
 func (c *ExecutionContext) ResolveTemplate(template string) string {
-	// Simple implementation - replace {{var}} patterns
-	// In production, use a proper template engine
-	return template
+	if c == nil {
+		return template
+	}
+
+	// Replace {{var}} patterns with variable values
+	re := regexp.MustCompile(`\{\{\s*([^}]+)\s*\}\}`)
+	return re.ReplaceAllStringFunc(template, func(match string) string {
+		parts := re.FindStringSubmatch(match)
+		if len(parts) < 2 {
+			return match
+		}
+		key := strings.TrimSpace(parts[1])
+		val, ok := c.GetVariable(key)
+		if !ok {
+			// Try node outputs
+			c.mu.RLock()
+			val, ok = c.NodeOutputs[key]
+			c.mu.RUnlock()
+		}
+		if !ok {
+			return match
+		}
+		switch v := val.(type) {
+		case string:
+			return v
+		case int, int8, int16, int32, int64:
+			return fmt.Sprintf("%d", v)
+		case float32, float64:
+			return fmt.Sprintf("%g", v)
+		case bool:
+			return strconv.FormatBool(v)
+		default:
+			if b, err := json.Marshal(v); err == nil {
+				return string(b)
+			}
+			return fmt.Sprintf("%v", v)
+		}
+	})
 }
 
 // Merge merges another context into this one

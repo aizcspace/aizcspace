@@ -26,7 +26,7 @@ backend:
 
   image:
     repository: aizcspace/gaas-backend
-    tag: "latest"
+    tag: "v1.2.7-20260414-1225"
     pullPolicy: IfNotPresent
 
   service:
@@ -78,7 +78,7 @@ frontend:
 
   image:
     repository: aizcspace/gaas-frontend
-    tag: "latest"
+    tag: "v1.2.7-20260414-1225"
     pullPolicy: IfNotPresent
 
   service:
@@ -222,7 +222,7 @@ litellm:
 
   image:
     repository: ghcr.io/berriai/litellm
-    tag: "latest"
+    tag: "v1.2.7-20260414-1225"
     pullPolicy: IfNotPresent
 
   service:
@@ -265,7 +265,7 @@ aptos:
 
   image:
     repository: aptoslabs/validator
-    tag: "latest"
+    tag: "v1.2.7-20260414-1225"
 
   service:
     type: ClusterIP

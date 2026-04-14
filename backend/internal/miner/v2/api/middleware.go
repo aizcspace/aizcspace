@@ -4,8 +4,14 @@ package api
 import (
 	"net/http"
 	"strings"
+	"sync"
+	"time"
+
+	"gaas-platform/backend/internal/config"
 
 	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
+	"log/slog"
 )
 
 // AuthMiddleware provides authentication middleware
