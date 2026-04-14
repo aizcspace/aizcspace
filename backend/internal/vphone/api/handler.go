@@ -2,17 +2,22 @@
 package api
 
 import (
+	"encoding/base64"
 	"net/http"
 	"strconv"
+	"time"
 
 	"gaas-platform/backend/internal/vphone/ai"
 	"gaas-platform/backend/internal/vphone/app"
 	"gaas-platform/backend/internal/vphone/automation"
+	"gaas-platform/backend/internal/vphone/client"
 	"gaas-platform/backend/internal/vphone/device"
 	"gaas-platform/backend/internal/vphone/service"
 	"gaas-platform/backend/internal/vphone/stream"
+	"gaas-platform/backend/internal/vphone/types"
 
 	"github.com/gin-gonic/gin"
+	"github.com/gorilla/websocket"
 )
 
 // Handler handles vphone API requests
@@ -23,6 +28,7 @@ type Handler struct {
 	automationEngine automation.Engine
 	appManager       app.Manager
 	aiAgent          ai.Agent
+	adbClient        *client.ADBClient
 }
 
 // NewHandler creates a new vphone handler
@@ -33,6 +39,7 @@ func NewHandler(
 	automationEngine automation.Engine,
 	appManager app.Manager,
 	aiAgent ai.Agent,
+	adbClient *client.ADBClient,
 ) *Handler {
 	return &Handler{
 		instanceService:  instanceService,
@@ -41,6 +48,7 @@ func NewHandler(
 		automationEngine: automationEngine,
 		appManager:       appManager,
 		aiAgent:          aiAgent,
+		adbClient:        adbClient,
 	}
 }
 
@@ -217,7 +225,7 @@ func (h *Handler) ListInstances(c *gin.Context) {
 
 // UpdateInstance updates an instance
 func (h *Handler) UpdateInstance(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "update instance - coming soon"})
+	c.JSON(http.StatusNotImplemented, gin.H{"code": 501, "message": "update instance not yet implemented"})
 }
 
 // DeleteInstance deletes an instance
@@ -292,12 +300,71 @@ func (h *Handler) RestartInstance(c *gin.Context) {
 
 // StreamScreen handles WebSocket screen streaming
 func (h *Handler) StreamScreen(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "WebSocket streaming - coming soon"})
+	instanceID := c.Param("id")
+	if instanceID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "instance ID is required"})
+		return
+	}
+
+	// Create a streaming session first
+	session, err := h.streamService.CreateSession(c.Request.Context(), instanceID, stream.SDP{})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	// Upgrade to WebSocket
+	upgrader := websocket.Upgrader{
+		CheckOrigin: func(r *http.Request) bool {
+			return true
+		},
+	}
+
+	ws, err := upgrader.Upgrade(c.Writer, c.Request, nil)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	defer ws.Close()
+
+	// Start streaming
+	_ = h.streamService.StartStream(session.ID)
+
+	// Handle WebSocket
+	_ = h.streamService.HandleWebSocket(session.ID, ws)
+
+	// Clean up
+	_ = h.streamService.CloseSession(session.ID)
 }
 
 // Screenshot takes a screenshot
 func (h *Handler) Screenshot(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "screenshot - coming soon"})
+	instanceID := c.Param("id")
+	if instanceID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "instance ID is required"})
+		return
+	}
+
+	serial, err := h.deviceManager.GetSerialByInstanceID(c.Request.Context(), instanceID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	img, err := h.adbClient.Screenshot(serial)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"code": 0,
+		"data": gin.H{
+			"instance_id": instanceID,
+			"image_base64": base64.StdEncoding.EncodeToString(img),
+			"format":       "png",
+		},
+	})
 }
 
 // ClickRequest represents click request
@@ -308,13 +375,38 @@ type ClickRequest struct {
 
 // Click performs a click action
 func (h *Handler) Click(c *gin.Context) {
+	instanceID := c.Param("id")
+	if instanceID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "instance ID is required"})
+		return
+	}
+
 	var req ClickRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "click action queued", "data": req})
+	// Create a temporary session for input
+	session, err := h.streamService.CreateSession(c.Request.Context(), instanceID, stream.SDP{})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	defer h.streamService.CloseSession(session.ID)
+
+	if err := h.streamService.HandleInput(session.ID, stream.InputEvent{
+		Type:      "touch",
+		Action:    "down",
+		X:         req.X,
+		Y:         req.Y,
+		Timestamp: time.Now().UnixMilli(),
+	}); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "click action performed"})
 }
 
 // SwipeRequest represents swipe request
@@ -328,13 +420,39 @@ type SwipeRequest struct {
 
 // Swipe performs a swipe action
 func (h *Handler) Swipe(c *gin.Context) {
+	instanceID := c.Param("id")
+	if instanceID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "instance ID is required"})
+		return
+	}
+
 	var req SwipeRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "swipe action queued", "data": req})
+	session, err := h.streamService.CreateSession(c.Request.Context(), instanceID, stream.SDP{})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	defer h.streamService.CloseSession(session.ID)
+
+	if err := h.streamService.HandleInput(session.ID, stream.InputEvent{
+		Type:      "swipe",
+		Action:    "move",
+		X:         req.X1,
+		Y:         req.Y1,
+		X2:        req.X2,
+		Y2:        req.Y2,
+		Timestamp: time.Now().UnixMilli(),
+	}); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "swipe action performed"})
 }
 
 // TypeRequest represents type request
@@ -344,13 +462,35 @@ type TypeRequest struct {
 
 // TypeText performs text input
 func (h *Handler) TypeText(c *gin.Context) {
+	instanceID := c.Param("id")
+	if instanceID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "instance ID is required"})
+		return
+	}
+
 	var req TypeRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "text input queued", "data": req})
+	session, err := h.streamService.CreateSession(c.Request.Context(), instanceID, stream.SDP{})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	defer h.streamService.CloseSession(session.ID)
+
+	if err := h.streamService.HandleInput(session.ID, stream.InputEvent{
+		Type:      "type",
+		Text:      req.Text,
+		Timestamp: time.Now().UnixMilli(),
+	}); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "text input performed"})
 }
 
 // KeyRequest represents key press request
@@ -360,13 +500,35 @@ type KeyRequest struct {
 
 // PressKey performs a key press
 func (h *Handler) PressKey(c *gin.Context) {
+	instanceID := c.Param("id")
+	if instanceID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "instance ID is required"})
+		return
+	}
+
 	var req KeyRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "key press queued", "data": req})
+	session, err := h.streamService.CreateSession(c.Request.Context(), instanceID, stream.SDP{})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	defer h.streamService.CloseSession(session.ID)
+
+	if err := h.streamService.HandleInput(session.ID, stream.InputEvent{
+		Type:      "key",
+		KeyCode:   req.KeyCode,
+		Timestamp: time.Now().UnixMilli(),
+	}); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "key press performed"})
 }
 
 // Device routes
@@ -387,143 +549,616 @@ type RegisterDeviceRequest struct {
 
 // RegisterDevice registers a new device
 func (h *Handler) RegisterDevice(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "register device - coming soon"})
+	var req RegisterDeviceRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
+	deviceType := types.DeviceType(req.Type)
+	if deviceType == "" {
+		deviceType = types.DeviceTypeVirtual
+	}
+
+	d := &types.Device{
+		ID:         req.ID,
+		Type:       deviceType,
+		Name:       req.Name,
+		Serial:     req.Serial,
+		CPU:        req.CPU,
+		Memory:     req.Memory,
+		Storage:    req.Storage,
+		Resolution: req.Resolution,
+		ADBHost:    req.ADBHost,
+		ADBPort:    req.ADBPort,
+	}
+
+	if err := h.deviceManager.RegisterDevice(c.Request.Context(), d); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusCreated, gin.H{"code": 0, "data": d})
 }
 
 // ListDevices lists devices
 func (h *Handler) ListDevices(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "data": []interface{}{}})
+	filter := device.DeviceFilter{}
+	if status := c.Query("status"); status != "" {
+		s := types.DeviceStatus(status)
+		filter.Status = &s
+	}
+	if typ := c.Query("type"); typ != "" {
+		t := types.DeviceType(typ)
+		filter.Type = &t
+	}
+	if node := c.Query("node_name"); node != "" {
+		filter.NodeName = node
+	}
+	if available := c.Query("available"); available == "true" {
+		filter.Available = true
+	}
+	if cpu := c.Query("cpu"); cpu != "" {
+		filter.CPU, _ = strconv.Atoi(cpu)
+	}
+	if mem := c.Query("memory"); mem != "" {
+		filter.Memory, _ = strconv.Atoi(mem)
+	}
+
+	devices, err := h.deviceManager.ListDevices(c.Request.Context(), filter)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": devices})
 }
 
 // GetDevice gets a device
 func (h *Handler) GetDevice(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "get device - coming soon"})
+	id := c.Param("id")
+	if id == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "device ID is required"})
+		return
+	}
+
+	d, err := h.deviceManager.GetDevice(c.Request.Context(), id)
+	if err != nil {
+		if err == device.ErrDeviceNotFound {
+			c.JSON(http.StatusNotFound, gin.H{"code": 404, "message": "device not found"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": d})
 }
 
 // UnregisterDevice unregisters a device
 func (h *Handler) UnregisterDevice(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "unregister device - coming soon"})
+	id := c.Param("id")
+	if id == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "device ID is required"})
+		return
+	}
+
+	if err := h.deviceManager.UnregisterDevice(c.Request.Context(), id); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "device unregistered"})
 }
 
 // AllocateDevice allocates a device
 func (h *Handler) AllocateDevice(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "allocate device - coming soon"})
+	id := c.Param("id")
+	if id == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "device ID is required"})
+		return
+	}
+
+	var req device.DeviceRequirements
+	_ = c.ShouldBindJSON(&req)
+
+	// If a specific device ID is provided, we try to allocate it by requirements
+	// that match the device. The manager's AllocateDevice uses pool, so we
+	// pass requirements and let it find the best match.
+	d, err := h.deviceManager.AllocateDevice(c.Request.Context(), req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": d})
 }
 
 // ReleaseDevice releases a device
 func (h *Handler) ReleaseDevice(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "release device - coming soon"})
+	id := c.Param("id")
+	if id == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "device ID is required"})
+		return
+	}
+
+	if err := h.deviceManager.ReleaseDevice(c.Request.Context(), id); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "device released"})
 }
 
 // Automation routes
 
 // CreateScript creates a script
 func (h *Handler) CreateScript(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "create script - coming soon"})
+	userID := getUserID(c)
+	if userID == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "message": "unauthorized"})
+		return
+	}
+
+	var script automation.Script
+	if err := c.ShouldBindJSON(&script); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	script.UserID = userID
+
+	if err := h.automationEngine.CreateScript(c.Request.Context(), &script); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusCreated, gin.H{"code": 0, "data": script})
 }
 
 // ListScripts lists scripts
 func (h *Handler) ListScripts(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "data": []interface{}{}})
+	userID := getUserID(c)
+	if userID == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "message": "unauthorized"})
+		return
+	}
+
+	scripts, err := h.automationEngine.ListScripts(c.Request.Context(), userID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": scripts})
 }
 
 // GetScript gets a script
 func (h *Handler) GetScript(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "get script - coming soon"})
+	id := c.Param("id")
+	if id == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "script ID is required"})
+		return
+	}
+
+	script, err := h.automationEngine.GetScript(c.Request.Context(), id)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	if script == nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": 404, "message": "script not found"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": script})
 }
 
 // DeleteScript deletes a script
 func (h *Handler) DeleteScript(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "delete script - coming soon"})
+	id := c.Param("id")
+	if id == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "script ID is required"})
+		return
+	}
+
+	if err := h.automationEngine.DeleteScript(c.Request.Context(), id); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "script deleted"})
+}
+
+// ExecuteScriptRequest represents execute script request
+type ExecuteScriptRequest struct {
+	InstanceID string                 `json:"instance_id" binding:"required"`
+	ScriptID   string                 `json:"script_id" binding:"required"`
+	Params     map[string]interface{} `json:"params,omitempty"`
 }
 
 // ExecuteScript executes a script
 func (h *Handler) ExecuteScript(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "execute script - coming soon"})
+	var req ExecuteScriptRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
+	result, err := h.automationEngine.ExecuteScript(c.Request.Context(), req.InstanceID, req.ScriptID, req.Params)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": result})
 }
 
 // ListExecutions lists executions
 func (h *Handler) ListExecutions(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "data": []interface{}{}})
+	instanceID := c.Query("instance_id")
+	if instanceID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "instance_id query parameter is required"})
+		return
+	}
+
+	executions, err := h.automationEngine.ListExecutions(instanceID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": executions})
 }
 
 // GetExecution gets an execution
 func (h *Handler) GetExecution(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "get execution - coming soon"})
+	id := c.Param("id")
+	if id == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "execution ID is required"})
+		return
+	}
+
+	execution, ok := h.automationEngine.GetExecution(id)
+	if !ok {
+		c.JSON(http.StatusNotFound, gin.H{"code": 404, "message": "execution not found"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": execution})
 }
 
 // StopExecution stops an execution
 func (h *Handler) StopExecution(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "stop execution - coming soon"})
+	id := c.Param("id")
+	if id == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "execution ID is required"})
+		return
+	}
+
+	if err := h.automationEngine.StopExecution(id); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "execution stopped"})
 }
 
 // AI routes
 
+// ExecuteAITaskRequest represents execute AI task request
+type ExecuteAITaskRequest struct {
+	Goal        string `json:"goal" binding:"required"`
+	MaxAttempts int    `json:"max_attempts"`
+	TimeoutSec  int    `json:"timeout_sec"`
+}
+
 // ExecuteAITask executes an AI task
 func (h *Handler) ExecuteAITask(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "execute AI task - coming soon"})
+	instanceID := c.Param("id")
+	if instanceID == "" {
+		instanceID = c.Query("instance_id")
+	}
+	if instanceID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "instance ID is required"})
+		return
+	}
+
+	var req ExecuteAITaskRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
+	timeout := 5 * time.Minute
+	if req.TimeoutSec > 0 {
+		timeout = time.Duration(req.TimeoutSec) * time.Second
+	}
+
+	task := ai.Task{
+		ID:          string(ai.TaskTypeCustom) + "_" + strconv.FormatInt(time.Now().UnixNano(), 10),
+		Type:        ai.TaskTypeCustom,
+		Goal:        req.Goal,
+		MaxAttempts: req.MaxAttempts,
+		Timeout:     timeout,
+	}
+	if task.MaxAttempts == 0 {
+		task.MaxAttempts = 10
+	}
+
+	result, err := h.aiAgent.ExecuteTask(c.Request.Context(), instanceID, task)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": result})
+}
+
+// AnalyzeScreenRequest represents analyze screen request
+type AnalyzeScreenRequest struct {
+	Query string `json:"query"`
 }
 
 // AnalyzeScreen analyzes the screen
 func (h *Handler) AnalyzeScreen(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "analyze screen - coming soon"})
+	instanceID := c.Param("id")
+	if instanceID == "" {
+		instanceID = c.Query("instance_id")
+	}
+	if instanceID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "instance ID is required"})
+		return
+	}
+
+	var req AnalyzeScreenRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
+	serial, err := h.deviceManager.GetSerialByInstanceID(c.Request.Context(), instanceID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	screenshot, err := h.adbClient.Screenshot(serial)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	analysis, err := h.aiAgent.AnalyzeScreen(c.Request.Context(), screenshot, req.Query)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": analysis})
+}
+
+// ExecuteNaturalLanguageRequest represents natural language request
+type ExecuteNaturalLanguageRequest struct {
+	Instruction string `json:"instruction" binding:"required"`
 }
 
 // ExecuteNaturalLanguage executes natural language instruction
 func (h *Handler) ExecuteNaturalLanguage(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "execute natural language - coming soon"})
+	instanceID := c.Param("id")
+	if instanceID == "" {
+		instanceID = c.Query("instance_id")
+	}
+	if instanceID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "instance ID is required"})
+		return
+	}
+
+	var req ExecuteNaturalLanguageRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
+	result, err := h.aiAgent.ExecuteNaturalLanguage(c.Request.Context(), instanceID, req.Instruction)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": result})
 }
 
 // App routes
 
 // ListApps lists apps
 func (h *Handler) ListApps(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "data": []interface{}{}})
+	filter := app.AppFilter{}
+	if category := c.Query("category"); category != "" {
+		filter.Category = category
+	}
+	if search := c.Query("search"); search != "" {
+		filter.Search = search
+	}
+	if status := c.Query("status"); status != "" {
+		s := app.AppStatus(status)
+		filter.Status = &s
+	}
+
+	apps, err := h.appManager.ListApps(c.Request.Context(), filter)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": apps})
 }
 
 // RegisterApp registers an app
 func (h *Handler) RegisterApp(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "register app - coming soon"})
+	var a app.App
+	if err := c.ShouldBindJSON(&a); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
+	if err := h.appManager.RegisterApp(c.Request.Context(), &a); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusCreated, gin.H{"code": 0, "data": a})
 }
 
 // GetApp gets an app
 func (h *Handler) GetApp(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "get app - coming soon"})
+	id := c.Param("id")
+	if id == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "app ID is required"})
+		return
+	}
+
+	a, err := h.appManager.GetApp(c.Request.Context(), id)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+	if a == nil {
+		c.JSON(http.StatusNotFound, gin.H{"code": 404, "message": "app not found"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": a})
 }
 
 // UpdateApp updates an app
 func (h *Handler) UpdateApp(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "update app - coming soon"})
+	id := c.Param("id")
+	if id == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "app ID is required"})
+		return
+	}
+
+	var a app.App
+	if err := c.ShouldBindJSON(&a); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+	a.ID = id
+
+	if err := h.appManager.UpdateApp(c.Request.Context(), &a); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": a})
 }
 
 // DeleteApp deletes an app
 func (h *Handler) DeleteApp(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "delete app - coming soon"})
+	id := c.Param("id")
+	if id == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "app ID is required"})
+		return
+	}
+
+	if err := h.appManager.DeleteApp(c.Request.Context(), id); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "app deleted"})
 }
 
 // ListInstalledApps lists installed apps on an instance
 func (h *Handler) ListInstalledApps(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "data": []interface{}{}})
+	instanceID := c.Param("id")
+	if instanceID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "instance ID is required"})
+		return
+	}
+
+	apps, err := h.appManager.GetInstalledApps(c.Request.Context(), instanceID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": apps})
 }
 
 // InstallApp installs an app on an instance
 func (h *Handler) InstallApp(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "install app - coming soon"})
+	instanceID := c.Param("id")
+	if instanceID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "instance ID is required"})
+		return
+	}
+
+	var req struct {
+		AppID string `json:"app_id" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
+	if err := h.appManager.InstallApp(c.Request.Context(), instanceID, req.AppID); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "app installation started"})
 }
 
 // UninstallApp uninstalls an app from an instance
 func (h *Handler) UninstallApp(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "uninstall app - coming soon"})
+	instanceID := c.Param("id")
+	packageName := c.Param("package_name")
+	if instanceID == "" || packageName == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "instance ID and package name are required"})
+		return
+	}
+
+	if err := h.appManager.UninstallApp(c.Request.Context(), instanceID, packageName); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "app uninstalled"})
 }
 
 // LaunchApp launches an app on an instance
 func (h *Handler) LaunchApp(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "launch app - coming soon"})
+	instanceID := c.Param("id")
+	packageName := c.Param("package_name")
+	if instanceID == "" || packageName == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "instance ID and package name are required"})
+		return
+	}
+
+	if err := h.appManager.LaunchApp(c.Request.Context(), instanceID, packageName); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "app launched"})
 }
 
 // StopApp stops an app on an instance
 func (h *Handler) StopApp(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "stop app - coming soon"})
+	instanceID := c.Param("id")
+	packageName := c.Param("package_name")
+	if instanceID == "" || packageName == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": "instance ID and package name are required"})
+		return
+	}
+
+	if err := h.appManager.StopApp(c.Request.Context(), instanceID, packageName); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "message": "app stopped"})
 }
 
 // Helper functions

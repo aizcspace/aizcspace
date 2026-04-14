@@ -31,6 +31,9 @@ type WebRTCService interface {
 
 	// Stats
 	GetStats(sessionID string) (*StreamStats, error)
+
+	// WebSocket
+	HandleWebSocket(sessionID string, ws *websocket.Conn) error
 }
 
 // SDP represents Session Description Protocol

@@ -147,7 +147,7 @@ func NewModule(db *gorm.DB, logger *slog.Logger) *Module {
 	instanceService := service.NewInstanceService(instanceRepo, containerClient, logger)
 
 	// Create handler
-	handler := api.NewHandler(instanceService, deviceManager, streamService, automationEngine, appManager, aiAgent)
+	handler := api.NewHandler(instanceService, deviceManager, streamService, automationEngine, appManager, aiAgent, adbClient)
 
 	return &Module{
 		Handler:          handler,
