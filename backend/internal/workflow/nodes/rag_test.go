@@ -2,6 +2,9 @@ package nodes
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"gaas-platform/backend/internal/workflow/models"
@@ -123,7 +126,37 @@ func TestRAGNodeExecutor_ValidateConfig(t *testing.T) {
 }
 
 func TestRAGNodeExecutor_Execute(t *testing.T) {
-	executor := NewRAGNodeExecutor()
+	// Create a mock RAG server
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		resp := map[string]interface{}{
+			"code": 0,
+			"data": map[string]interface{}{
+				"chunks": []interface{}{
+					map[string]interface{}{
+						"content":      "AI is a field of computer science.",
+						"chunk_id":     "chunk-1",
+						"document_id":  "doc-1",
+						"score":        0.95,
+						"metadata": map[string]interface{}{
+							"page": 1,
+						},
+					},
+					map[string]interface{}{
+						"content":     "Machine learning is a subset of AI.",
+						"chunk_id":    "chunk-2",
+						"document_id": "doc-2",
+						"score":       0.88,
+					},
+				},
+			},
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		json.NewEncoder(w).Encode(resp)
+	}))
+	defer server.Close()
+
+	executor := NewRAGNodeExecutorWithClient(server.URL, server.Client())
 
 	tests := []struct {
 		name        string
@@ -151,11 +184,9 @@ func TestRAGNodeExecutor_Execute(t *testing.T) {
 				if threshold, ok := output["similarity_threshold"].(float64); !ok || threshold != 0.7 {
 					t.Errorf("Expected default similarity_threshold 0.7, got %v", output["similarity_threshold"])
 				}
-				if documents, ok := output["documents"].([]map[string]interface{}); !ok || len(documents) == 0 {
+				documents, ok := output["documents"].([]map[string]interface{})
+				if !ok || len(documents) == 0 {
 					t.Error("Expected documents in output")
-				}
-				if note, ok := output["note"].(string); !ok || note == "" {
-					t.Error("Expected note in output")
 				}
 			},
 			expectError: false,
@@ -285,7 +316,27 @@ func TestRAGNodeExecutor_Execute(t *testing.T) {
 }
 
 func TestRAGNodeExecutor_Execute_DocumentStructure(t *testing.T) {
-	executor := NewRAGNodeExecutor()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		resp := map[string]interface{}{
+			"code": 0,
+			"data": map[string]interface{}{
+				"chunks": []interface{}{
+					map[string]interface{}{
+						"content":     "AI is a field of computer science.",
+						"chunk_id":    "chunk-1",
+						"document_id": "doc-1",
+						"score":       0.95,
+					},
+				},
+			},
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		json.NewEncoder(w).Encode(resp)
+	}))
+	defer server.Close()
+
+	executor := NewRAGNodeExecutorWithClient(server.URL, server.Client())
 
 	config := map[string]interface{}{
 		"query": "What is AI?",
@@ -307,28 +358,19 @@ func TestRAGNodeExecutor_Execute_DocumentStructure(t *testing.T) {
 		t.Fatal("Expected documents in output")
 	}
 
-	// Check document structure
+	// Check document structure (matching production code fields)
 	doc := documents[0]
 	if _, ok := doc["content"]; !ok {
 		t.Error("Expected document to have 'content' field")
 	}
-	if _, ok := doc["source"]; !ok {
-		t.Error("Expected document to have 'source' field")
+	if _, ok := doc["chunk_id"]; !ok {
+		t.Error("Expected document to have 'chunk_id' field")
 	}
 	if _, ok := doc["score"]; !ok {
 		t.Error("Expected document to have 'score' field")
 	}
-	if _, ok := doc["metadata"]; !ok {
-		t.Error("Expected document to have 'metadata' field")
-	}
-
-	// Check metadata structure
-	metadata, ok := doc["metadata"].(map[string]interface{})
-	if !ok {
-		t.Error("Expected document metadata to be a map")
-	}
-	if _, ok := metadata["page"]; !ok {
-		t.Error("Expected metadata to have 'page' field")
+	if _, ok := doc["document_id"]; !ok {
+		t.Error("Expected document to have 'document_id' field")
 	}
 }
 

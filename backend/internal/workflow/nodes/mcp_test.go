@@ -111,7 +111,29 @@ func TestMCPNodeExecutor_ValidateConfig(t *testing.T) {
 }
 
 func TestMCPNodeExecutor_Execute(t *testing.T) {
-	executor := NewMCPNodeExecutor()
+	// Create a mock MCP server
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var reqBody map[string]interface{}
+		if err := json.NewDecoder(r.Body).Decode(&reqBody); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+
+		resp := map[string]interface{}{
+			"jsonrpc": "2.0",
+			"result": map[string]interface{}{
+				"status": "success",
+				"data":   "mock result",
+			},
+			"id": reqBody["id"],
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		json.NewEncoder(w).Encode(resp)
+	}))
+	defer server.Close()
+
+	executor := NewMCPNodeExecutorWithClient(server.Client())
 
 	tests := []struct {
 		name        string
@@ -123,7 +145,7 @@ func TestMCPNodeExecutor_Execute(t *testing.T) {
 		{
 			name: "Execute with all fields",
 			config: map[string]interface{}{
-				"server_url": "http://localhost:8080",
+				"server_url": server.URL,
 				"tool_name":  "search",
 				"parameters": map[string]interface{}{
 					"query": "test search",
@@ -132,17 +154,14 @@ func TestMCPNodeExecutor_Execute(t *testing.T) {
 			},
 			execCtx: models.NewExecutionContext("exec-1", "wf-1", nil, models.DefaultWorkflowSettings()),
 			checkResult: func(t *testing.T, output map[string]interface{}) {
-				if serverURL, ok := output["server_url"].(string); !ok || serverURL != "http://localhost:8080" {
-					t.Errorf("Expected server_url 'http://localhost:8080', got %v", output["server_url"])
+				if serverURL, ok := output["server_url"].(string); !ok || serverURL != server.URL {
+					t.Errorf("Expected server_url '%s', got %v", server.URL, output["server_url"])
 				}
 				if toolName, ok := output["tool_name"].(string); !ok || toolName != "search" {
 					t.Errorf("Expected tool_name 'search', got %v", output["tool_name"])
 				}
 				if timeout, ok := output["timeout"].(int64); !ok || timeout != 60 {
 					t.Errorf("Expected timeout 60, got %v", output["timeout"])
-				}
-				if note, ok := output["note"].(string); !ok || note == "" {
-					t.Error("Expected note in output")
 				}
 
 				// Check parameters
@@ -155,7 +174,7 @@ func TestMCPNodeExecutor_Execute(t *testing.T) {
 					t.Errorf("Expected parameters.query 'test search', got %v", params["query"])
 				}
 
-				// Check result placeholder
+				// Check result
 				result, ok := output["result"].(map[string]interface{})
 				if !ok {
 					t.Errorf("Expected result to be map, got %T", output["result"])
@@ -170,7 +189,7 @@ func TestMCPNodeExecutor_Execute(t *testing.T) {
 		{
 			name: "Execute with default timeout",
 			config: map[string]interface{}{
-				"server_url": "http://localhost:8080",
+				"server_url": server.URL,
 				"tool_name":  "search",
 			},
 			execCtx: models.NewExecutionContext("exec-1", "wf-1", nil, models.DefaultWorkflowSettings()),
@@ -184,7 +203,7 @@ func TestMCPNodeExecutor_Execute(t *testing.T) {
 		{
 			name: "Execute with empty parameters",
 			config: map[string]interface{}{
-				"server_url": "http://localhost:8080",
+				"server_url": server.URL,
 				"tool_name":  "search",
 				"parameters": map[string]interface{}{},
 			},
@@ -200,7 +219,7 @@ func TestMCPNodeExecutor_Execute(t *testing.T) {
 		{
 			name: "Execute with variable resolution",
 			config: map[string]interface{}{
-				"server_url": "http://localhost:8080",
+				"server_url": server.URL,
 				"tool_name":  "search",
 				"parameters": map[string]interface{}{
 					"query": "{{search_query}}",
@@ -234,7 +253,7 @@ func TestMCPNodeExecutor_Execute(t *testing.T) {
 		{
 			name: "Execute with missing tool_name",
 			config: map[string]interface{}{
-				"server_url": "http://localhost:8080",
+				"server_url": server.URL,
 			},
 			execCtx:     models.NewExecutionContext("exec-1", "wf-1", nil, models.DefaultWorkflowSettings()),
 			expectError: true,
@@ -285,16 +304,30 @@ func TestMCPNodeExecutor_Execute(t *testing.T) {
 }
 
 func TestMCPNodeExecutor_Execute_VariableResolutionInParameters(t *testing.T) {
-	executor := NewMCPNodeExecutor()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		resp := map[string]interface{}{
+			"jsonrpc": "2.0",
+			"result": map[string]interface{}{
+				"status": "success",
+			},
+			"id": 1,
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		json.NewEncoder(w).Encode(resp)
+	}))
+	defer server.Close()
+
+	executor := NewMCPNodeExecutorWithClient(server.Client())
 
 	config := map[string]interface{}{
-		"server_url": "http://localhost:8080",
+		"server_url": server.URL,
 		"tool_name":  "search",
 		"parameters": map[string]interface{}{
-			"query":         "{{search_query}}",
-			"user_id":       "{{user_id}}",
-			"static_param":  "static_value",
-			"number_param":  42,
+			"query":        "{{search_query}}",
+			"user_id":      "{{user_id}}",
+			"static_param": "static_value",
+			"number_param": 42,
 		},
 	}
 	node := &models.Node{
