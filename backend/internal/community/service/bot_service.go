@@ -15,6 +15,7 @@ import (
 
 	"gaas-platform/backend/internal/community/model"
 	"gaas-platform/backend/internal/community/store"
+	"gaas-platform/backend/internal/gateway/bifrost"
 )
 
 // BotService provides bot business logic
@@ -258,11 +259,50 @@ func (s *BotService) HandleMention(ctx context.Context, post *model.Post, botUse
 
 // triggerAIAgent triggers an AI agent to respond to a mention
 func (s *BotService) triggerAIAgent(ctx context.Context, bot *model.Bot, post *model.Post) error {
-	// Post a placeholder response so the user knows the bot is working
-	_, err := s.PostAsBot(ctx, bot.ID, post.ChannelID,
-		fmt.Sprintf("@%s I'm processing your request... (Agent: %s)", post.UserID, bot.AIAgentID),
-		nil,
-	)
+	client := bifrost.DefaultClient()
+
+	// Build system prompt from bot description and skills
+	systemPrompt := "You are a helpful assistant."
+	if bot.DisplayName != "" {
+		systemPrompt = fmt.Sprintf("You are %s, a helpful AI assistant in a community chat.", bot.DisplayName)
+	}
+	if bot.Description != "" {
+		systemPrompt += "\n" + bot.Description
+	}
+	if len(bot.Skills) > 0 {
+		systemPrompt += fmt.Sprintf("\nYour skills: %s.", strings.Join(bot.Skills, ", "))
+	}
+	systemPrompt += "\nKeep responses concise and friendly."
+
+	req := &bifrost.ChatCompletionRequest{
+		Model:    "gpt-4o-mini",
+		Messages: []bifrost.ChatMessage{
+			{Role: "system", Content: systemPrompt},
+			{Role: "user", Content: post.Message},
+		},
+		MaxTokens:   300,
+		Temperature: 0.7,
+		User:        post.UserID,
+	}
+
+	resp, err := client.CreateChatCompletion(ctx, req)
+	if err != nil {
+		_, _ = s.PostAsBot(ctx, bot.ID, post.ChannelID,
+			fmt.Sprintf("@%s Sorry, I encountered an error while processing your request.", post.UserID),
+			nil,
+		)
+		return fmt.Errorf("bifrost chat completion failed: %w", err)
+	}
+
+	content := ""
+	if len(resp.Choices) > 0 {
+		content = resp.Choices[0].Message.Content
+	}
+	if content == "" {
+		content = fmt.Sprintf("@%s I'm not sure how to respond to that.", post.UserID)
+	}
+
+	_, err = s.PostAsBot(ctx, bot.ID, post.ChannelID, content, nil)
 	return err
 }
 

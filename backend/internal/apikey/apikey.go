@@ -165,6 +165,24 @@ func (s *Service) RevokeAPIKey(ctx context.Context, id string) error {
 	return s.repo.Update(ctx, key)
 }
 
+// UpdateAPIKey updates an API key
+func (s *Service) UpdateAPIKey(ctx context.Context, id string, name string) (*APIKey, error) {
+	key, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	if name != "" {
+		key.Name = name
+	}
+	key.UpdatedAt = time.Now()
+
+	if err := s.repo.Update(ctx, key); err != nil {
+		return nil, err
+	}
+	return key, nil
+}
+
 // DeleteAPIKey deletes an API key
 func (s *Service) DeleteAPIKey(ctx context.Context, id string) error {
 	return s.repo.Delete(ctx, id)
@@ -326,16 +344,11 @@ func (h *Handler) UpdateAPIKey(c *gin.Context) {
 		return
 	}
 
-	apiKey, err := h.service.GetAPIKey(c.Request.Context(), id)
+	apiKey, err := h.service.UpdateAPIKey(c.Request.Context(), id, req.Name)
 	if err != nil {
 		c.JSON(500, gin.H{"code": 500, "message": err.Error()})
 		return
 	}
-
-	if req.Name != "" {
-		apiKey.Name = req.Name
-	}
-	apiKey.UpdatedAt = time.Now()
 
 	c.JSON(200, gin.H{"code": 0, "data": apiKey})
 }

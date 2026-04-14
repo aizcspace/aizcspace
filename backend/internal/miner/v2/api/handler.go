@@ -467,14 +467,42 @@ func (h *Handler) AddOAuthAccount(c *gin.Context) {
 
 	minerID := c.GetString("miner_id")
 
-	// For now, return a placeholder response indicating OAuth flow initiation
+	sessionID := generateID()
+	var authURL string
+	switch req.Provider {
+	case "openai":
+		authURL = fmt.Sprintf("https://platform.openai.com/auth?state=%s", sessionID)
+	case "claude", "anthropic":
+		authURL = fmt.Sprintf("https://console.anthropic.com/oauth?state=%s", sessionID)
+	case "gemini", "google":
+		authURL = fmt.Sprintf("https://accounts.google.com/o/oauth2/auth?state=%s", sessionID)
+	default:
+		c.JSON(http.StatusBadRequest, gin.H{"error": "unsupported provider: " + req.Provider})
+		return
+	}
+
+	expiresIn := 600
+	session := &OAuthSessionStore{
+		SessionID: sessionID,
+		AuthURL:   authURL,
+		Provider:  req.Provider,
+		Status:    "pending",
+		ExpiresAt: time.Now().Add(time.Duration(expiresIn) * time.Second),
+	}
+
+	h.oauthMu.Lock()
+	h.oauthSessions[sessionID] = session
+	h.oauthMu.Unlock()
+
 	c.JSON(http.StatusCreated, gin.H{
 		"message":       "OAuth account registration initiated",
 		"miner_id":      minerID,
 		"provider":      req.Provider,
-		"auth_url":      "/api/v1/miner/accounts/oauth/" + req.Provider + "/auth",
+		"auth_url":      authURL,
 		"account_type":  req.AccountType,
+		"session_id":    sessionID,
 		"status":        "pending_oauth",
+		"expires_in":    expiresIn,
 	})
 }
 

@@ -9,13 +9,22 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"gaas-platform/backend/internal/apikey"
 	"gaas-platform/backend/internal/user/service"
 	workspacetypes "gaas-platform/backend/internal/workspace/types"
 )
 
 // V2Handler provides HTTP handlers for user v2 API operations
 type V2Handler struct {
-	userService UserServiceV2
+	userService    UserServiceV2
+	apiKeyService  APIKeyService
+}
+
+// APIKeyService defines the interface for API key operations
+type APIKeyService interface {
+	GetUserAPIKeys(ctx context.Context, userID string) ([]*apikey.APIKey, error)
+	CreateAPIKey(ctx context.Context, userID, name string, scopes []string, rateLimit int, expiresAt *time.Time) (*apikey.APIKey, string, error)
+	DeleteAPIKey(ctx context.Context, id string) error
 }
 
 // UserServiceV2 defines the interface for user v2 operations
@@ -55,9 +64,10 @@ type UserServiceV2 interface {
 }
 
 // NewV2Handler creates a new user v2 handler
-func NewV2Handler(userService UserServiceV2) *V2Handler {
+func NewV2Handler(userService UserServiceV2, apiKeyService APIKeyService) *V2Handler {
 	return &V2Handler{
-		userService: userService,
+		userService:   userService,
+		apiKeyService: apiKeyService,
 	}
 }
 
@@ -1022,7 +1032,13 @@ func (h *V2Handler) GetAPIKeys(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"items": []interface{}{}, "total": 0})
+
+	keys, err := h.apiKeyService.GetUserAPIKeys(c.Request.Context(), userID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": keys, "total": len(keys)})
 }
 
 func (h *V2Handler) CreateAPIKey(c *gin.Context) {
@@ -1031,13 +1047,37 @@ func (h *V2Handler) CreateAPIKey(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
-	c.JSON(http.StatusCreated, gin.H{"id": "key_" + strconv.FormatInt(time.Now().UnixNano(), 10), "key": "ak_stub_key"})
+
+	var req apikey.CreateAPIKeyRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	apiKey, key, err := h.apiKeyService.CreateAPIKey(c.Request.Context(), userID, req.Name, req.Scopes, req.RateLimit, req.ExpiresAt)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusCreated, gin.H{"id": apiKey.ID, "key": key, "name": apiKey.Name, "created_at": apiKey.CreatedAt})
 }
 
 func (h *V2Handler) DeleteAPIKey(c *gin.Context) {
 	userID := getUserIDFromContext(c)
 	if userID == "" {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+
+	id := c.Param("id")
+	if id == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "key id required"})
+		return
+	}
+
+	if err := h.apiKeyService.DeleteAPIKey(c.Request.Context(), id); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
