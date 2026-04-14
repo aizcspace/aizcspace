@@ -380,8 +380,16 @@ func (h *Handler) CreateSnapshot(c *gin.Context) {
 
 // ListSnapshots lists VM snapshots
 func (h *Handler) ListSnapshots(c *gin.Context) {
-	// TODO: Implement list snapshots
-	c.JSON(http.StatusOK, gin.H{"code": 0, "data": []interface{}{}})
+	vmID := c.Param("id")
+
+	snapshots, err := h.service.Snapshot.ListSnapshots(c.Request.Context(), vmID)
+	if err != nil {
+		h.logger.Error("failed to list snapshots", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"code": 0, "data": snapshots})
 }
 
 // RestoreSnapshot restores a VM from snapshot
@@ -482,15 +490,31 @@ func (h *Handler) GetVNC(c *gin.Context) {
 
 // GetVMMetrics gets VM metrics
 func (h *Handler) GetVMMetrics(c *gin.Context) {
-	// TODO: Implement metrics
+	vmID := c.Param("id")
+
+	metrics, err := h.service.VM.GetVMMetrics(c.Request.Context(), vmID)
+	if err != nil {
+		h.logger.Error("failed to get VM metrics", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"code": 0,
 		"data": gin.H{
-			"cpu_usage":     0.5,
-			"memory_usage":  0.6,
-			"disk_usage":    0.3,
-			"network_in":    1024,
-			"network_out":   2048,
+			"cpu_usage":        metrics.CPUUsage / 100.0,
+			"cpu_time":         metrics.CPUTime,
+			"memory_usage":     metrics.MemoryUsage / 100.0,
+			"memory_used":      metrics.MemoryUsed,
+			"memory_total":     metrics.MemoryTotal,
+			"disk_read_bytes":  metrics.DiskReadBytes,
+			"disk_write_bytes": metrics.DiskWriteBytes,
+			"disk_read_iops":   metrics.DiskReadIOPS,
+			"disk_write_iops":  metrics.DiskWriteIOPS,
+			"network_in":       metrics.NetworkRxBytes,
+			"network_out":      metrics.NetworkTxBytes,
+			"network_in_packets":  metrics.NetworkRxPackets,
+			"network_out_packets": metrics.NetworkTxPackets,
 		},
 	})
 }
@@ -573,15 +597,21 @@ func (h *Handler) DeleteImage(c *gin.Context) {
 
 // GetStats gets harvester statistics
 func (h *Handler) GetStats(c *gin.Context) {
-	// TODO: Implement stats
+	stats, err := h.service.VM.GetStats(c.Request.Context())
+	if err != nil {
+		h.logger.Error("failed to get stats", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"code": 0,
 		"data": gin.H{
-			"total_vms":     0,
-			"running_vms":   0,
-			"stopped_vms":   0,
-			"total_volumes": 0,
-			"total_images":  0,
+			"total_vms":     stats.TotalVMs,
+			"running_vms":   stats.RunningVMs,
+			"stopped_vms":   stats.StoppedVMs,
+			"total_volumes": stats.TotalVolumes,
+			"total_images":  stats.TotalImages,
 		},
 	})
 }

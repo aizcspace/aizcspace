@@ -5,19 +5,27 @@ import (
 	"net/http"
 	"strconv"
 
-	"gaas-platform/backend/internal/projects/service"
+	"gaas-platform/backend/internal/billing/service"
+	projectService "gaas-platform/backend/internal/projects/service"
+	"gaas-platform/backend/internal/token/service"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
 
 // Handler provides HTTP handlers for project operations
 type Handler struct {
-	service *service.Service
+	service        *projectService.Service
+	billingService billingService.BillingService
+	tokenService   tokenService.TokenService
 }
 
 // NewHandler creates a new project handler
-func NewHandler(service *service.Service) *Handler {
-	return &Handler{service: service}
+func NewHandler(service *projectService.Service, billingService billingService.BillingService, tokenService tokenService.TokenService) *Handler {
+	return &Handler{
+		service:        service,
+		billingService: billingService,
+		tokenService:   tokenService,
+	}
 }
 
 // RegisterRoutes registers project routes
@@ -65,7 +73,7 @@ func (h *Handler) CreateProject(c *gin.Context) {
 		return
 	}
 
-	project, err := h.service.CreateProject(c.Request.Context(), &service.CreateProjectRequest{
+	project, err := h.service.CreateProject(c.Request.Context(), &projectService.CreateProjectRequest{
 		Name:            req.Name,
 		Description:     req.Description,
 		Category:        req.Category,
@@ -116,7 +124,7 @@ func (h *Handler) ListProjects(c *gin.Context) {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "20"))
 
-	resp, err := h.service.ListProjects(c.Request.Context(), &service.ListProjectsRequest{
+	resp, err := h.service.ListProjects(c.Request.Context(), &projectService.ListProjectsRequest{
 		OwnerID: ownerID.(string),
 		Page:    page,
 		Limit:   limit,
@@ -144,7 +152,7 @@ func (h *Handler) UpdateProject(c *gin.Context) {
 		return
 	}
 
-	project, err := h.service.UpdateProject(c.Request.Context(), id, &service.UpdateProjectRequest{
+	project, err := h.service.UpdateProject(c.Request.Context(), id, &projectService.UpdateProjectRequest{
 		Name:            req.Name,
 		Description:     req.Description,
 		Category:        req.Category,
@@ -222,7 +230,7 @@ func (h *Handler) AddMember(c *gin.Context) {
 		return
 	}
 
-	member, err := h.service.AddMember(c.Request.Context(), &service.AddMemberRequest{
+	member, err := h.service.AddMember(c.Request.Context(), &projectService.AddMemberRequest{
 		ProjectID:  id,
 		KeycloakID: req.KeycloakID,
 		Role:       req.Role,
@@ -288,12 +296,29 @@ func (h *Handler) GetProjectBalance(c *gin.Context) {
 		return
 	}
 
-	// TODO: Integrate with billing service to get real balance
-	// For now, return mock data
+	currency := c.DefaultQuery("currency", "AIZC")
+
+	wallet, err := h.billingService.GetWallet(c.Request.Context(), project.OwnerID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	var balance float64
+	switch currency {
+	case "AIZC":
+		balance = wallet.AIZCBalance
+	case "AIT":
+		balance = wallet.AITBalance
+	default:
+		balance = wallet.AIZCBalance
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"project_id": id.String(),
-		"balance":    "1000.00",
-		"currency":   "AIZC",
+		"owner_id":   project.OwnerID,
+		"balance":    strconv.FormatFloat(balance, 'f', 2, 64),
+		"currency":   currency,
 	})
 }
 
@@ -315,15 +340,48 @@ func (h *Handler) GetStakingStatus(c *gin.Context) {
 		return
 	}
 
-	// TODO: Integrate with token/staking service to get real staking status
-	// For now, return mock data
+	stakings, total, err := h.tokenService.ListStakings(c.Request.Context(), project.OwnerID, 1, 100)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	var totalStaked, pendingRewards, claimedRewards float64
+	var activeStakes int
+	var avgAPY float64
+	var lockPeriodDays int
+
+	for _, s := range stakings {
+		totalStaked += s.Amount
+		pendingRewards += s.Reward
+		avgAPY += s.APY
+		if s.Status == "active" {
+			activeStakes++
+		}
+		if lockPeriodDays == 0 || s.Period < lockPeriodDays {
+			lockPeriodDays = s.Period
+		}
+	}
+
+	if len(stakings) > 0 {
+		avgAPY = avgAPY / float64(len(stakings))
+	}
+
+	status := "inactive"
+	if activeStakes > 0 {
+		status = "active"
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"project_id":       id.String(),
-		"status":           "active",
-		"staked_amount":    "5000.00",
-		"pending_rewards":  "125.50",
-		"claimed_rewards":  "450.00",
-		"apy":              12.5,
-		"lock_period_days": 30,
+		"owner_id":         project.OwnerID,
+		"status":           status,
+		"staked_amount":    strconv.FormatFloat(totalStaked, 'f', 2, 64),
+		"pending_rewards":  strconv.FormatFloat(pendingRewards, 'f', 2, 64),
+		"claimed_rewards":  strconv.FormatFloat(claimedRewards, 'f', 2, 64),
+		"apy":              avgAPY * 100, // percentage
+		"lock_period_days": lockPeriodDays,
+		"total_stakes":     total,
+		"active_stakes":    activeStakes,
 	})
 }

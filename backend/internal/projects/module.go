@@ -2,10 +2,16 @@
 package projects
 
 import (
+	"gaas-platform/backend/internal/billing/repository"
+	billingService "gaas-platform/backend/internal/billing/service"
+	billingTypes "gaas-platform/backend/internal/billing/types"
 	"gaas-platform/backend/internal/projects/api"
 	"gaas-platform/backend/internal/projects/domain"
-	"gaas-platform/backend/internal/projects/repository"
-	"gaas-platform/backend/internal/projects/service"
+	projectRepo "gaas-platform/backend/internal/projects/repository"
+	projectService "gaas-platform/backend/internal/projects/service"
+	tokenRepo "gaas-platform/backend/internal/token/repository"
+	tokenService "gaas-platform/backend/internal/token/service"
+	tokenTypes "gaas-platform/backend/internal/token/types"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -25,13 +31,33 @@ func NewModule(db *gorm.DB) *Module {
 	)
 
 	// Create repository
-	projectRepo := repository.NewGormRepository(db)
+	projectRepo := projectRepo.NewGormRepository(db)
 
 	// Create service
-	projectService := service.NewService(projectRepo)
+	projectService := projectService.NewService(projectRepo)
+
+	// Create billing repository and service for integration
+	billingRepo := repository.NewGormBillingRepository(db)
+	billingSvc := billingService.NewBillingService(billingRepo, nil)
+
+	// Create token repository and service for integration
+	tokenRepo := tokenRepo.NewGormTokenRepository(db)
+	tokenSvc := tokenService.NewTokenService(tokenRepo, nil)
+
+	// Auto-migrate billing and token tables (idempotent)
+	db.AutoMigrate(
+		&billingTypes.Charge{},
+		&billingTypes.Wallet{},
+		&billingTypes.Transaction{},
+		&billingTypes.PricingTier{},
+		&billingTypes.UsageRecord{},
+		&tokenTypes.Balance{},
+		&tokenTypes.Transaction{},
+		&tokenTypes.Staking{},
+	)
 
 	// Create handler
-	handler := api.NewHandler(projectService)
+	handler := api.NewHandler(projectService, billingSvc, tokenSvc)
 
 	return &Module{
 		Handler: handler,

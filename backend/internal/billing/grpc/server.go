@@ -10,20 +10,27 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	billingpb "gaas-platform/backend/api/proto/billingpb"
+	"gaas-platform/backend/internal/billing/service"
+	"gaas-platform/backend/internal/billing/types"
 )
 
 // Server implements the billing gRPC service
 type Server struct {
 	billingpb.UnimplementedBillingServiceServer
-	logger    *slog.Logger
-	startTime time.Time
+	logger          *slog.Logger
+	startTime       time.Time
+	billingService  service.BillingService
 }
 
 // NewServer creates a new billing gRPC server
-func NewServer(logger *slog.Logger) *Server {
+func NewServer(logger *slog.Logger, billingService service.BillingService) *Server {
+	if logger == nil {
+		logger = slog.Default()
+	}
 	return &Server{
-		logger:    logger,
-		startTime: time.Now(),
+		logger:         logger,
+		startTime:      time.Now(),
+		billingService: billingService,
 	}
 }
 
@@ -49,12 +56,37 @@ func (s *Server) GetStatus(ctx context.Context, req *emptypb.Empty) (*billingpb.
 func (s *Server) GetBalance(ctx context.Context, req *billingpb.GetBalanceRequest) (*billingpb.BalanceResponse, error) {
 	s.logger.Info("GetBalance called", "user_id", req.UserId, "currency", req.Currency)
 
-	// TODO: Implement actual balance retrieval from service
+	wallet, err := s.billingService.GetWallet(ctx, req.UserId)
+	if err != nil {
+		s.logger.Error("failed to get wallet", "error", err)
+		return &billingpb.BalanceResponse{
+			UserId:    req.UserId,
+			Currency:  req.Currency,
+			Balance:   0,
+			UpdatedAt: timestamppb.Now(),
+		}, nil
+	}
+
+	currency := req.Currency
+	if currency == "" {
+		currency = "AIZC"
+	}
+
+	var balance float64
+	switch currency {
+	case "AIZC":
+		balance = wallet.AIZCBalance
+	case "AIT":
+		balance = wallet.AITBalance
+	default:
+		balance = wallet.AIZCBalance
+	}
+
 	return &billingpb.BalanceResponse{
 		UserId:    req.UserId,
-		Currency:  req.Currency,
-		Balance:   0,
-		UpdatedAt: timestamppb.Now(),
+		Currency:  currency,
+		Balance:   balance,
+		UpdatedAt: timestamppb.New(wallet.UpdatedAt),
 	}, nil
 }
 
@@ -62,14 +94,51 @@ func (s *Server) GetBalance(ctx context.Context, req *billingpb.GetBalanceReques
 func (s *Server) CreateTransaction(ctx context.Context, req *billingpb.CreateTransactionRequest) (*billingpb.TransactionResponse, error) {
 	s.logger.Info("CreateTransaction called", "user_id", req.UserId, "type", req.Type, "amount", req.Amount)
 
-	// TODO: Implement actual transaction creation from service
+	// Map string type to TxType
+	var txType types.TxType
+	switch req.Type {
+	case "deposit":
+		txType = types.TxTypeDeposit
+	case "withdraw":
+		txType = types.TxTypeWithdraw
+	case "charge":
+		txType = types.TxTypeCharge
+	case "refund":
+		txType = types.TxTypeRefund
+	case "reward":
+		txType = types.TxTypeReward
+	case "transfer":
+		txType = types.TxTypeTransfer
+	default:
+		txType = types.TxTypeDeposit
+	}
+
+	tx, err := s.billingService.CreateTransaction(ctx, &service.CreateTransactionRequest{
+		UserID:      req.UserId,
+		Type:        txType,
+		Amount:      req.Amount,
+		Currency:    req.Currency,
+		Description: req.Description,
+	})
+	if err != nil {
+		s.logger.Error("failed to create transaction", "error", err)
+		return &billingpb.TransactionResponse{
+			Id:        "",
+			UserId:    req.UserId,
+			Type:      req.Type,
+			Amount:    req.Amount,
+			Status:    "failed",
+			CreatedAt: timestamppb.Now(),
+		}, nil
+	}
+
 	return &billingpb.TransactionResponse{
-		Id:        "txn_" + time.Now().Format("20060102150405"),
-		UserId:    req.UserId,
+		Id:        tx.ID,
+		UserId:    tx.UserID,
 		Type:      req.Type,
-		Amount:    req.Amount,
-		Status:    "pending",
-		CreatedAt: timestamppb.Now(),
+		Amount:    tx.Amount,
+		Status:    "completed",
+		CreatedAt: timestamppb.New(tx.CreatedAt),
 	}, nil
 }
 

@@ -361,6 +361,48 @@ func (s *VMService) ListVMsByStatus(ctx context.Context, status types.VMStatus, 
 	return s.repo.ListByStatus(ctx, status, offset, limit)
 }
 
+// HarvesterStats represents harvester resource statistics
+type HarvesterStats struct {
+	TotalVMs     int64 `json:"total_vms"`
+	RunningVMs   int64 `json:"running_vms"`
+	StoppedVMs   int64 `json:"stopped_vms"`
+	TotalVolumes int64 `json:"total_volumes"`
+	TotalImages  int64 `json:"total_images"`
+}
+
+// GetStats gets harvester statistics
+func (s *VMService) GetStats(ctx context.Context) (*HarvesterStats, error) {
+	s.logger.Info("getting harvester stats")
+
+	_, totalVMs, err := s.repo.List(ctx, 0, 1)
+	if err != nil {
+		return nil, fmt.Errorf("failed to count VMs: %w", err)
+	}
+
+	_, runningVMs, err := s.repo.ListByStatus(ctx, types.VMStatusRunning, 0, 1)
+	if err != nil {
+		return nil, fmt.Errorf("failed to count running VMs: %w", err)
+	}
+
+	_, stoppedVMs, err := s.repo.ListByStatus(ctx, types.VMStatusStopped, 0, 1)
+	if err != nil {
+		return nil, fmt.Errorf("failed to count stopped VMs: %w", err)
+	}
+
+	_, totalVolumes, err := s.volumeRepo.List(ctx, 0, 1)
+	if err != nil {
+		return nil, fmt.Errorf("failed to count volumes: %w", err)
+	}
+
+	return &HarvesterStats{
+		TotalVMs:     totalVMs,
+		RunningVMs:   runningVMs,
+		StoppedVMs:   stoppedVMs,
+		TotalVolumes: totalVolumes,
+		TotalImages:  0, // Not wired yet
+	}, nil
+}
+
 // UpdateVM updates VM configuration
 func (s *VMService) UpdateVM(ctx context.Context, vmID string, updates map[string]interface{}) error {
 	s.logger.Info("updating VM", "id", vmID)

@@ -35,6 +35,9 @@ type BillingService interface {
 
 	// Usage tracking
 	RecordUsage(ctx context.Context, req *RecordUsageRequest) error
+
+	// Transaction creation
+	CreateTransaction(ctx context.Context, req *CreateTransactionRequest) (*types.Transaction, error)
 }
 
 // CreateChargeRequest represents create charge request
@@ -56,6 +59,17 @@ type RecordUsageRequest struct {
 	ResourceID   string  `json:"resource_id"`
 	Amount       float64 `json:"amount" binding:"required"`
 	Unit         string  `json:"unit"`
+}
+
+// CreateTransactionRequest represents create transaction request
+type CreateTransactionRequest struct {
+	UserID      string                 `json:"user_id" binding:"required"`
+	Type        types.TxType           `json:"type" binding:"required"`
+	Amount      float64                `json:"amount" binding:"required"`
+	Currency    string                 `json:"currency"`
+	Description string                 `json:"description"`
+	ReferenceID string                 `json:"reference_id"`
+	Metadata    map[string]interface{} `json:"metadata"`
 }
 
 // billingService implements BillingService
@@ -363,4 +377,87 @@ func (s *billingService) RecordUsage(ctx context.Context, req *RecordUsageReques
 	}
 
 	return nil
+}
+
+// CreateTransaction creates a new transaction and updates wallet balance
+func (s *billingService) CreateTransaction(ctx context.Context, req *CreateTransactionRequest) (*types.Transaction, error) {
+	wallet, err := s.GetWallet(ctx, req.UserID)
+	if err != nil {
+		return nil, err
+	}
+
+	currency := req.Currency
+	if currency == "" {
+		currency = "AIZC"
+	}
+
+	// Calculate balance change based on transaction type
+	var balanceChange float64
+	switch req.Type {
+	case types.TxTypeDeposit, types.TxTypeReward:
+		balanceChange = req.Amount
+	case types.TxTypeWithdraw, types.TxTypeCharge, types.TxTypeTransfer:
+		balanceChange = -req.Amount
+	case types.TxTypeRefund:
+		balanceChange = req.Amount
+	default:
+		balanceChange = req.Amount
+	}
+
+	// Check sufficient balance for outgoing transactions
+	if balanceChange < 0 {
+		var balance float64
+		switch currency {
+		case "AIZC":
+			balance = wallet.AIZCBalance
+		case "AIT":
+			balance = wallet.AITBalance
+		}
+		if balance < -balanceChange {
+			return nil, errors.New("insufficient balance")
+		}
+	}
+
+	// Update wallet balance
+	if err := s.repo.UpdateBalance(ctx, req.UserID, balanceChange, currency); err != nil {
+		return nil, fmt.Errorf("failed to update balance: %w", err)
+	}
+
+	// Calculate new balance for transaction record
+	var newBalance float64
+	switch currency {
+	case "AIZC":
+		newBalance = wallet.AIZCBalance + balanceChange
+	case "AIT":
+		newBalance = wallet.AITBalance + balanceChange
+	}
+
+	// Create transaction
+	tx := &types.Transaction{
+		ID:          uuid.New().String(),
+		WalletID:    wallet.ID,
+		UserID:      req.UserID,
+		Type:        req.Type,
+		Amount:      balanceChange,
+		Currency:    currency,
+		Balance:     newBalance,
+		Description: req.Description,
+		ReferenceID: req.ReferenceID,
+		Metadata:    types.JSONB(req.Metadata),
+		CreatedAt:   time.Now(),
+	}
+
+	if err := s.repo.CreateTransaction(ctx, tx); err != nil {
+		return nil, fmt.Errorf("failed to create transaction: %w", err)
+	}
+
+	s.logger.Info("transaction created",
+		"tx_id", tx.ID,
+		"user_id", req.UserID,
+		"type", req.Type,
+		"amount", req.Amount,
+		"currency", currency,
+	)
+
+	return tx, nil
 }
