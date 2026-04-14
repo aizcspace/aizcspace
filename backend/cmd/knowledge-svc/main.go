@@ -88,6 +88,9 @@ func main() {
 	// Initialize vector store (using Weaviate in production, memory for dev)
 	vectorStore := knowledgerepo.NewMemoryVectorStore()
 
+	// Initialize embedding service
+	embeddingService := knowledgeservice.NewSimpleEmbeddingService()
+
 	// Initialize knowledge service
 	knowledgeSvc := knowledgeservice.NewKnowledgeService(
 		kbRepo,
@@ -95,6 +98,7 @@ func main() {
 		chunkRepo,
 		fileStore,
 		vectorStore,
+		embeddingService,
 	)
 
 	// Create gRPC server

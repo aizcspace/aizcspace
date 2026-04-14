@@ -368,6 +368,11 @@ func (m *Manager) GetKey(ctx context.Context, keyHash string) (*VirtualKey, erro
 	return m.store.Get(ctx, keyHash)
 }
 
+// GetKeyByPrefix retrieves key information by prefix
+func (m *Manager) GetKeyByPrefix(ctx context.Context, prefix string) (*VirtualKey, error) {
+	return m.store.GetByPrefix(ctx, prefix)
+}
+
 // ListKeys lists all keys for a user
 func (m *Manager) ListKeys(ctx context.Context, userID string) ([]*VirtualKey, error) {
 	return m.store.List(ctx, userID)

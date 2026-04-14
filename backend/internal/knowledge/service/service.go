@@ -88,11 +88,12 @@ type SearchResultItem struct {
 
 // knowledgeService implements KnowledgeService
 type knowledgeService struct {
-	kbRepo     domain.KnowledgeBaseRepository
-	docRepo    domain.DocumentRepository
-	chunkRepo  domain.ChunkRepository
-	fileStore  domain.FileStore
+	kbRepo      domain.KnowledgeBaseRepository
+	docRepo     domain.DocumentRepository
+	chunkRepo   domain.ChunkRepository
+	fileStore   domain.FileStore
 	vectorStore domain.VectorStore
+	embedding   EmbeddingService
 }
 
 // NewKnowledgeService creates a new knowledge service
@@ -102,13 +103,18 @@ func NewKnowledgeService(
 	chunkRepo domain.ChunkRepository,
 	fileStore domain.FileStore,
 	vectorStore domain.VectorStore,
+	embedding EmbeddingService,
 ) KnowledgeService {
+	if embedding == nil {
+		embedding = NewSimpleEmbeddingService()
+	}
 	return &knowledgeService{
-		kbRepo:     kbRepo,
-		docRepo:    docRepo,
-		chunkRepo:  chunkRepo,
-		fileStore:  fileStore,
+		kbRepo:      kbRepo,
+		docRepo:     docRepo,
+		chunkRepo:   chunkRepo,
+		fileStore:   fileStore,
 		vectorStore: vectorStore,
+		embedding:   embedding,
 	}
 }
 
@@ -370,26 +376,75 @@ func (s *knowledgeService) Search(ctx context.Context, req *SearchRequest) (*Sea
 		threshold = kb.Config.SimilarityThreshold
 	}
 
-	// TODO: Implement actual vector search
-	// For now, return empty results with latency
-	// In real implementation:
-	// 1. Convert query to vector using embedding model
-	// 2. Search in vector store
-	// 3. Fetch chunk details from database
-	// 4. Optionally rerank results
-	// 5. Return formatted results
+	// Generate query embedding
+	queryVector, err := s.embedding.GenerateEmbedding(ctx, req.Query)
+	if err != nil {
+		slog.Error("failed to generate query embedding", "error", err)
+		return nil, fmt.Errorf("failed to process query: %w", err)
+	}
+
+	// Search in vector store
+	vectorResults, err := s.vectorStore.Search(ctx, req.KnowledgeBaseID, queryVector, topK*2, threshold)
+	if err != nil {
+		slog.Error("vector search failed", "error", err)
+		return nil, fmt.Errorf("search failed: %w", err)
+	}
+
+	// Fetch chunk details and build results
+	results := make([]*SearchResultItem, 0, len(vectorResults))
+	for _, vr := range vectorResults {
+		// Get chunk details
+		chunks, err := s.chunkRepo.GetByDocumentID(ctx, vr.DocID)
+		if err != nil {
+			slog.Warn("failed to get chunk details", "error", err, "doc_id", vr.DocID)
+			continue
+		}
+
+		// Find matching chunk
+		var chunk *domain.Chunk
+		for _, c := range chunks {
+			if c.ID == vr.ChunkID {
+				chunk = c
+				break
+			}
+		}
+		if chunk == nil {
+			continue
+		}
+
+		// Get document details
+		doc, err := s.docRepo.GetByID(ctx, vr.DocID)
+		if err != nil {
+			slog.Warn("failed to get document details", "error", err, "doc_id", vr.DocID)
+			continue
+		}
+
+		results = append(results, &SearchResultItem{
+			ChunkID:      chunk.ID,
+			DocumentID:   doc.ID,
+			DocumentName: doc.Name,
+			Content:      chunk.Content,
+			Score:        vr.Score,
+			Position:     chunk.Position,
+			Metadata:     chunk.Metadata,
+		})
+	}
+
+	// Limit to topK
+	if len(results) > topK {
+		results = results[:topK]
+	}
 
 	latency := time.Since(startTime).Milliseconds()
 
-	// Placeholder implementation - return empty results
 	response := &SearchResponse{
-		Results: []*SearchResultItem{},
-		Total:   0,
+		Results: results,
+		Total:   len(results),
 		Query:   req.Query,
 		Latency: latency,
 	}
 
-	slog.Info("search completed", "kb_id", req.KnowledgeBaseID, "query", req.Query, "latency_ms", latency)
+	slog.Info("search completed", "kb_id", req.KnowledgeBaseID, "query", req.Query, "results", len(results), "latency_ms", latency)
 	return response, nil
 }
 

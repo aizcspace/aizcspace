@@ -34,8 +34,11 @@ func NewModule(db *gorm.DB) *Module {
 	// Create file store (using memory for development, can be replaced with MinIO)
 	fileStore := repository.NewMemoryFileStore()
 
+	// Create embedding service
+	embeddingService := service.NewSimpleEmbeddingService()
+
 	// Create service
-	knowledgeService := service.NewKnowledgeService(kbRepo, docRepo, chunkRepo, fileStore, vectorStore)
+	knowledgeService := service.NewKnowledgeService(kbRepo, docRepo, chunkRepo, fileStore, vectorStore, embeddingService)
 
 	// Create handler
 	handler := api.NewHandler(knowledgeService)

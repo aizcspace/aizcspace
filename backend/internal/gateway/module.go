@@ -3,7 +3,10 @@
 package gateway
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"io"
 	"net/http"
 	"time"
 
@@ -338,8 +341,23 @@ func (m *Module) ChatCompletionsHandler() gin.HandlerFunc {
 // EmbeddingsHandler handles embedding requests
 func (m *Module) EmbeddingsHandler() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		// TODO: Implement embeddings handler
-		c.JSON(http.StatusNotImplemented, gin.H{"error": "not implemented"})
+		var req bifrost.EmbeddingRequest
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+
+		if req.Model == "" {
+			req.Model = "text-embedding-3-small"
+		}
+
+		resp, err := m.BifrostClient.CreateEmbedding(c.Request.Context(), &req)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+
+		c.JSON(http.StatusOK, resp)
 	}
 }
 
@@ -442,9 +460,90 @@ func (m *Module) CacheMiddleware() gin.HandlerFunc {
 			c.Next()
 			return
 		}
-		
-		// TODO: Implement cache middleware
+
+		// Read request body
+		bodyBytes, err := io.ReadAll(c.Request.Body)
+		if err != nil {
+			c.Next()
+			return
+		}
+		c.Request.Body.Close()
+
+		var chatReq bifrost.ChatCompletionRequest
+		if err := json.Unmarshal(bodyBytes, &chatReq); err != nil {
+			c.Request.Body = io.NopCloser(bytes.NewBuffer(bodyBytes))
+			c.Next()
+			return
+		}
+
+		// Build cache request
+		cacheReq := &cache.CacheRequest{
+			Messages: make([]cache.Message, 0, len(chatReq.Messages)),
+			Model:    chatReq.Model,
+		}
+		for _, msg := range chatReq.Messages {
+			cacheReq.Messages = append(cacheReq.Messages, cache.Message{
+				Role:    msg.Role,
+				Content: msg.Content,
+			})
+		}
+
+		// Check cache
+		cacheResp, err := m.SemanticCache.Get(c.Request.Context(), cacheReq)
+		if err != nil {
+			// Log error but continue without cache
+			c.Request.Body = io.NopCloser(bytes.NewBuffer(bodyBytes))
+			c.Next()
+			return
+		}
+
+		if cacheResp.Hit {
+			// Return cached response
+			resp := &bifrost.ChatCompletionResponse{
+				ID:      "cache-" + cacheResp.CacheKey,
+				Object:  "chat.completion",
+				Created: time.Now().Unix(),
+				Model:   chatReq.Model,
+				Choices: []struct {
+					Index int "json:\"index\""
+					Message struct {
+						Role    string "json:\"role\""
+						Content string "json:\"content\""
+					} "json:\"message\""
+					FinishReason string "json:\"finish_reason\""
+				}{
+					{
+						Index: 0,
+						Message: struct {
+							Role    string "json:\"role\""
+							Content string "json:\"content\""
+						}{
+							Role:    "assistant",
+							Content: cacheResp.Response,
+						},
+						FinishReason: "stop",
+					},
+				},
+			}
+			c.Set("chat_response", resp)
+			c.JSON(http.StatusOK, resp)
+			c.Abort()
+			return
+		}
+
+		// Restore body for downstream handlers
+		c.Request.Body = io.NopCloser(bytes.NewBuffer(bodyBytes))
 		c.Next()
+
+		// Store response in cache after successful completion
+		if c.Writer.Status() == http.StatusOK {
+			if resp, exists := c.Get("chat_response"); exists {
+				if chatResp, ok := resp.(*bifrost.ChatCompletionResponse); ok && len(chatResp.Choices) > 0 {
+					responseText := chatResp.Choices[0].Message.Content
+					_ = m.SemanticCache.Set(c.Request.Context(), cacheReq, responseText)
+				}
+			}
+		}
 	}
 }
 
@@ -466,8 +565,28 @@ func (m *Module) ListToolsHandler() gin.HandlerFunc {
 // InvokeToolHandler invokes an MCP tool
 func (m *Module) InvokeToolHandler() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		// TODO: Implement tool invocation
-		c.JSON(http.StatusNotImplemented, gin.H{"error": "not implemented"})
+		var req struct {
+			SessionID string                 `json:"session_id"`
+			ToolName  string                 `json:"tool_name"`
+			Arguments map[string]interface{} `json:"arguments"`
+		}
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+
+		if req.ToolName == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "tool_name is required"})
+			return
+		}
+
+		result, err := m.MCPGateway.CallTool(c.Request.Context(), req.SessionID, req.ToolName, req.Arguments)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+
+		c.JSON(http.StatusOK, result)
 	}
 }
 
@@ -538,32 +657,115 @@ func (m *Module) ListKeysHandler() gin.HandlerFunc {
 // GetKeyHandler gets a specific key
 func (m *Module) GetKeyHandler() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		// TODO: Implement get key
-		c.JSON(http.StatusNotImplemented, gin.H{"error": "not implemented"})
+		id := c.Param("id")
+
+		// Try by hash first, then by prefix
+		key, err := m.KeyManager.GetKey(c.Request.Context(), id)
+		if err != nil {
+			key, err = m.KeyManager.GetKeyByPrefix(c.Request.Context(), id)
+			if err != nil {
+				c.JSON(http.StatusNotFound, gin.H{"error": "key not found"})
+				return
+			}
+		}
+
+		c.JSON(http.StatusOK, gin.H{"key": key})
 	}
 }
 
 // UpdateKeyHandler updates a key
 func (m *Module) UpdateKeyHandler() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		// TODO: Implement update key
-		c.JSON(http.StatusNotImplemented, gin.H{"error": "not implemented"})
+		id := c.Param("id")
+
+		var req key.UpdateKeyRequest
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+
+		// Try by hash first, then by prefix
+		keyHash := id
+		if _, err := m.KeyManager.GetKey(c.Request.Context(), id); err != nil {
+			if k, err := m.KeyManager.GetKeyByPrefix(c.Request.Context(), id); err == nil {
+				keyHash = k.KeyHash
+			} else {
+				c.JSON(http.StatusNotFound, gin.H{"error": "key not found"})
+				return
+			}
+		}
+
+		if err := m.KeyManager.UpdateKey(c.Request.Context(), keyHash, &req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+
+		c.JSON(http.StatusOK, gin.H{"message": "key updated"})
 	}
 }
 
 // RevokeKeyHandler revokes a key
 func (m *Module) RevokeKeyHandler() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		// TODO: Implement revoke key
-		c.JSON(http.StatusNotImplemented, gin.H{"error": "not implemented"})
+		id := c.Param("id")
+		userID, _ := c.Get("user_id")
+
+		var req struct {
+			Reason string `json:"reason,omitempty"`
+		}
+		_ = c.ShouldBindJSON(&req)
+
+		// Try by hash first, then by prefix
+		keyHash := id
+		if _, err := m.KeyManager.GetKey(c.Request.Context(), id); err != nil {
+			if k, err := m.KeyManager.GetKeyByPrefix(c.Request.Context(), id); err == nil {
+				keyHash = k.KeyHash
+			} else {
+				c.JSON(http.StatusNotFound, gin.H{"error": "key not found"})
+				return
+			}
+		}
+
+		revokedBy := ""
+		if uid, ok := userID.(string); ok {
+			revokedBy = uid
+		}
+
+		if err := m.KeyManager.RevokeKey(c.Request.Context(), keyHash, revokedBy, req.Reason); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+
+		c.JSON(http.StatusOK, gin.H{"message": "key revoked"})
 	}
 }
 
 // RotateKeyHandler rotates a key
 func (m *Module) RotateKeyHandler() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		// TODO: Implement rotate key
-		c.JSON(http.StatusNotImplemented, gin.H{"error": "not implemented"})
+		id := c.Param("id")
+
+		// Try by hash first, then by prefix
+		keyHash := id
+		if _, err := m.KeyManager.GetKey(c.Request.Context(), id); err != nil {
+			if k, err := m.KeyManager.GetKeyByPrefix(c.Request.Context(), id); err == nil {
+				keyHash = k.KeyHash
+			} else {
+				c.JSON(http.StatusNotFound, gin.H{"error": "key not found"})
+				return
+			}
+		}
+
+		newKey, fullKey, err := m.KeyManager.RotateKey(c.Request.Context(), keyHash)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+
+		c.JSON(http.StatusOK, gin.H{
+			"key":     newKey,
+			"api_key": fullKey,
+		})
 	}
 }
 
