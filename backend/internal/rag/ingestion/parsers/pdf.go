@@ -137,12 +137,227 @@ type PDFMetadata struct {
 
 // ExtractPDFMetadata extracts metadata from PDF content
 func ExtractPDFMetadata(content []byte) (*PDFMetadata, error) {
-	// Placeholder implementation
-	// In production, use proper PDF metadata extraction
-	return &PDFMetadata{
-		Title:   "",
-		Author:  "",
-		Subject: "",
-		Pages:   0,
-	}, nil
+	meta := &PDFMetadata{}
+	text := string(content)
+
+	// Extract common metadata fields from the PDF Info dictionary
+	meta.Title = extractPDFString(text, "/Title")
+	meta.Author = extractPDFString(text, "/Author")
+	meta.Subject = extractPDFString(text, "/Subject")
+	if meta.Subject == "" {
+		meta.Subject = extractPDFString(text, "/Keywords")
+	}
+
+	// Count pages by looking for /Type /Page occurrences
+	meta.Pages = countPDFPages(text)
+
+	return meta, nil
+}
+
+// extractPDFString extracts a PDF literal string value for a given key.
+// It handles simple (text) and <hex> string formats found in raw PDF data.
+func extractPDFString(text, key string) string {
+	idx := strings.Index(text, key)
+	if idx == -1 {
+		return ""
+	}
+	start := idx + len(key)
+	if start >= len(text) {
+		return ""
+	}
+
+	// Skip whitespace
+	for start < len(text) && (text[start] == ' ' || text[start] == '\t' || text[start] == '\n' || text[start] == '\r') {
+		start++
+	}
+	if start >= len(text) {
+		return ""
+	}
+
+	// Literal string: (content)
+	if text[start] == '(' {
+		return parsePDFLiteralString(text[start:])
+	}
+
+	// Hex string: <hexdata>
+	if text[start] == '<' {
+		return parsePDFHexString(text[start:])
+	}
+
+	return ""
+}
+
+// parsePDFLiteralString parses a PDF literal string starting with '('.
+func parsePDFLiteralString(s string) string {
+	if len(s) == 0 || s[0] != '(' {
+		return ""
+	}
+	var result strings.Builder
+	depth := 0
+	for i := 0; i < len(s); i++ {
+		ch := s[i]
+		if ch == '(' {
+			if depth > 0 {
+				result.WriteByte(ch)
+			}
+			depth++
+			continue
+		}
+		if ch == ')' {
+			depth--
+			if depth == 0 {
+				break
+			}
+			result.WriteByte(ch)
+			continue
+		}
+		if ch == '\\' && i+1 < len(s) {
+			next := s[i+1]
+			switch next {
+			case 'n':
+				result.WriteByte('\n')
+			case 'r':
+				result.WriteByte('\r')
+			case 't':
+				result.WriteByte('\t')
+			case 'b':
+				result.WriteByte('\b')
+			case 'f':
+				result.WriteByte('\f')
+			case '(':
+				result.WriteByte('(')
+			case ')':
+				result.WriteByte(')')
+			case '\\':
+				result.WriteByte('\\')
+			default:
+				// Octal escape or literal next char
+				if next >= '0' && next <= '7' {
+					val := 0
+					count := 0
+					for j := i + 1; j < len(s) && count < 3 && s[j] >= '0' && s[j] <= '7'; j++ {
+						val = val*8 + int(s[j]-'0')
+						count++
+					}
+					if count > 0 {
+						result.WriteByte(byte(val))
+						i += count - 1
+					}
+				} else {
+					result.WriteByte(next)
+				}
+			}
+			i++
+			continue
+		}
+		if depth > 0 {
+			result.WriteByte(ch)
+		}
+	}
+	return result.String()
+}
+
+// parsePDFHexString parses a PDF hex string starting with '<'.
+func parsePDFHexString(s string) string {
+	if len(s) == 0 || s[0] != '<' {
+		return ""
+	}
+	end := strings.Index(s, ">")
+	if end == -1 {
+		return ""
+	}
+	hex := s[1:end]
+	// Remove whitespace
+	hex = strings.Map(func(r rune) rune {
+		if (r >= '0' && r <= '9') || (r >= 'a' && r <= 'f') || (r >= 'A' && r <= 'F') {
+			return r
+		}
+		return -1
+	}, hex)
+
+	if len(hex)%2 != 0 {
+		hex += "0"
+	}
+
+	b, err := hexDecode(hex)
+	if err != nil {
+		return ""
+	}
+
+	// Check for UTF-16 BOM
+	if len(b) >= 2 && b[0] == 0xFE && b[1] == 0xFF {
+		return utf16BEToString(b[2:])
+	}
+	return string(b)
+}
+
+// hexDecode decodes a hex string to bytes.
+func hexDecode(s string) ([]byte, error) {
+	if len(s)%2 != 0 {
+		return nil, fmt.Errorf("invalid hex length")
+	}
+	b := make([]byte, len(s)/2)
+	for i := 0; i < len(s); i += 2 {
+		v1 := hexValue(s[i])
+		v2 := hexValue(s[i+1])
+		if v1 < 0 || v2 < 0 {
+			return nil, fmt.Errorf("invalid hex character")
+		}
+		b[i/2] = byte(v1<<4 | v2)
+	}
+	return b, nil
+}
+
+func hexValue(c byte) int {
+	switch {
+	case c >= '0' && c <= '9':
+		return int(c - '0')
+	case c >= 'a' && c <= 'f':
+		return int(c-'a') + 10
+	case c >= 'A' && c <= 'F':
+		return int(c-'A') + 10
+	}
+	return -1
+}
+
+// utf16BEToString converts UTF-16 BE bytes to a Go string.
+func utf16BEToString(b []byte) string {
+	if len(b)%2 != 0 {
+		b = b[:len(b)-1]
+	}
+	var runes []rune
+	for i := 0; i < len(b); i += 2 {
+		r := rune(b[i])<<8 | rune(b[i+1])
+		if r == 0x0000 {
+			continue
+		}
+		runes = append(runes, r)
+	}
+	return string(runes)
+}
+
+// countPDFPages estimates the page count by counting /Type /Page occurrences.
+func countPDFPages(text string) int {
+	count := 0
+	patterns := []string{"/Type /Page", "/Type/Page"}
+	for _, pat := range patterns {
+		start := 0
+		for {
+			idx := strings.Index(text[start:], pat)
+			if idx == -1 {
+				break
+			}
+			count++
+			start += idx + len(pat)
+		}
+	}
+	// PDFs often have /Type /Pages (parent) and /Type /Page (leaf).
+	// Subtract one to account for the catalog /Pages object if count > 0.
+	if count > 0 {
+		count--
+	}
+	if count < 0 {
+		count = 0
+	}
+	return count
 }
