@@ -10,6 +10,7 @@ import (
 	"gaas-platform/backend/internal/auth/keycloak"
 	knowledgedomain "gaas-platform/backend/internal/knowledge/domain"
 	"gaas-platform/backend/internal/user/domain"
+	workspacetypes "gaas-platform/backend/internal/workspace/types"
 )
 
 // KnowledgeRepository defines the interface for knowledge data access (simplified)
@@ -17,11 +18,24 @@ type KnowledgeRepository interface {
 	GetByUserID(ctx context.Context, userID string, page, limit int) ([]*knowledgedomain.KnowledgeBase, int64, error)
 }
 
+// DocumentRepository defines the interface for knowledge document data access
+type DocumentRepository interface {
+	GetByKnowledgeBaseID(ctx context.Context, kbID string, page, limit int) ([]*knowledgedomain.Document, int64, error)
+}
+
+// WorkspaceHomeRepository defines the interface for workspace home data access
+type WorkspaceHomeRepository interface {
+	GetHomesByUser(ctx context.Context, userID string, page, pageSize int) ([]*workspacetypes.WorkspaceHome, int64, error)
+	GetRecentItems(ctx context.Context, userID string, limit int) ([]*workspacetypes.RecentItem, error)
+}
+
 // V2Service provides implementation for user v2 operations
 type V2Service struct {
-	keycloakClient   *keycloak.Client
-	userRepo         UserRepository
-	knowledgeRepo    KnowledgeRepository
+	keycloakClient    *keycloak.Client
+	userRepo          UserRepository
+	knowledgeRepo     KnowledgeRepository
+	documentRepo      DocumentRepository
+	workspaceHomeRepo WorkspaceHomeRepository
 }
 
 // UserRepository defines the interface for user data access
@@ -32,11 +46,13 @@ type UserRepository interface {
 }
 
 // NewV2Service creates a new user v2 service
-func NewV2Service(keycloakClient *keycloak.Client, userRepo UserRepository, knowledgeRepo KnowledgeRepository) *V2Service {
+func NewV2Service(keycloakClient *keycloak.Client, userRepo UserRepository, knowledgeRepo KnowledgeRepository, documentRepo DocumentRepository, workspaceHomeRepo WorkspaceHomeRepository) *V2Service {
 	return &V2Service{
-		keycloakClient: keycloakClient,
-		userRepo:       userRepo,
-		knowledgeRepo:  knowledgeRepo,
+		keycloakClient:    keycloakClient,
+		userRepo:          userRepo,
+		knowledgeRepo:     knowledgeRepo,
+		documentRepo:      documentRepo,
+		workspaceHomeRepo: workspaceHomeRepo,
 	}
 }
 
@@ -616,4 +632,49 @@ func (s *V2Service) GetKnowledgeNamespaces(ctx context.Context, userID string) (
 	}
 
 	return namespaces, nil
+}
+
+// GetKnowledgeDocuments gets documents for a knowledge base
+func (s *V2Service) GetKnowledgeDocuments(ctx context.Context, kbID string, page, pageSize int) ([]map[string]interface{}, int64, error) {
+	if s.documentRepo == nil {
+		return []map[string]interface{}{}, 0, nil
+	}
+
+	docs, total, err := s.documentRepo.GetByKnowledgeBaseID(ctx, kbID, page, pageSize)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	result := make([]map[string]interface{}, len(docs))
+	for i, doc := range docs {
+		result[i] = map[string]interface{}{
+			"id":                doc.ID,
+			"knowledge_base_id": doc.KnowledgeBaseID,
+			"name":              doc.Name,
+			"type":              doc.Type,
+			"status":            doc.Status,
+			"size":              doc.Size,
+			"chunk_count":       doc.ChunkCount,
+			"created_at":        doc.CreatedAt,
+			"updated_at":        doc.UpdatedAt,
+		}
+	}
+
+	return result, total, nil
+}
+
+// GetWorkspaceHomes gets workspace homes for user
+func (s *V2Service) GetWorkspaceHomes(ctx context.Context, userID string, page, pageSize int) ([]*workspacetypes.WorkspaceHome, int64, error) {
+	if s.workspaceHomeRepo == nil {
+		return []*workspacetypes.WorkspaceHome{}, 0, nil
+	}
+	return s.workspaceHomeRepo.GetHomesByUser(ctx, userID, page, pageSize)
+}
+
+// GetWorkspaceRecent gets recent workspace items for user
+func (s *V2Service) GetWorkspaceRecent(ctx context.Context, userID string, limit int) ([]*workspacetypes.RecentItem, error) {
+	if s.workspaceHomeRepo == nil {
+		return []*workspacetypes.RecentItem{}, nil
+	}
+	return s.workspaceHomeRepo.GetRecentItems(ctx, userID, limit)
 }

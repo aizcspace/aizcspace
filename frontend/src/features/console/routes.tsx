@@ -15,16 +15,6 @@ const PageLoader = () => (
   </div>
 );
 
-// 占位页面（用于尚未完成的功能模块）
-const PlaceholderPage: React.FC<{ title: string }> = ({ title }) => (
-  <div className="flex items-center justify-center h-[calc(100vh-4rem)]">
-    <div className="text-center">
-      <h1 className="text-2xl font-bold mb-2">{title}</h1>
-      <p className="text-gray-500">功能开发中，敬请期待</p>
-    </div>
-  </div>
-);
-
 // 懒加载页面组件
 const ConsoleLayout = lazy(() => import('./ConsoleLayout').then(m => ({ default: m.ConsoleLayout })));
 const DashboardPage = lazy(() => import('./dashboard/DashboardPage').then(m => ({ default: m.DashboardPage })));
@@ -49,7 +39,7 @@ const WalletPage = lazy(() => import('./wallet/WalletPage'));
 const BridgePage = lazy(() => import('./bridge/BridgePage').then(m => ({ default: m.BridgePage })));
 const TokenEconomyPage = lazy(() => import('./token-economy/TokenEconomyPage'));
 const InvestmentPage = lazy(() => import('./investment/InvestmentPage').then(m => ({ default: m.InvestmentPage })));
-const DEXPage = lazy(() => Promise.resolve({ default: () => <PlaceholderPage title="DEX 交易" /> }));
+const DEXPage = lazy(() => import('./dex/DexPage'));
 const LaunchpadPage = lazy(() => import('../launchpad/pages/LaunchpadWizardPage').then(m => ({ default: m.LaunchpadWizardPage })));
 
 // 系统模块
@@ -67,7 +57,7 @@ const AgentEvolutionPage = lazy(() => import('./agent-evolution/pages/AgentEvolu
 const SkillsEditorPage = lazy(() => import('./skills').then(m => ({ default: m.SkillsEditorPage })));
 
 // 虚拟手机投屏模块
-const VPhoneStreamingPage = lazy(() => Promise.resolve({ default: () => <PlaceholderPage title="虚拟手机" /> }));
+const VPhoneStreamingPage = lazy(() => import('./vphone/pages/VPhoneStreamingPage'));
 
 // Multica ConsoleShell 布局（专注布局）
 const ConsoleShellLayout = lazy(() => import('./layouts/ConsoleShellLayout').then(m => ({ default: m.ConsoleShellLayout })));
