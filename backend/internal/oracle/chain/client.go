@@ -1,9 +1,17 @@
 package chain
 
 import (
+	"bytes"
 	"context"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"math/big"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/ethereum/go-ethereum/crypto"
 
 	"gaas-platform/backend/internal/oracle"
 )
@@ -68,10 +76,116 @@ func (c *Client) BatchUpdatePrices(ctx context.Context, prices []*oracle.Price) 
 	return txHashes, nil
 }
 
-// GetPrice 从链上获取价格
+// GetPrice 从链上获取价格（通过 EVM eth_call 调用 getPrice(string,string) view 函数）
 func (c *Client) GetPrice(ctx context.Context, provider, model string) (*oracle.Price, error) {
-	// TODO: 实现从链上读取价格的逻辑
-	return nil, fmt.Errorf("not implemented")
+	if c.rpcURL == "" {
+		return nil, fmt.Errorf("rpc URL not configured")
+	}
+	if c.contract == "" {
+		return nil, fmt.Errorf("contract address not configured")
+	}
+
+	// ABI encode getPrice(string,string)
+	selector := crypto.Keccak256([]byte("getPrice(string,string)"))[:4]
+	data, err := encodeABIStrings(selector, provider, model)
+	if err != nil {
+		return nil, fmt.Errorf("failed to encode call data: %w", err)
+	}
+
+	payload := map[string]interface{}{
+		"to":   c.contract,
+		"data": "0x" + hex.EncodeToString(data),
+	}
+	body, _ := json.Marshal(map[string]interface{}{
+		"jsonrpc": "2.0",
+		"method":  "eth_call",
+		"params":  []interface{}{payload, "latest"},
+		"id":      1,
+	})
+
+	req, err := http.NewRequestWithContext(ctx, "POST", c.rpcURL, bytes.NewReader(body))
+	if err != nil {
+		return nil, fmt.Errorf("failed to create request: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("failed to call rpc: %w", err)
+	}
+	defer resp.Body.Close()
+
+	var rpcResp struct {
+		Result string `json:"result"`
+		Error  *struct {
+			Code    int    `json:"code"`
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&rpcResp); err != nil {
+		return nil, fmt.Errorf("failed to decode rpc response: %w", err)
+	}
+	if rpcResp.Error != nil {
+		return nil, fmt.Errorf("rpc error %d: %s", rpcResp.Error.Code, rpcResp.Error.Message)
+	}
+
+	raw, err := hex.DecodeString(strings.TrimPrefix(rpcResp.Result, "0x"))
+	if err != nil || len(raw) < 64 {
+		return nil, fmt.Errorf("invalid response data")
+	}
+
+	inputPriceWei := new(big.Int).SetBytes(raw[:32])
+	outputPriceWei := new(big.Int).SetBytes(raw[32:64])
+
+	// 合约存储价格为 1e6 精度（即每 1M tokens 的美元价格 * 1e6）
+	inputPrice := new(big.Float).Quo(new(big.Float).SetInt(inputPriceWei), big.NewFloat(1e6))
+	outputPrice := new(big.Float).Quo(new(big.Float).SetInt(outputPriceWei), big.NewFloat(1e6))
+
+	ip, _ := inputPrice.Float64()
+	op, _ := outputPrice.Float64()
+
+	return &oracle.Price{
+		Provider:    provider,
+		Model:       model,
+		InputPrice:  ip,
+		OutputPrice: op,
+		FetchedAt:   time.Now(),
+	}, nil
+}
+
+func encodeABIStrings(selector []byte, a, b string) ([]byte, error) {
+	pad32Left := func(data []byte) []byte {
+		if len(data) >= 32 {
+			return data[:32]
+		}
+		return append(make([]byte, 32-len(data)), data...)
+	}
+	pad32Right := func(data []byte) []byte {
+		padding := 32 - len(data)%32
+		if padding == 32 {
+			padding = 0
+		}
+		return append(data, make([]byte, padding)...)
+	}
+
+	aBytes := []byte(a)
+	bBytes := []byte(b)
+	aLen := len(aBytes)
+	bLen := len(bBytes)
+
+	offsetA := big.NewInt(64) // 2 * 32 bytes for the two offset slots
+	offsetB := big.NewInt(int64(64 + 32 + ((aLen+31)/32)*32))
+
+	buf := new(bytes.Buffer)
+	buf.Write(selector)
+	buf.Write(pad32Left(offsetA.Bytes()))
+	buf.Write(pad32Left(offsetB.Bytes()))
+	buf.Write(pad32Left(big.NewInt(int64(aLen)).Bytes()))
+	buf.Write(pad32Right(aBytes))
+	buf.Write(pad32Left(big.NewInt(int64(bLen)).Bytes()))
+	buf.Write(pad32Right(bBytes))
+
+	return buf.Bytes(), nil
 }
 
 // IsConfigured 检查是否已配置链交互

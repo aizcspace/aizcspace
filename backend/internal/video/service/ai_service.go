@@ -2,8 +2,13 @@
 package service
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
 	"time"
 
 	"gaas-platform/backend/internal/video/domain"
@@ -185,32 +190,104 @@ func (s *AIService) ListGenerationRequests(ctx context.Context, userID string, p
 	return s.aiRepo.ListByUserID(ctx, userID, page, pageSize)
 }
 
-// processGenerationRequest processes an AI generation request
-// This is a placeholder implementation that simulates processing
-// In production, this would integrate with DeerFlow Agent
+// processGenerationRequest processes an AI generation request via DeerFlow
 func (s *AIService) processGenerationRequest(req *domain.AIGenerationRequest) {
 	ctx := context.Background()
 
 	// Update status to processing
 	if err := s.aiRepo.UpdateStatus(ctx, req.ID, domain.AIRequestStatusProcessing, "", "", 0); err != nil {
+		slog.Error("failed to update generation status to processing", "id", req.ID, "error", err)
 		return
 	}
 
-	// TODO: Integrate with DeerFlow Agent for actual processing
-	// This would involve:
-	// 1. Sending request to DeerFlow Agent
-	// 2. Polling for completion
-	// 3. Downloading result
-	// 4. Updating status
+	// Map generation type to DeerFlow skill name
+	skillName := map[domain.AIGenerationType]string{
+		domain.AIGenerationTypeTextToVideo:   "text-to-video",
+		domain.AIGenerationTypeImageToVideo:  "image-to-video",
+		domain.AIGenerationTypeStyleTransfer: "style-transfer",
+	}[req.Type]
+	if skillName == "" {
+		skillName = "text-to-video"
+	}
 
-	// Simulate processing time
-	time.Sleep(30 * time.Second)
+	deerReq := &DeerFlowSkillRequest{
+		SkillName: skillName,
+		Input: map[string]interface{}{
+			"prompt":          req.Prompt,
+			"negative_prompt": req.NegativePrompt,
+			"params":          req.Params,
+		},
+	}
 
-	// For now, simulate a successful result
-	resultURL := fmt.Sprintf("https://storage.gaas.com/ai-generated/%s.mp4", req.ID)
-	cost := int64(100) // AIZC tokens
+	resp, err := s.CallDeerFlowSkill(ctx, deerReq)
+	if err != nil {
+		slog.Error("DeerFlow skill call failed", "id", req.ID, "error", err)
+		_ = s.aiRepo.UpdateStatus(ctx, req.ID, domain.AIRequestStatusFailed, "", err.Error(), 0)
+		return
+	}
+	if !resp.Success {
+		slog.Error("DeerFlow skill returned failure", "id", req.ID, "error", resp.Error)
+		_ = s.aiRepo.UpdateStatus(ctx, req.ID, domain.AIRequestStatusFailed, "", resp.Error, 0)
+		return
+	}
 
-	s.aiRepo.UpdateStatus(ctx, req.ID, domain.AIRequestStatusCompleted, resultURL, "", cost)
+	// Check for immediate result
+	resultURL := extractResultURL(resp.Output)
+	if resultURL != "" {
+		cost := extractCost(resp.Output)
+		_ = s.aiRepo.UpdateStatus(ctx, req.ID, domain.AIRequestStatusCompleted, resultURL, "", cost)
+		return
+	}
+
+	// Async polling if thread_id / job_id is returned
+	threadID := resp.ThreadID
+	if threadID == "" {
+		threadID = extractString(resp.Output, "job_id")
+	}
+	if threadID == "" {
+		slog.Warn("DeerFlow returned no result_url and no thread_id", "id", req.ID)
+		_ = s.aiRepo.UpdateStatus(ctx, req.ID, domain.AIRequestStatusFailed, "", "no result or thread_id from DeerFlow", 0)
+		return
+	}
+
+	// Poll for completion
+	pollCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+	defer cancel()
+
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-pollCtx.Done():
+			_ = s.aiRepo.UpdateStatus(ctx, req.ID, domain.AIRequestStatusFailed, "", " DeerFlow polling timeout", 0)
+			return
+		case <-ticker.C:
+			statusResp, err := s.pollDeerFlowStatus(ctx, threadID)
+			if err != nil {
+				slog.Warn("failed to poll DeerFlow status", "id", req.ID, "thread_id", threadID, "error", err)
+				continue
+			}
+			status := extractString(statusResp, "status")
+			if status == "completed" || status == "success" {
+				resultURL := extractResultURL(statusResp)
+				if resultURL == "" {
+					resultURL = extractResultURL(resp.Output) // fallback
+				}
+				cost := extractCost(statusResp)
+				_ = s.aiRepo.UpdateStatus(ctx, req.ID, domain.AIRequestStatusCompleted, resultURL, "", cost)
+				return
+			}
+			if status == "failed" || status == "error" {
+				errMsg := extractString(statusResp, "error")
+				if errMsg == "" {
+					errMsg = "DeerFlow processing failed"
+				}
+				_ = s.aiRepo.UpdateStatus(ctx, req.ID, domain.AIRequestStatusFailed, "", errMsg, 0)
+				return
+			}
+		}
+	}
 }
 
 // DeerFlowSkillRequest represents a request to DeerFlow skill
@@ -229,16 +306,97 @@ type DeerFlowSkillResponse struct {
 }
 
 // CallDeerFlowSkill calls a DeerFlow skill
-// This is a placeholder for DeerFlow Agent integration
 func (s *AIService) CallDeerFlowSkill(ctx context.Context, req *DeerFlowSkillRequest) (*DeerFlowSkillResponse, error) {
-	// TODO: Implement actual DeerFlow Agent integration
-	// This would make an HTTP call to the DeerFlow service
+	url := fmt.Sprintf("%s/api/skills/execute", s.deerflowURL)
 
-	return &DeerFlowSkillResponse{
-		Success:  true,
-		Output:   map[string]interface{}{"result": "placeholder"},
-		ThreadID: req.ThreadID,
-	}, nil
+	body, err := json.Marshal(req)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal request: %w", err)
+	}
+
+	httpReq, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+
+	resp, err := http.DefaultClient.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("failed to call DeerFlow: %w", err)
+	}
+	defer resp.Body.Close()
+
+	respBody, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("DeerFlow returned %d: %s", resp.StatusCode, string(respBody))
+	}
+
+	var result DeerFlowSkillResponse
+	if err := json.Unmarshal(respBody, &result); err != nil {
+		return nil, fmt.Errorf("failed to decode DeerFlow response: %w", err)
+	}
+
+	return &result, nil
+}
+
+// pollDeerFlowStatus polls DeerFlow for async task status
+func (s *AIService) pollDeerFlowStatus(ctx context.Context, threadID string) (map[string]interface{}, error) {
+	// Try common status endpoints; DeerFlow may use /api/threads/{id} or /api/skills/execute/status
+	endpoints := []string{
+		fmt.Sprintf("%s/api/threads/%s", s.deerflowURL, threadID),
+		fmt.Sprintf("%s/api/skills/execute/status?thread_id=%s", s.deerflowURL, threadID),
+	}
+
+	for _, url := range endpoints {
+		req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
+		if err != nil {
+			continue
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			continue
+		}
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode == http.StatusOK {
+			var result map[string]interface{}
+			if err := json.Unmarshal(body, &result); err == nil {
+				return result, nil
+			}
+		}
+	}
+
+	return nil, fmt.Errorf("failed to poll DeerFlow status for thread %s", threadID)
+}
+
+func extractResultURL(m map[string]interface{}) string {
+	if url, ok := m["result_url"].(string); ok && url != "" {
+		return url
+	}
+	if out, ok := m["output"].(map[string]interface{}); ok {
+		return extractResultURL(out)
+	}
+	if url, ok := m["video_url"].(string); ok {
+		return url
+	}
+	return ""
+}
+
+func extractCost(m map[string]interface{}) int64 {
+	if c, ok := m["cost"].(float64); ok {
+		return int64(c)
+	}
+	if c, ok := m["cost"].(int64); ok {
+		return c
+	}
+	return 100
+}
+
+func extractString(m map[string]interface{}, key string) string {
+	if v, ok := m[key].(string); ok {
+		return v
+	}
+	return ""
 }
 
 // GetAvailableModels gets available AI models for video generation

@@ -5,8 +5,16 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"sync"
+
+	"gorm.io/gorm"
 
 	"gaas-platform/backend/internal/agent/config"
+	"gaas-platform/backend/internal/gateway/bifrost"
+	hubrepo "gaas-platform/backend/internal/hub/repository"
+	hubsvc "gaas-platform/backend/internal/hub/service"
+	hubtypes "gaas-platform/backend/internal/hub/types"
 )
 
 // AgentNode invokes an agent during workflow execution
@@ -143,9 +151,9 @@ func (n *AgentNode) extractMemories(response map[string]interface{}, prompt stri
 	// Simple extraction logic - can be enhanced with LLM
 	if output, ok := response["output"].(string); ok {
 		memories = append(memories, ExtractedMemory{
-			Type:    "context",
-			Key:     "agent_output",
-			Value:   output,
+			Type:  "context",
+			Key:   "agent_output",
+			Value: output,
 			Metadata: map[string]interface{}{
 				"source": "agent_execution",
 				"time":   "now",
@@ -173,19 +181,52 @@ func getValueByPath(data map[string]interface{}, path string) interface{} {
 	return nil
 }
 
-// GetAgentService returns agent config service (placeholder)
-var getAgentService = func() AgentConfigService {
-	return &defaultAgentConfigService{}
+// ─────────────────────────────────────────────────────────────────────────────
+// Dependency injection defaults
+// ─────────────────────────────────────────────────────────────────────────────
+
+var (
+	getAgentService  func() AgentConfigService
+	getMemoryService func() MemoryService
+	getAgentClient   func() AgentClient
+	initOnce         sync.Once
+)
+
+func init() {
+	getAgentService = func() AgentConfigService {
+		return &defaultAgentConfigService{}
+	}
+	getMemoryService = func() MemoryService {
+		return &defaultMemoryService{}
+	}
+	getAgentClient = func() AgentClient {
+		return &defaultAgentClient{}
+	}
 }
 
-// GetMemoryService returns memory service (placeholder)
-var getMemoryService = func() MemoryService {
-	return &defaultMemoryService{}
-}
+// InitializeDefaults wires real implementations using the provided DB.
+// Call this once during application startup (e.g. in workflow module init).
+func InitializeDefaults(db *gorm.DB) {
+	if db == nil {
+		return
+	}
+	initOnce.Do(func() {
+		// Agent config service
+		agentSvc := config.NewService(db)
+		SetAgentService(&dbAgentConfigService{svc: agentSvc})
 
-// GetAgentClient returns agent client (placeholder)
-var getAgentClient = func() AgentClient {
-	return &defaultAgentClient{}
+		// Memory service adapter over hub repository
+		memRepo := hubrepo.NewMemoryRepository(db)
+		SetMemoryService(&hubMemoryServiceAdapter{repo: memRepo})
+
+		// Agent client via Bifrost
+		bifrostURL := os.Getenv("BIFROST_URL")
+		if bifrostURL == "" {
+			bifrostURL = "http://localhost:7080"
+		}
+		bifrostAPIKey := os.Getenv("BIFROST_API_KEY")
+		SetAgentClient(newBifrostAgentClient(bifrostURL, bifrostAPIKey))
+	})
 }
 
 // AgentConfigService interface
@@ -196,8 +237,16 @@ type AgentConfigService interface {
 type defaultAgentConfigService struct{}
 
 func (s *defaultAgentConfigService) Get(ctx context.Context, id string) (*config.AgentConfig, error) {
-	// Placeholder implementation
-	return nil, fmt.Errorf("not implemented")
+	return nil, fmt.Errorf("agent config service not initialized: call agent.InitializeDefaults(db)")
+}
+
+// dbAgentConfigService wraps the real agent/config service
+type dbAgentConfigService struct {
+	svc *config.Service
+}
+
+func (s *dbAgentConfigService) Get(ctx context.Context, id string) (*config.AgentConfig, error) {
+	return s.svc.Get(ctx, id)
 }
 
 // MemoryService interface
@@ -209,11 +258,81 @@ type MemoryService interface {
 type defaultMemoryService struct{}
 
 func (s *defaultMemoryService) Query(ctx context.Context, req *MemoryQueryRequest) ([]*MemoryResult, error) {
-	return nil, fmt.Errorf("not implemented")
+	return nil, fmt.Errorf("memory service not initialized: call agent.InitializeDefaults(db)")
 }
 
 func (s *defaultMemoryService) Store(ctx context.Context, req *MemoryStoreRequest) (*MemoryResult, error) {
-	return nil, fmt.Errorf("not implemented")
+	return nil, fmt.Errorf("memory service not initialized: call agent.InitializeDefaults(db)")
+}
+
+// hubMemoryServiceAdapter adapts hub memory repository to agent node MemoryService
+type hubMemoryServiceAdapter struct {
+	repo hubrepo.IMemoryRepository
+}
+
+func (a *hubMemoryServiceAdapter) Query(ctx context.Context, req *MemoryQueryRequest) ([]*MemoryResult, error) {
+	// Use ListByUser and filter by source/type in-memory (repository doesn't have exact query)
+	memories, err := a.repo.ListByUser(ctx, req.UserID)
+	if err != nil {
+		return nil, err
+	}
+
+	var results []*MemoryResult
+	for _, mem := range memories {
+		if req.Source != "" && mem.Source != req.Source {
+			continue
+		}
+		if req.SourceID != "" && mem.WorkbenchID != req.SourceID {
+			continue
+		}
+		if len(req.Types) > 0 && !containsString(req.Types, mem.Type) {
+			continue
+		}
+		results = append(results, &MemoryResult{
+			ID:    mem.ID,
+			Key:   mem.Key,
+			Value: mem.Value,
+			Type:  mem.Type,
+		})
+		if req.Limit > 0 && len(results) >= req.Limit {
+			break
+		}
+	}
+	return results, nil
+}
+
+func (a *hubMemoryServiceAdapter) Store(ctx context.Context, req *MemoryStoreRequest) (*MemoryResult, error) {
+	mem := &hubtypes.Memory{
+		UserID: req.UserID,
+		Source: req.Source,
+		Type:   req.Type,
+		Key:    req.Key,
+		Value:  req.Value,
+	}
+	if req.Metadata != nil {
+		mem.Metadata = hubtypes.JSONB(req.Metadata)
+	}
+	if req.SourceID != "" {
+		mem.WorkbenchID = req.SourceID
+	}
+	if err := a.repo.Create(ctx, mem); err != nil {
+		return nil, err
+	}
+	return &MemoryResult{
+		ID:    mem.ID,
+		Key:   mem.Key,
+		Value: mem.Value,
+		Type:  mem.Type,
+	}, nil
+}
+
+func containsString(slice []string, s string) bool {
+	for _, item := range slice {
+		if item == s {
+			return true
+		}
+	}
+	return false
 }
 
 // MemoryQueryRequest represents memory query request
@@ -253,7 +372,81 @@ type AgentClient interface {
 type defaultAgentClient struct{}
 
 func (c *defaultAgentClient) Invoke(ctx context.Context, config *config.AgentConfig, input map[string]interface{}) (map[string]interface{}, error) {
-	return nil, fmt.Errorf("not implemented")
+	return nil, fmt.Errorf("agent client not initialized: call agent.InitializeDefaults(db)")
+}
+
+// bifrostAgentClient invokes agents through the Bifrost AI Gateway
+type bifrostAgentClient struct {
+	client *bifrost.Client
+}
+
+func newBifrostAgentClient(baseURL, apiKey string) *bifrostAgentClient {
+	return &bifrostAgentClient{
+		client: bifrost.NewClient(bifrost.Config{
+			BaseURL: baseURL,
+			APIKey:  apiKey,
+		}),
+	}
+}
+
+func (c *bifrostAgentClient) Invoke(ctx context.Context, cfg *config.AgentConfig, input map[string]interface{}) (map[string]interface{}, error) {
+	// Build user message from input
+	userContent := ""
+	if msg, ok := input["message"].(string); ok {
+		userContent = msg
+	} else if q, ok := input["query"].(string); ok {
+		userContent = q
+	} else {
+		// Serialize input as JSON fallback
+		b, _ := json.Marshal(input)
+		userContent = string(b)
+	}
+
+	messages := []bifrost.ChatMessage{
+		{Role: "system", Content: cfg.SystemPrompt},
+		{Role: "user", Content: userContent},
+	}
+
+	// Prepend memory context if present
+	if memCtx, ok := input["memory_context"]; ok {
+		memJSON, _ := json.Marshal(memCtx)
+		messages[0].Content += "\n\nMemory Context:\n" + string(memJSON)
+	}
+
+	req := &bifrost.ChatCompletionRequest{
+		Model:       cfg.Model.Name,
+		Messages:    messages,
+		Temperature: cfg.Model.Temperature,
+		MaxTokens:   cfg.Model.MaxTokens,
+		TopP:        cfg.Model.TopP,
+		User:        cfg.UserID,
+	}
+	if req.Model == "" {
+		req.Model = "gpt-4o-mini"
+	}
+	if req.Temperature == 0 {
+		req.Temperature = 0.7
+	}
+	if req.MaxTokens == 0 {
+		req.MaxTokens = 2000
+	}
+
+	resp, err := c.client.CreateChatCompletion(ctx, req)
+	if err != nil {
+		return nil, fmt.Errorf("bifrost chat completion failed: %w", err)
+	}
+	if len(resp.Choices) == 0 {
+		return nil, fmt.Errorf("bifrost returned no choices")
+	}
+
+	return map[string]interface{}{
+		"output": resp.Choices[0].Message.Content,
+		"usage": map[string]interface{}{
+			"prompt_tokens":     resp.Usage.PromptTokens,
+			"completion_tokens": resp.Usage.CompletionTokens,
+			"total_tokens":      resp.Usage.TotalTokens,
+		},
+	}, nil
 }
 
 // SetAgentService sets the agent config service
