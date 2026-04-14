@@ -146,22 +146,22 @@ func registerV1Routes(g *gin.RouterGroup, userSvcURL, tokenSvcURL, minerSvcURL, 
 	// ── 认证路由 (/auth/*) → user-svc ─────────────────────────────────────
 	auth := g.Group("/auth")
 	{
-		auth.POST("/login",                serviceProxy(userSvcURL))
-		auth.POST("/register",             serviceProxy(userSvcURL))
-		auth.POST("/refresh",              serviceProxy(userSvcURL))
-		auth.POST("/logout",               serviceProxy(userSvcURL))
-		auth.GET("/me",                    serviceProxy(userSvcURL))
-		auth.POST("/sync-user",            serviceProxy(userSvcURL))
-		auth.GET("/check-password-setup",  serviceProxy(userSvcURL))
-		auth.POST("/setup-password",       serviceProxy(userSvcURL))
+		// 使用 Any 方法支持所有 HTTP 方法（包括 CORS OPTIONS 预检）
+		auth.Any("/login",                serviceProxy(userSvcURL))
+		auth.Any("/register",             serviceProxy(userSvcURL))
+		auth.Any("/refresh",              serviceProxy(userSvcURL))
+		auth.Any("/logout",               serviceProxy(userSvcURL))
+		auth.Any("/me",                   serviceProxy(userSvcURL))
+		auth.Any("/sync-user",            serviceProxy(userSvcURL))
+		auth.Any("/check-password-setup", serviceProxy(userSvcURL))
+		auth.Any("/setup-password",       serviceProxy(userSvcURL))
 
 		// 钱包登录 (MetaMask / Aptos)
-		auth.GET("/wallet/nonce",          serviceProxy(userSvcURL))
-		auth.POST("/wallet/nonce",         serviceProxy(userSvcURL))
-		auth.POST("/wallet/login",         serviceProxy(userSvcURL))
-		auth.POST("/wallet/link",          serviceProxy(userSvcURL))
-		auth.POST("/wallet/unlink",        serviceProxy(userSvcURL))
-		auth.POST("/wallet/create-user",   serviceProxy(userSvcURL))
+		auth.Any("/wallet/nonce",         serviceProxy(userSvcURL))
+		auth.Any("/wallet/login",         serviceProxy(userSvcURL))
+		auth.Any("/wallet/link",          serviceProxy(userSvcURL))
+		auth.Any("/wallet/unlink",        serviceProxy(userSvcURL))
+		auth.Any("/wallet/create-user",   serviceProxy(userSvcURL))
 
 		// Keycloak OIDC 直通
 		auth.Any("/keycloak/*suffix", keycloakProxy(keycloakURL))
