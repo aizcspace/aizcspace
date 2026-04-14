@@ -43,6 +43,9 @@ func NewModule(db *gorm.DB, logger *slog.Logger) *Module {
 		&types.Instance{},
 		&types.Task{},
 		&types.Device{},
+		&app.App{},
+		&app.InstanceApp{},
+		&repository.ScriptModel{},
 	)
 
 	// Create repositories
