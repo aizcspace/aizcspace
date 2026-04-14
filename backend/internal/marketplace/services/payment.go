@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/google/uuid"
 	"gaas-platform/backend/internal/marketplace/blockchain"
 	"gaas-platform/backend/internal/marketplace/config"
 	"gaas-platform/backend/internal/marketplace/models"
@@ -57,16 +58,24 @@ type TransactionRepository interface {
 	Update(ctx context.Context, tx *models.Transaction) error
 	GetByID(ctx context.Context, id string) (*models.Transaction, error)
 	GetByTxHash(ctx context.Context, txHash string) (*models.Transaction, error)
+	ListByResource(ctx context.Context, resourceID string, offset, limit int) ([]*models.Transaction, int64, error)
+}
+
+// PayoutRepository defines the interface for payout data access.
+type PayoutRepository interface {
+	Create(ctx context.Context, payout *models.Payout) error
+	Update(ctx context.Context, payout *models.Payout) error
 }
 
 // PaymentService handles payment operations in the marketplace.
 type PaymentService struct {
-	config           *config.PaymentConfig
-	aptosClient      AptosClient
-	resourceRepo     PaymentResourceRepository
-	userRepo         UserRepository
-	purchaseRepo     PurchaseRepository
-	transactionRepo  TransactionRepository
+	config          *config.PaymentConfig
+	aptosClient     AptosClient
+	resourceRepo    PaymentResourceRepository
+	userRepo        UserRepository
+	purchaseRepo    PurchaseRepository
+	transactionRepo TransactionRepository
+	payoutRepo      PayoutRepository
 }
 
 // PaymentResourceRepository is the interface for resource repository used by payment service
@@ -82,6 +91,7 @@ func NewPaymentService(
 	userRepo UserRepository,
 	purchaseRepo PurchaseRepository,
 	transactionRepo TransactionRepository,
+	payoutRepo PayoutRepository,
 ) *PaymentService {
 	return &PaymentService{
 		config:          cfg,
@@ -90,6 +100,7 @@ func NewPaymentService(
 		userRepo:        userRepo,
 		purchaseRepo:    purchaseRepo,
 		transactionRepo: transactionRepo,
+		payoutRepo:      payoutRepo,
 	}
 }
 
@@ -285,18 +296,92 @@ func (s *PaymentService) SettleEarnings(
 	if err != nil {
 		return fmt.Errorf("failed to get resource: %w", err)
 	}
+	if resource == nil {
+		return errors.New("resource not found")
+	}
 
 	// Get all completed transactions for this resource
-	// TODO: Implement batch settlement logic
+	transactions, _, err := s.transactionRepo.ListByResource(ctx, resourceID, 0, 10000)
+	if err != nil {
+		return fmt.Errorf("failed to list transactions: %w", err)
+	}
 
-	// For now, this is a placeholder for the settlement logic
-	// In production, this would:
-	// 1. Query all completed transactions for the resource
-	// 2. Calculate total earnings
-	// 3. Transfer developer's share to their wallet
-	// 4. Record the settlement
+	var totalDeveloperFee int64
+	var periodStart *time.Time
+	now := time.Now()
+	for _, tx := range transactions {
+		if tx.Status == models.TransactionStatusCompleted {
+			totalDeveloperFee += tx.DeveloperFee
+			if periodStart == nil || tx.CreatedAt.Before(*periodStart) {
+				periodStart = &tx.CreatedAt
+			}
+		}
+	}
 
-	_ = resource
+	if totalDeveloperFee <= 0 {
+		return nil
+	}
+
+	// Get resource owner's wallet address
+	ownerAddress, err := s.userRepo.GetWalletAddress(ctx, resource.OwnerID)
+	if err != nil {
+		return fmt.Errorf("failed to get owner wallet address: %w", err)
+	}
+
+	// Create pending payout record
+	payout := &models.Payout{
+		ID:          uuid.New().String(),
+		SellerID:    resource.OwnerID,
+		Amount:      totalDeveloperFee,
+		Status:      models.PayoutStatusPending,
+		Description: fmt.Sprintf("Settlement for resource %s", resourceID),
+		PeriodEnd:   now,
+		CreatedAt:   now,
+		UpdatedAt:   now,
+	}
+	if periodStart != nil {
+		payout.PeriodStart = *periodStart
+	}
+
+	if s.payoutRepo != nil {
+		if err := s.payoutRepo.Create(ctx, payout); err != nil {
+			return fmt.Errorf("failed to create payout record: %w", err)
+		}
+	}
+
+	// Transfer developer's share to their wallet
+	if s.aptosClient != nil {
+		txHash, err := s.aptosClient.TransferAIZC(ctx, s.config.PlatformWalletAddress, ownerAddress, totalDeveloperFee)
+		if err != nil {
+			if s.payoutRepo != nil {
+				payout.Status = models.PayoutStatusFailed
+				_ = s.payoutRepo.Update(ctx, payout)
+			}
+			return fmt.Errorf("failed to transfer developer earnings: %w", err)
+		}
+
+		_, err = s.aptosClient.WaitForTransaction(ctx, txHash, s.config.AptosConfig.TransactionTimeout)
+		if err != nil {
+			if s.payoutRepo != nil {
+				payout.Status = models.PayoutStatusFailed
+				_ = s.payoutRepo.Update(ctx, payout)
+			}
+			return fmt.Errorf("failed to confirm developer earnings transfer: %w", err)
+		}
+
+		payout.TxHash = txHash
+	}
+
+	// Mark payout as completed
+	if s.payoutRepo != nil {
+		payout.Status = models.PayoutStatusCompleted
+		payout.CompletedAt = &now
+		payout.UpdatedAt = now
+		if err := s.payoutRepo.Update(ctx, payout); err != nil {
+			return fmt.Errorf("failed to update payout record: %w", err)
+		}
+	}
+
 	return nil
 }
 
@@ -361,8 +446,17 @@ func (s *PaymentService) Refund(
 		return fmt.Errorf("failed to update transaction: %w", err)
 	}
 
-	// Revoke access
-	// TODO: Implement access revocation
+	// Revoke access by setting purchase expiry to now
+	purchase, err := s.purchaseRepo.GetPurchase(ctx, tx.UserID, tx.ResourceID)
+	if err != nil {
+		return fmt.Errorf("failed to get purchase for access revocation: %w", err)
+	}
+	if purchase != nil {
+		now := time.Now()
+		if err := s.purchaseRepo.UpdatePurchaseExpiry(ctx, purchase.ID, &now); err != nil {
+			return fmt.Errorf("failed to revoke access: %w", err)
+		}
+	}
 
 	return nil
 }
@@ -394,6 +488,6 @@ func (s *PaymentService) getPrice(resource *models.Resource, paymentType models.
 // markTransactionFailed marks a transaction as failed.
 func (s *PaymentService) markTransactionFailed(ctx context.Context, tx *models.Transaction, err error) {
 	tx.Status = models.TransactionStatusFailed
-	// TODO: Store error message in transaction
+	tx.ErrorMessage = err.Error()
 	_ = s.transactionRepo.Update(ctx, tx)
 }

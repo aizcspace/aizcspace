@@ -98,6 +98,28 @@ func (m *mockTransactionRepository) GetByTxHash(ctx context.Context, txHash stri
 	return args.Get(0).(*models.Transaction), args.Error(1)
 }
 
+func (m *mockTransactionRepository) ListByResource(ctx context.Context, resourceID string, offset, limit int) ([]*models.Transaction, int64, error) {
+	args := m.Called(ctx, resourceID, offset, limit)
+	if args.Get(0) == nil {
+		return nil, args.Get(1).(int64), args.Error(2)
+	}
+	return args.Get(0).([]*models.Transaction), args.Get(1).(int64), args.Error(2)
+}
+
+type mockPayoutRepository struct {
+	mock.Mock
+}
+
+func (m *mockPayoutRepository) Create(ctx context.Context, payout *models.Payout) error {
+	args := m.Called(ctx, payout)
+	return args.Error(0)
+}
+
+func (m *mockPayoutRepository) Update(ctx context.Context, payout *models.Payout) error {
+	args := m.Called(ctx, payout)
+	return args.Error(0)
+}
+
 type mockAptosClient struct {
 	mock.Mock
 }
@@ -138,7 +160,7 @@ func (m *mockAptosClient) BatchTransferAIZC(ctx context.Context, from string, tr
 	return args.Get(0).([]string), args.Error(1)
 }
 
-func setupPaymentService() (*PaymentService, *mockResourceRepository, *mockUserRepository, *mockPurchaseRepository, *mockTransactionRepository, *mockAptosClient) {
+func setupPaymentService() (*PaymentService, *mockResourceRepository, *mockUserRepository, *mockPurchaseRepository, *mockTransactionRepository, *mockAptosClient, *mockPayoutRepository) {
 	cfg := &config.PaymentConfig{
 		PlatformFeeRate:       0.2,
 		MinPurchaseAmount:     100,
@@ -156,14 +178,15 @@ func setupPaymentService() (*PaymentService, *mockResourceRepository, *mockUserR
 	purchaseRepo := new(mockPurchaseRepository)
 	transactionRepo := new(mockTransactionRepository)
 	aptosClient := new(mockAptosClient)
+	payoutRepo := new(mockPayoutRepository)
 
-	service := NewPaymentService(cfg, aptosClient, resourceRepo, userRepo, purchaseRepo, transactionRepo)
+	service := NewPaymentService(cfg, aptosClient, resourceRepo, userRepo, purchaseRepo, transactionRepo, payoutRepo)
 
-	return service, resourceRepo, userRepo, purchaseRepo, transactionRepo, aptosClient
+	return service, resourceRepo, userRepo, purchaseRepo, transactionRepo, aptosClient, payoutRepo
 }
 
 func TestPaymentService_Purchase_Success(t *testing.T) {
-	service, resourceRepo, userRepo, purchaseRepo, transactionRepo, aptosClient := setupPaymentService()
+	service, resourceRepo, userRepo, purchaseRepo, transactionRepo, aptosClient, _ := setupPaymentService()
 	ctx := context.Background()
 
 	resource := &models.Resource{
@@ -204,7 +227,7 @@ func TestPaymentService_Purchase_Success(t *testing.T) {
 }
 
 func TestPaymentService_Purchase_ResourceNotFound(t *testing.T) {
-	service, resourceRepo, _, _, _, _ := setupPaymentService()
+	service, resourceRepo, _, _, _, _, _ := setupPaymentService()
 	ctx := context.Background()
 
 	resourceRepo.On("GetByID", ctx, "resource-1").Return(nil, errors.New("not found"))
@@ -219,7 +242,7 @@ func TestPaymentService_Purchase_ResourceNotFound(t *testing.T) {
 }
 
 func TestPaymentService_Purchase_AlreadyPurchased(t *testing.T) {
-	service, resourceRepo, userRepo, _, _, _ := setupPaymentService()
+	service, resourceRepo, userRepo, _, _, _, _ := setupPaymentService()
 	ctx := context.Background()
 
 	resource := &models.Resource{
@@ -245,7 +268,7 @@ func TestPaymentService_Purchase_AlreadyPurchased(t *testing.T) {
 }
 
 func TestPaymentService_Purchase_InsufficientBalance(t *testing.T) {
-	service, resourceRepo, userRepo, _, _, aptosClient := setupPaymentService()
+	service, resourceRepo, userRepo, _, _, aptosClient, _ := setupPaymentService()
 	ctx := context.Background()
 
 	resource := &models.Resource{
@@ -260,7 +283,6 @@ func TestPaymentService_Purchase_InsufficientBalance(t *testing.T) {
 	resourceRepo.On("GetByID", ctx, "resource-1").Return(resource, nil)
 	userRepo.On("HasPurchased", ctx, "user-1", "resource-1").Return(false, nil)
 	userRepo.On("GetWalletAddress", ctx, "user-1").Return("0xuser", nil)
-	userRepo.On("GetWalletAddress", ctx, "owner-1").Return("0xowner", nil)
 	aptosClient.On("GetAIZCBalance", ctx, "0xuser").Return(int64(500), nil)
 
 	result, err := service.Purchase(ctx, "user-1", "resource-1", models.PaymentTypeOneTime)
@@ -275,7 +297,7 @@ func TestPaymentService_Purchase_InsufficientBalance(t *testing.T) {
 }
 
 func TestPaymentService_Purchase_BelowMinimum(t *testing.T) {
-	service, resourceRepo, _, _, _, _ := setupPaymentService()
+	service, resourceRepo, _, _, _, _, _ := setupPaymentService()
 	ctx := context.Background()
 
 	resource := &models.Resource{
@@ -299,7 +321,7 @@ func TestPaymentService_Purchase_BelowMinimum(t *testing.T) {
 }
 
 func TestPaymentService_Purchase_ResourceNotActive(t *testing.T) {
-	service, resourceRepo, _, _, _, _ := setupPaymentService()
+	service, resourceRepo, _, _, _, _, _ := setupPaymentService()
 	ctx := context.Background()
 
 	resource := &models.Resource{
@@ -323,7 +345,7 @@ func TestPaymentService_Purchase_ResourceNotActive(t *testing.T) {
 }
 
 func TestPaymentService_CheckAccess_HasAccess(t *testing.T) {
-	service, _, _, purchaseRepo, _, _ := setupPaymentService()
+	service, _, _, purchaseRepo, _, _, _ := setupPaymentService()
 	ctx := context.Background()
 
 	future := time.Now().Add(24 * time.Hour)
@@ -344,7 +366,7 @@ func TestPaymentService_CheckAccess_HasAccess(t *testing.T) {
 }
 
 func TestPaymentService_CheckAccess_NoPurchase(t *testing.T) {
-	service, _, _, purchaseRepo, _, _ := setupPaymentService()
+	service, _, _, purchaseRepo, _, _, _ := setupPaymentService()
 	ctx := context.Background()
 
 	purchaseRepo.On("GetPurchase", ctx, "user-1", "resource-1").Return(nil, nil)
@@ -358,7 +380,7 @@ func TestPaymentService_CheckAccess_NoPurchase(t *testing.T) {
 }
 
 func TestPaymentService_CheckAccess_ExpiredSubscription(t *testing.T) {
-	service, _, _, purchaseRepo, _, _ := setupPaymentService()
+	service, _, _, purchaseRepo, _, _, _ := setupPaymentService()
 	ctx := context.Background()
 
 	past := time.Now().Add(-24 * time.Hour)
@@ -379,7 +401,7 @@ func TestPaymentService_CheckAccess_ExpiredSubscription(t *testing.T) {
 }
 
 func TestPaymentService_Refund_Success(t *testing.T) {
-	service, _, userRepo, _, transactionRepo, aptosClient := setupPaymentService()
+	service, _, userRepo, purchaseRepo, transactionRepo, aptosClient, _ := setupPaymentService()
 	ctx := context.Background()
 
 	completedAt := time.Now().Add(-1 * time.Hour)
@@ -394,12 +416,19 @@ func TestPaymentService_Refund_Success(t *testing.T) {
 		CompletedAt: &completedAt,
 	}
 
+	purchase := &models.UserPurchase{
+		ID:         "purchase-1",
+		UserID:     "user-1",
+		ResourceID: "resource-1",
+	}
+
 	transactionRepo.On("GetByID", ctx, "tx-1").Return(tx, nil)
 	userRepo.On("GetWalletAddress", ctx, "user-1").Return("0xuser", nil)
-	userRepo.On("GetWalletAddress", ctx, "owner-1").Return("0xowner", nil)
 	aptosClient.On("TransferAIZC", ctx, "0xplatform", "0xuser", int64(1000)).Return("0xrefund-tx", nil)
 	aptosClient.On("WaitForTransaction", ctx, "0xrefund-tx", 60*time.Second).Return(&blockchain.TransactionResponse{Success: true}, nil)
 	transactionRepo.On("Update", ctx, mock.AnythingOfType("*models.Transaction")).Return(nil)
+	purchaseRepo.On("GetPurchase", ctx, "user-1", "resource-1").Return(purchase, nil)
+	purchaseRepo.On("UpdatePurchaseExpiry", ctx, "purchase-1", mock.AnythingOfType("*time.Time")).Return(nil)
 
 	err := service.Refund(ctx, "tx-1", "Customer request")
 
@@ -411,10 +440,11 @@ func TestPaymentService_Refund_Success(t *testing.T) {
 	transactionRepo.AssertExpectations(t)
 	userRepo.AssertExpectations(t)
 	aptosClient.AssertExpectations(t)
+	purchaseRepo.AssertExpectations(t)
 }
 
 func TestPaymentService_Refund_TransactionNotFound(t *testing.T) {
-	service, _, _, _, transactionRepo, _ := setupPaymentService()
+	service, _, _, _, transactionRepo, _, _ := setupPaymentService()
 	ctx := context.Background()
 
 	transactionRepo.On("GetByID", ctx, "tx-1").Return(nil, nil)
@@ -428,7 +458,7 @@ func TestPaymentService_Refund_TransactionNotFound(t *testing.T) {
 }
 
 func TestPaymentService_Refund_NotCompleted(t *testing.T) {
-	service, _, _, _, transactionRepo, _ := setupPaymentService()
+	service, _, _, _, transactionRepo, _, _ := setupPaymentService()
 	ctx := context.Background()
 
 	tx := &models.Transaction{
@@ -447,7 +477,7 @@ func TestPaymentService_Refund_NotCompleted(t *testing.T) {
 }
 
 func TestPaymentService_Refund_OutsideWindow(t *testing.T) {
-	service, _, _, _, transactionRepo, _ := setupPaymentService()
+	service, _, _, _, transactionRepo, _, _ := setupPaymentService()
 	ctx := context.Background()
 
 	completedAt := time.Now().Add(-48 * time.Hour) // Outside 24h window
@@ -468,7 +498,7 @@ func TestPaymentService_Refund_OutsideWindow(t *testing.T) {
 }
 
 func TestPaymentService_getPrice(t *testing.T) {
-	service, _, _, _, _, _ := setupPaymentService()
+	service, _, _, _, _, _, _ := setupPaymentService()
 
 	resource := &models.Resource{
 		Price:        1000,
@@ -523,7 +553,7 @@ func TestPaymentService_getPrice(t *testing.T) {
 }
 
 func TestPaymentService_Purchase_MonthlySubscription(t *testing.T) {
-	service, resourceRepo, userRepo, purchaseRepo, transactionRepo, aptosClient := setupPaymentService()
+	service, resourceRepo, userRepo, purchaseRepo, transactionRepo, aptosClient, _ := setupPaymentService()
 	ctx := context.Background()
 
 	resource := &models.Resource{
@@ -563,7 +593,7 @@ func TestPaymentService_Purchase_MonthlySubscription(t *testing.T) {
 }
 
 func TestPaymentService_Purchase_YearlySubscription(t *testing.T) {
-	service, resourceRepo, userRepo, purchaseRepo, transactionRepo, aptosClient := setupPaymentService()
+	service, resourceRepo, userRepo, purchaseRepo, transactionRepo, aptosClient, _ := setupPaymentService()
 	ctx := context.Background()
 
 	resource := &models.Resource{
@@ -601,7 +631,7 @@ func TestPaymentService_Purchase_YearlySubscription(t *testing.T) {
 }
 
 func TestPaymentService_Purchase_PlatformTransferFailure(t *testing.T) {
-	service, resourceRepo, userRepo, _, transactionRepo, aptosClient := setupPaymentService()
+	service, resourceRepo, userRepo, _, transactionRepo, aptosClient, _ := setupPaymentService()
 	ctx := context.Background()
 
 	resource := &models.Resource{
@@ -616,7 +646,6 @@ func TestPaymentService_Purchase_PlatformTransferFailure(t *testing.T) {
 	resourceRepo.On("GetByID", ctx, "resource-1").Return(resource, nil)
 	userRepo.On("HasPurchased", ctx, "user-1", "resource-1").Return(false, nil)
 	userRepo.On("GetWalletAddress", ctx, "user-1").Return("0xuser", nil)
-	userRepo.On("GetWalletAddress", ctx, "owner-1").Return("0xowner", nil)
 	aptosClient.On("GetAIZCBalance", ctx, "0xuser").Return(int64(5000), nil)
 	transactionRepo.On("Create", ctx, mock.AnythingOfType("*models.Transaction")).Return(nil)
 	aptosClient.On("TransferAIZC", ctx, "0xuser", "0xplatform", int64(200)).Return("", errors.New("transfer failed"))
@@ -636,7 +665,7 @@ func TestPaymentService_Purchase_PlatformTransferFailure(t *testing.T) {
 }
 
 func TestPaymentService_Purchase_DeveloperTransferFailure(t *testing.T) {
-	service, resourceRepo, userRepo, _, transactionRepo, aptosClient := setupPaymentService()
+	service, resourceRepo, userRepo, _, transactionRepo, aptosClient, _ := setupPaymentService()
 	ctx := context.Background()
 
 	resource := &models.Resource{
@@ -672,7 +701,7 @@ func TestPaymentService_Purchase_DeveloperTransferFailure(t *testing.T) {
 }
 
 func TestPaymentService_Purchase_WaitForTransactionFailure(t *testing.T) {
-	service, resourceRepo, userRepo, _, transactionRepo, aptosClient := setupPaymentService()
+	service, resourceRepo, userRepo, _, transactionRepo, aptosClient, _ := setupPaymentService()
 	ctx := context.Background()
 
 	resource := &models.Resource{
@@ -708,7 +737,7 @@ func TestPaymentService_Purchase_WaitForTransactionFailure(t *testing.T) {
 }
 
 func TestPaymentService_CheckAccess_Error(t *testing.T) {
-	service, _, _, purchaseRepo, _, _ := setupPaymentService()
+	service, _, _, purchaseRepo, _, _, _ := setupPaymentService()
 	ctx := context.Background()
 
 	purchaseRepo.On("GetPurchase", ctx, "user-1", "resource-1").Return(nil, errors.New("database error"))
@@ -723,7 +752,7 @@ func TestPaymentService_CheckAccess_Error(t *testing.T) {
 }
 
 func TestPaymentService_GetTransaction_Success(t *testing.T) {
-	service, _, _, _, transactionRepo, _ := setupPaymentService()
+	service, _, _, _, transactionRepo, _, _ := setupPaymentService()
 	ctx := context.Background()
 
 	tx := &models.Transaction{
@@ -746,7 +775,7 @@ func TestPaymentService_GetTransaction_Success(t *testing.T) {
 }
 
 func TestPaymentService_GetTransactionStatus(t *testing.T) {
-	service, _, _, _, _, aptosClient := setupPaymentService()
+	service, _, _, _, _, aptosClient, _ := setupPaymentService()
 	ctx := context.Background()
 
 	aptosClient.On("GetTransactionStatus", ctx, "0xtxhash").Return(blockchain.TransactionStatusSuccess, nil)
@@ -760,7 +789,7 @@ func TestPaymentService_GetTransactionStatus(t *testing.T) {
 }
 
 func TestPaymentService_SettleEarnings(t *testing.T) {
-	service, resourceRepo, _, _, _, _ := setupPaymentService()
+	service, resourceRepo, userRepo, _, transactionRepo, aptosClient, payoutRepo := setupPaymentService()
 	ctx := context.Background()
 
 	resource := &models.Resource{
@@ -768,17 +797,44 @@ func TestPaymentService_SettleEarnings(t *testing.T) {
 		OwnerID: "owner-1",
 	}
 
+	transactions := []*models.Transaction{
+		{
+			ID:           "tx-1",
+			ResourceID:   "resource-1",
+			Status:       models.TransactionStatusCompleted,
+			DeveloperFee: 800,
+			CreatedAt:    time.Now().Add(-48 * time.Hour),
+		},
+		{
+			ID:           "tx-2",
+			ResourceID:   "resource-1",
+			Status:       models.TransactionStatusCompleted,
+			DeveloperFee: 800,
+			CreatedAt:    time.Now().Add(-24 * time.Hour),
+		},
+	}
+
 	resourceRepo.On("GetByID", ctx, "resource-1").Return(resource, nil)
+	transactionRepo.On("ListByResource", ctx, "resource-1", 0, 10000).Return(transactions, int64(2), nil)
+	userRepo.On("GetWalletAddress", ctx, "owner-1").Return("0xowner", nil)
+	payoutRepo.On("Create", ctx, mock.AnythingOfType("*models.Payout")).Return(nil)
+	aptosClient.On("TransferAIZC", ctx, "0xplatform", "0xowner", int64(1600)).Return("0xpayout-tx", nil)
+	aptosClient.On("WaitForTransaction", ctx, "0xpayout-tx", 60*time.Second).Return(&blockchain.TransactionResponse{Success: true}, nil)
+	payoutRepo.On("Update", ctx, mock.AnythingOfType("*models.Payout")).Return(nil)
 
 	err := service.SettleEarnings(ctx, "resource-1")
 
 	assert.NoError(t, err)
 
 	resourceRepo.AssertExpectations(t)
+	transactionRepo.AssertExpectations(t)
+	userRepo.AssertExpectations(t)
+	aptosClient.AssertExpectations(t)
+	payoutRepo.AssertExpectations(t)
 }
 
 func TestPaymentService_SettleEarnings_ResourceNotFound(t *testing.T) {
-	service, resourceRepo, _, _, _, _ := setupPaymentService()
+	service, resourceRepo, _, _, _, _, _ := setupPaymentService()
 	ctx := context.Background()
 
 	resourceRepo.On("GetByID", ctx, "resource-1").Return(nil, errors.New("not found"))
@@ -789,4 +845,24 @@ func TestPaymentService_SettleEarnings_ResourceNotFound(t *testing.T) {
 	assert.Contains(t, err.Error(), "failed to get resource")
 
 	resourceRepo.AssertExpectations(t)
+}
+
+func TestPaymentService_SettleEarnings_NoTransactions(t *testing.T) {
+	service, resourceRepo, _, _, transactionRepo, _, _ := setupPaymentService()
+	ctx := context.Background()
+
+	resource := &models.Resource{
+		ID:      "resource-1",
+		OwnerID: "owner-1",
+	}
+
+	resourceRepo.On("GetByID", ctx, "resource-1").Return(resource, nil)
+	transactionRepo.On("ListByResource", ctx, "resource-1", 0, 10000).Return([]*models.Transaction{}, int64(0), nil)
+
+	err := service.SettleEarnings(ctx, "resource-1")
+
+	assert.NoError(t, err)
+
+	resourceRepo.AssertExpectations(t)
+	transactionRepo.AssertExpectations(t)
 }

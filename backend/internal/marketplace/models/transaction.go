@@ -69,6 +69,7 @@ type Transaction struct {
 	TxHash       string            `json:"tx_hash" gorm:"index"`           // On-chain transaction hash
 	RefundTxHash string            `json:"refund_tx_hash" gorm:"index"`    // Refund transaction hash
 	RefundReason string            `json:"refund_reason"`
+	ErrorMessage string            `json:"error_message"`                   // Error message for failed transactions
 	CreatedAt    time.Time         `json:"created_at" gorm:"autoCreateTime"`
 	UpdatedAt    time.Time         `json:"updated_at" gorm:"autoUpdateTime"`
 	CompletedAt  *time.Time        `json:"completed_at"`
