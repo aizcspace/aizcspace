@@ -24,11 +24,8 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"google.golang.org/grpc"
 
-	"gaas-platform/backend/api/proto/vphonepb"
 	"gaas-platform/backend/internal/gateway/bifrost"
-	vphonegrpc "gaas-platform/backend/internal/vphone/grpc"
 )
 
 // serviceProxy 创建到后端微服务的反向代理处理器（路径不变）

@@ -25,8 +25,8 @@ func TestNewCalculator(t *testing.T) {
 		t.Errorf("expected storage rate 10, got %d", calc.BaseStorageRate)
 	}
 
-	if calc.BaseGPURate != 10000 {
-		t.Errorf("expected GPU rate 10000, got %d", calc.BaseGPURate)
+	if calc.BaseIPRate != 1000 {
+		t.Errorf("expected IP rate 1000, got %d", calc.BaseIPRate)
 	}
 }
 
@@ -77,22 +77,22 @@ func TestCalculateMonthlyFee(t *testing.T) {
 func TestCalculateVMMonthlyCost(t *testing.T) {
 	calc := NewCalculator()
 
-	// Test with 2 CPU, 4GB memory, 50GB storage, 0 GPU
-	cost := calc.CalculateVMMonthlyCost(2, 4, 50, 0)
+	// Test with 2 CPU, 4GB memory, 50GB storage, 0 IP
+	cost := calc.CalculatePodMonthlyCost(2, 4, 50, 0)
 
-	// Expected: 2*1000 + 4*200 + 50*10 + 0*10000 = 2000 + 800 + 500 = 3300
-	expectedCost := int64(3300)
+	// Expected: 2*500 + 4*300 + 50*50 + 0*1000 = 1000 + 1200 + 2500 = 4700
+	expectedCost := int64(4700)
 	if cost != expectedCost {
 		t.Errorf("expected cost %d, got %d", expectedCost, cost)
 	}
 
-	// Test with GPU
-	costWithGPU := calc.CalculateVMMonthlyCost(4, 8, 100, 1)
+	// Test with IP
+	costWithIP := calc.CalculatePodMonthlyCost(4, 8, 100, 1)
 
-	// Expected: 4*1000 + 8*200 + 100*10 + 1*10000 = 4000 + 1600 + 1000 + 10000 = 16600
-	expectedCostWithGPU := int64(16600)
-	if costWithGPU != expectedCostWithGPU {
-		t.Errorf("expected cost with GPU %d, got %d", expectedCostWithGPU, costWithGPU)
+	// Expected: 4*500 + 8*300 + 100*50 + 1*1000 = 2000 + 2400 + 5000 + 1000 = 10400
+	expectedCostWithIP := int64(10400)
+	if costWithIP != expectedCostWithIP {
+		t.Errorf("expected cost with IP %d, got %d", expectedCostWithIP, costWithIP)
 	}
 }
 
@@ -155,11 +155,11 @@ func TestCalculateAnnualSavings(t *testing.T) {
 func TestCalculateUsageCost(t *testing.T) {
 	calc := NewCalculator()
 
-	usage := &ResourceUsage{
+	usage := &PodResourceUsage{
 		CPUHours:       720,  // 1 CPU core for 1 month
 		MemoryGBHours:  2880, // 4GB for 1 month
 		StorageGBHours: 36000, // 50GB for 1 month
-		GPUHours:       0,
+		IPHours:        0,
 	}
 
 	cost := calc.CalculateUsageCost(usage)

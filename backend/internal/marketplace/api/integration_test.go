@@ -63,6 +63,14 @@ func (m *mockResourceService) ListResources(ctx context.Context, filters service
 	return args.Get(0).(*services.SearchResult), args.Error(1)
 }
 
+func (m *mockResourceService) GetPurchasedResourcesByUser(ctx context.Context, userID string, resourceType models.ResourceType, page, pageSize int) (*services.SearchResult, error) {
+	args := m.Called(ctx, userID, resourceType, page, pageSize)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*services.SearchResult), args.Error(1)
+}
+
 type mockPaymentService struct {
 	mock.Mock
 }

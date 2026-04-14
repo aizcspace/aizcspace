@@ -2,6 +2,7 @@ package auth
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -11,13 +12,25 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"gaas-platform/backend/internal/auth/jwt"
+	"gaas-platform/backend/internal/user/domain"
 )
+
+// mockUserRepo is a mock implementation of UserRepositoryInterface
+type mockUserRepo struct{}
+
+func (m *mockUserRepo) GetByKeycloakID(ctx context.Context, keycloakID string) (*domain.User, error) {
+	return nil, nil
+}
+
+func (m *mockUserRepo) GetByEmail(ctx context.Context, email string) (*domain.User, error) {
+	return nil, nil
+}
 
 func TestHandler_Me(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	// Create handler
-	handler := NewHandler("http://localhost:7082", "gaas", "gaas-backend", "", []byte("test-secret"))
+	handler := NewHandler("http://localhost:7082", "gaas", "gaas-backend", "", []byte("test-secret"), &mockUserRepo{})
 
 	// Create router with JWT middleware
 	validator := jwt.NewValidatorWithSecret([]byte("test-secret"))
@@ -69,7 +82,7 @@ func TestHandler_Me(t *testing.T) {
 func TestHandler_Login_Validation(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
-	handler := NewHandler("http://localhost:7082", "gaas", "gaas-backend", "", []byte("test-secret"))
+	handler := NewHandler("http://localhost:7082", "gaas", "gaas-backend", "", []byte("test-secret"), &mockUserRepo{})
 	router := gin.New()
 	authGroup := router.Group("/api/v1")
 	RegisterRoutes(authGroup, handler, nil)
@@ -106,7 +119,7 @@ func TestHandler_Login_Validation(t *testing.T) {
 func TestHandler_RefreshToken_Validation(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
-	handler := NewHandler("http://localhost:7082", "gaas", "gaas-backend", "", []byte("test-secret"))
+	handler := NewHandler("http://localhost:7082", "gaas", "gaas-backend", "", []byte("test-secret"), &mockUserRepo{})
 	router := gin.New()
 	authGroup := router.Group("/api/v1")
 	RegisterRoutes(authGroup, handler, nil)
@@ -127,7 +140,7 @@ func TestHandler_RefreshToken_Validation(t *testing.T) {
 func TestHandler_Logout_Validation(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
-	handler := NewHandler("http://localhost:7082", "gaas", "gaas-backend", "", []byte("test-secret"))
+	handler := NewHandler("http://localhost:7082", "gaas", "gaas-backend", "", []byte("test-secret"), &mockUserRepo{})
 	router := gin.New()
 	authGroup := router.Group("/api/v1")
 	RegisterRoutes(authGroup, handler, nil)

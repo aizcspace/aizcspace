@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"strconv"
 	"time"
 
 	"gaas-platform/backend/internal/miner/v2/proxy"
@@ -209,7 +210,7 @@ func (s *ProxyProviderService) TestProvider(ctx context.Context, providerID stri
 			result.ErrorMessage = fmt.Sprintf("unexpected status code: %d", resp.StatusCode)
 		}
 	} else if provider.Host != "" && provider.Port > 0 {
-		addr := fmt.Sprintf("%s:%d", provider.Host, provider.Port)
+		addr := net.JoinHostPort(provider.Host, strconv.Itoa(provider.Port))
 		conn, err := net.DialTimeout("tcp", addr, 10*time.Second)
 		if err != nil {
 			result.ErrorMessage = fmt.Sprintf("tcp connection failed: %v", err)

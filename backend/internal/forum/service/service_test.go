@@ -304,6 +304,16 @@ func (m *MockForumRepository) CountUnreadNotifications(ctx context.Context, user
 	return args.Get(0).(int64), args.Error(1)
 }
 
+func (m *MockForumRepository) CreateMention(ctx context.Context, mention *types.Mention) error {
+	args := m.Called(ctx, mention)
+	return args.Error(0)
+}
+
+func (m *MockForumRepository) GetUserIDByName(ctx context.Context, name string) (string, error) {
+	args := m.Called(ctx, name)
+	return args.String(0), args.Error(1)
+}
+
 func (m *MockForumRepository) SearchPosts(ctx context.Context, keyword string, page, pageSize int) ([]types.Post, int64, error) {
 	args := m.Called(ctx, keyword, page, pageSize)
 	return args.Get(0).([]types.Post), args.Get(1).(int64), args.Error(2)

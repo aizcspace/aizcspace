@@ -123,6 +123,131 @@ func (m *MockWorkflowService) GetNodeTypeSchema(nodeType string) (map[string]int
 	return args.Get(0).(map[string]interface{}), args.Error(1)
 }
 
+func (m *MockWorkflowService) CloneWorkflow(ctx interface{}, id string, newName string, ownerID string) (*WorkflowResponse, error) {
+	args := m.Called(ctx, id, newName, ownerID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*WorkflowResponse), args.Error(1)
+}
+
+func (m *MockWorkflowService) CreateSchedule(ctx interface{}, req *CreateScheduleRequest, userID string) (*ScheduleResponse, error) {
+	args := m.Called(ctx, req, userID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*ScheduleResponse), args.Error(1)
+}
+
+func (m *MockWorkflowService) CreateWebhook(ctx interface{}, req *CreateWebhookRequest, userID string) (*WebhookResponse, error) {
+	args := m.Called(ctx, req, userID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*WebhookResponse), args.Error(1)
+}
+
+func (m *MockWorkflowService) ListSchedules(ctx interface{}, workflowID string, page, pageSize int) ([]*ScheduleResponse, int64, error) {
+	args := m.Called(ctx, workflowID, page, pageSize)
+	return args.Get(0).([]*ScheduleResponse), args.Get(1).(int64), args.Error(2)
+}
+
+func (m *MockWorkflowService) GetSchedule(ctx interface{}, id string) (*ScheduleResponse, error) {
+	args := m.Called(ctx, id)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*ScheduleResponse), args.Error(1)
+}
+
+func (m *MockWorkflowService) UpdateSchedule(ctx interface{}, id string, req *UpdateScheduleRequest) (*ScheduleResponse, error) {
+	args := m.Called(ctx, id, req)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*ScheduleResponse), args.Error(1)
+}
+
+func (m *MockWorkflowService) DeleteSchedule(ctx interface{}, id string) error {
+	args := m.Called(ctx, id)
+	return args.Error(0)
+}
+
+func (m *MockWorkflowService) ListWebhooks(ctx interface{}, workflowID string) ([]*WebhookResponse, error) {
+	args := m.Called(ctx, workflowID)
+	return args.Get(0).([]*WebhookResponse), args.Error(1)
+}
+
+func (m *MockWorkflowService) GetWebhook(ctx interface{}, id string) (*WebhookResponse, error) {
+	args := m.Called(ctx, id)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*WebhookResponse), args.Error(1)
+}
+
+func (m *MockWorkflowService) UpdateWebhook(ctx interface{}, id string, req *UpdateWebhookRequest) (*WebhookResponse, error) {
+	args := m.Called(ctx, id, req)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*WebhookResponse), args.Error(1)
+}
+
+func (m *MockWorkflowService) DeleteWebhook(ctx interface{}, id string) error {
+	args := m.Called(ctx, id)
+	return args.Error(0)
+}
+
+func (m *MockWorkflowService) RegenerateWebhookSecret(ctx interface{}, id string) (string, error) {
+	args := m.Called(ctx, id)
+	return args.String(0), args.Error(1)
+}
+
+func (m *MockWorkflowService) ListTemplates(ctx interface{}, filter *ListTemplatesRequest) ([]*TemplateResponse, int64, error) {
+	args := m.Called(ctx, filter)
+	return args.Get(0).([]*TemplateResponse), args.Get(1).(int64), args.Error(2)
+}
+
+func (m *MockWorkflowService) GetTemplate(ctx interface{}, id string) (*TemplateResponse, error) {
+	args := m.Called(ctx, id)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*TemplateResponse), args.Error(1)
+}
+
+func (m *MockWorkflowService) ListWorkflowVersions(ctx interface{}, workflowID string) ([]*WorkflowVersionResponse, int64, error) {
+	args := m.Called(ctx, workflowID)
+	return args.Get(0).([]*WorkflowVersionResponse), args.Get(1).(int64), args.Error(2)
+}
+
+func (m *MockWorkflowService) CreateWorkflowVersion(ctx interface{}, workflowID string, createdBy string, changeLog string) (*WorkflowVersionResponse, error) {
+	args := m.Called(ctx, workflowID, createdBy, changeLog)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*WorkflowVersionResponse), args.Error(1)
+}
+
+func (m *MockWorkflowService) RestoreWorkflowVersion(ctx interface{}, workflowID string, versionID string) error {
+	args := m.Called(ctx, workflowID, versionID)
+	return args.Error(0)
+}
+
+func (m *MockWorkflowService) PublishWorkflow(ctx interface{}, id string) error {
+	args := m.Called(ctx, id)
+	return args.Error(0)
+}
+
+func (m *MockWorkflowService) InstallTemplateAsWorkflow(ctx interface{}, templateID string, userID string) (*WorkflowResponse, error) {
+	args := m.Called(ctx, templateID, userID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*WorkflowResponse), args.Error(1)
+}
+
 // setupTestRouter 设置测试路由
 func setupTestRouter(mockService *MockWorkflowService) *gin.Engine {
 	gin.SetMode(gin.TestMode)

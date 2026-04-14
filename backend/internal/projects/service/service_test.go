@@ -72,6 +72,11 @@ func (m *MockRepository) GetMember(ctx context.Context, projectID uuid.UUID, key
 	return args.Get(0).(*domain.Member), args.Error(1)
 }
 
+func (m *MockRepository) CountByOwnerAndStatus(ctx context.Context, ownerID string, status string) (int64, error) {
+	args := m.Called(ctx, ownerID, status)
+	return args.Get(0).(int64), args.Error(1)
+}
+
 func TestCreateProject(t *testing.T) {
 	mockRepo := new(MockRepository)
 	svc := NewService(mockRepo)

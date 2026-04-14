@@ -26,6 +26,17 @@ func (m *MockProjectService) CountByOwnerAndStatus(ctx interface{}, ownerID stri
 	return m.countByOwnerAndStatus, m.err
 }
 
+// MockWalletService is a mock implementation of WalletService for testing
+type MockWalletService struct {
+	balance  float64
+	currency string
+	err      error
+}
+
+func (m *MockWalletService) GetBalance(ctx interface{}, userID string) (float64, string, error) {
+	return m.balance, m.currency, m.err
+}
+
 func TestGetUserHeader(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
@@ -78,7 +89,8 @@ func TestGetUserHeader(t *testing.T) {
 			}
 
 			// Create handler
-			handler := NewHandler(mockService)
+			mockWallet := &MockWalletService{balance: 100.0, currency: "AIZC"}
+			handler := NewHandler(mockService, mockWallet)
 
 			// Create router
 			router := gin.New()
@@ -123,7 +135,8 @@ func TestGetUserHeaderResponseStructure(t *testing.T) {
 		countByOwnerAndStatus: 8,
 	}
 
-	handler := NewHandler(mockService)
+	mockWallet := &MockWalletService{balance: 100.0, currency: "AIZC"}
+	handler := NewHandler(mockService, mockWallet)
 	router := gin.New()
 	v1 := router.Group("/api/v1")
 	handler.RegisterRoutes(v1)

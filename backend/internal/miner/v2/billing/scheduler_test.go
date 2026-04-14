@@ -123,8 +123,12 @@ func TestBillingPlan(t *testing.T) {
 		Description:  "Professional mining plan",
 		MonthlyFee:   1000,  // $10
 		YearlyFee:    10000, // $100 (17% discount)
-		MaxVMs:       5,
-		MaxAccounts:  20,
+		Resources: PodResources{
+			CPU:     4,
+			Memory:  8,
+			Storage: 100,
+			IPCount: 2,
+		},
 		SupportLevel: "priority",
 		IsActive:     true,
 	}
