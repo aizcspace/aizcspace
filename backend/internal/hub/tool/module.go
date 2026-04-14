@@ -4,6 +4,11 @@ package tool
 import (
 	"context"
 	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -101,21 +106,53 @@ func (e *defaultLocalExecutor) GetImplementation(toolID string) ToolImplementati
 }
 
 func (e *defaultLocalExecutor) ReadFile(path string) (string, error) {
-	return "", fmt.Errorf("not implemented")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	return string(data), nil
 }
 
 func (e *defaultLocalExecutor) WriteFile(path string, content string) error {
-	return fmt.Errorf("not implemented")
+	return os.WriteFile(path, []byte(content), 0644)
 }
 
 func (e *defaultLocalExecutor) EditFile(path string, oldStr string, newStr string) error {
-	return fmt.Errorf("not implemented")
+	content, err := e.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	content = strings.Replace(content, oldStr, newStr, -1)
+	return e.WriteFile(path, content)
 }
 
 func (e *defaultLocalExecutor) FetchURL(ctx context.Context, url string) (string, error) {
-	return "", fmt.Errorf("not implemented")
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("User-Agent", "GAAS-Hub-Tool/1.0")
+
+	client := &http.Client{Timeout: 30 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 {
+		return "", fmt.Errorf("HTTP %d: %s", resp.StatusCode, resp.Status)
+	}
+
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", err
+	}
+	return string(data), nil
 }
 
 func (e *defaultLocalExecutor) SearchWeb(ctx context.Context, query string) ([]SearchResult, error) {
-	return nil, fmt.Errorf("not implemented")
+	// Default implementation returns empty results
+	// A real implementation would integrate with a search API
+	return []SearchResult{}, nil
 }

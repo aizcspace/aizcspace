@@ -218,8 +218,9 @@ func (s *WalletService) CreateSubWallet(ctx context.Context, userID string, reso
 		CreatedAt:    time.Now(),
 	}
 
-	// TODO: Save subwallet to repository
-	_ = sub
+	if err := s.walletRepo.CreateSubWallet(sub); err != nil {
+		return nil, fmt.Errorf("failed to create subwallet: %w", err)
+	}
 
 	return sub, nil
 }

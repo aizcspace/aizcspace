@@ -1,9 +1,14 @@
 package vector
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
 	"strings"
+	"time"
 )
 
 // EmbedderConfig holds embedder configuration
@@ -124,12 +129,42 @@ func (e *Embedder) embed(ctx context.Context, text string) ([]float32, error) {
 
 // callLiteLLM makes HTTP call to LiteLLM API
 func callLiteLLM(ctx context.Context, p *LiteLLMProtocol, reqBody map[string]interface{}) (map[string]interface{}, error) {
-	// This is a placeholder - in production use proper HTTP client
-	// The actual implementation would use net/http to call LiteLLM
-	
-	// LiteLLM format: POST https://{base_url}/embedding
-	// Headers: Authorization: Bearer {api_key}
-	// Body: {"model": "bge-m3", "input": "text"}
-	
-	return nil, fmt.Errorf("not implemented - use actual HTTP client")
+	bodyBytes, err := json.Marshal(reqBody)
+	if err != nil {
+		return nil, fmt.Errorf("marshal request: %w", err)
+	}
+
+	url := p.baseURL + p.endpoint
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(bodyBytes))
+	if err != nil {
+		return nil, fmt.Errorf("create request: %w", err)
+	}
+
+	req.Header.Set("Content-Type", "application/json")
+	if p.apiKey != "" {
+		req.Header.Set("Authorization", "Bearer "+p.apiKey)
+	}
+
+	client := &http.Client{Timeout: 30 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("http do: %w", err)
+	}
+	defer resp.Body.Close()
+
+	respBody, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("read response: %w", err)
+	}
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("unexpected status %d: %s", resp.StatusCode, string(respBody))
+	}
+
+	var result map[string]interface{}
+	if err := json.Unmarshal(respBody, &result); err != nil {
+		return nil, fmt.Errorf("unmarshal response: %w", err)
+	}
+
+	return result, nil
 }

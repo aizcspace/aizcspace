@@ -4,6 +4,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"sync"
 	"time"
 
 	"gaas-platform/backend/internal/billing/repository"
@@ -61,8 +62,10 @@ type PODConfig struct {
 
 // SubscriptionService provides subscription management
 type SubscriptionService struct {
-	repo       repository.BillingRepository
-	pricingSvc *PricingService
+	repo          repository.BillingRepository
+	pricingSvc    *PricingService
+	subscriptions map[string]*Subscription // in-memory store by ID
+	mu            sync.RWMutex
 }
 
 // PricingService handles pricing calculations
@@ -123,8 +126,9 @@ func (s *PricingService) CalculateRequiredStake() (float64, error) {
 // NewSubscriptionService creates a new subscription service
 func NewSubscriptionService(repo repository.BillingRepository) *SubscriptionService {
 	return &SubscriptionService{
-		repo:       repo,
-		pricingSvc: NewPricingService(),
+		repo:          repo,
+		pricingSvc:    NewPricingService(),
+		subscriptions: make(map[string]*Subscription),
 	}
 }
 
@@ -171,7 +175,10 @@ func (s *SubscriptionService) CreateSubscription(ctx context.Context, req *Creat
 		UpdatedAt:        time.Now(),
 	}
 
-	// TODO: Save to database
+	s.mu.Lock()
+	s.subscriptions[sub.ID] = sub
+	s.mu.Unlock()
+
 	_ = requiredStake
 
 	return sub, nil
@@ -218,14 +225,28 @@ func (s *SubscriptionService) UpgradeSubscription(ctx context.Context, subscript
 
 // GetSubscription retrieves a subscription by ID
 func (s *SubscriptionService) GetSubscription(ctx context.Context, subscriptionID string) (*Subscription, error) {
-	// TODO: Implement get logic
-	return nil, fmt.Errorf("not implemented")
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	sub, ok := s.subscriptions[subscriptionID]
+	if !ok {
+		return nil, fmt.Errorf("subscription not found")
+	}
+	return sub, nil
 }
 
 // ListUserSubscriptions lists all subscriptions for a user
 func (s *SubscriptionService) ListUserSubscriptions(ctx context.Context, userID string) ([]*Subscription, error) {
-	// TODO: Implement list logic
-	return []*Subscription{}, nil
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	var result []*Subscription
+	for _, sub := range s.subscriptions {
+		if sub.UserID == userID {
+			result = append(result, sub)
+		}
+	}
+	return result, nil
 }
 
 // CheckStakingRatio checks if staking ratio is healthy

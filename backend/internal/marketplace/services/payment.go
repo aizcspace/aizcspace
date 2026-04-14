@@ -58,7 +58,29 @@ type TransactionRepository interface {
 	Update(ctx context.Context, tx *models.Transaction) error
 	GetByID(ctx context.Context, id string) (*models.Transaction, error)
 	GetByTxHash(ctx context.Context, txHash string) (*models.Transaction, error)
+	ListByUser(ctx context.Context, userID string, offset, limit int) ([]*models.Transaction, int64, error)
 	ListByResource(ctx context.Context, resourceID string, offset, limit int) ([]*models.Transaction, int64, error)
+	ListBySeller(ctx context.Context, sellerID string, offset, limit int) ([]*models.Transaction, int64, error)
+	ListByStatus(ctx context.Context, status models.TransactionStatus, offset, limit int) ([]*models.Transaction, int64, error)
+	ListByFilter(ctx context.Context, filter TransactionFilter) ([]*models.Transaction, int64, error)
+	CountByFilter(ctx context.Context, filter TransactionFilter) (int64, error)
+	ListNeedingSettlement(ctx context.Context, before time.Time, limit int) ([]*models.Transaction, error)
+	GetResourceStats(ctx context.Context, resourceID string) (*models.TransactionResourceStats, error)
+	GetDeveloperStats(ctx context.Context, developerID string, startTime, endTime *time.Time) (*DeveloperStats, error)
+	GetPlatformStats(ctx context.Context, startTime, endTime *time.Time) (*PlatformStats, error)
+}
+
+// TransactionFilter provides filtering options for transaction queries.
+type TransactionFilter struct {
+	UserID     string
+	ResourceID string
+	OwnerID    string
+	Status     models.TransactionStatus
+	Type       models.PaymentType
+	StartTime  *time.Time
+	EndTime    *time.Time
+	Limit      int
+	Offset     int
 }
 
 // PayoutRepository defines the interface for payout data access.

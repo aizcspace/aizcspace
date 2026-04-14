@@ -96,3 +96,8 @@ func (r *WalletRepository) ListSubWalletsByUserID(userID string) ([]domain.SubWa
 	err := r.db.Where("user_id = ?", userID).Find(&sws).Error
 	return sws, err
 }
+
+// CreateSubWallet 创建子钱包
+func (r *WalletRepository) CreateSubWallet(sw *domain.SubWallet) error {
+	return r.db.Create(sw).Error
+}

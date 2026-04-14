@@ -106,9 +106,17 @@ func (s *TransactionService) GetUserTransactions(
 		offset = 0
 	}
 
-	// TODO: Implement pagination in repository
-	// For now, we'll need to add this method to the repository interface
-	return nil, fmt.Errorf("not implemented")
+	transactions, _, err := s.repo.ListByUser(ctx, userID, offset, limit)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list user transactions: %w", err)
+	}
+
+	result := make([]models.Transaction, len(transactions))
+	for i, tx := range transactions {
+		result[i] = *tx
+	}
+
+	return result, nil
 }
 
 // GetUserTransactionsByStatus retrieves user transactions filtered by status.
@@ -135,8 +143,17 @@ func (s *TransactionService) GetUserTransactionsByStatus(
 		offset = 0
 	}
 
-	// TODO: Implement in repository
-	return nil, fmt.Errorf("not implemented")
+	transactions, _, err := s.repo.ListByStatus(ctx, status, offset, limit)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list user transactions by status: %w", err)
+	}
+
+	result := make([]models.Transaction, len(transactions))
+	for i, tx := range transactions {
+		result[i] = *tx
+	}
+
+	return result, nil
 }
 
 // GetResourceTransactions retrieves all transactions for a resource.
@@ -162,8 +179,17 @@ func (s *TransactionService) GetResourceTransactions(
 		offset = 0
 	}
 
-	// TODO: Implement in repository
-	return nil, fmt.Errorf("not implemented")
+	transactions, _, err := s.repo.ListByResource(ctx, resourceID, offset, limit)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list resource transactions: %w", err)
+	}
+
+	result := make([]models.Transaction, len(transactions))
+	for i, tx := range transactions {
+		result[i] = *tx
+	}
+
+	return result, nil
 }
 
 // GetResourceStats retrieves sales statistics for a resource.
@@ -172,17 +198,11 @@ func (s *TransactionService) GetResourceStats(ctx context.Context, resourceID st
 		return nil, fmt.Errorf("resource ID is required")
 	}
 
-	// TODO: Implement aggregate query in repository
-	// For now, return empty stats
-	return &models.TransactionResourceStats{
-		ResourceID:       resourceID,
-		TotalSales:       0,
-		TotalRevenue:     0,
-		PlatformRevenue:  0,
-		DeveloperRevenue: 0,
-		RefundCount:      0,
-		RefundAmount:     0,
-	}, nil
+	stats, err := s.repo.GetResourceStats(ctx, resourceID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get resource stats: %w", err)
+	}
+	return stats, nil
 }
 
 // GetDeveloperStats retrieves sales statistics for a developer.
@@ -196,14 +216,11 @@ func (s *TransactionService) GetDeveloperStats(
 		return nil, fmt.Errorf("developer ID is required")
 	}
 
-	// TODO: Implement aggregate query in repository
-	return &DeveloperStats{
-		DeveloperID:      developerID,
-		TotalSales:       0,
-		TotalRevenue:     0,
-		PlatformRevenue:  0,
-		DeveloperRevenue: 0,
-	}, nil
+	stats, err := s.repo.GetDeveloperStats(ctx, developerID, startTime, endTime)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get developer stats: %w", err)
+	}
+	return stats, nil
 }
 
 // DeveloperStats represents statistics for a developer.
@@ -223,15 +240,11 @@ func (s *TransactionService) GetPlatformStats(
 	startTime *time.Time,
 	endTime *time.Time,
 ) (*PlatformStats, error) {
-	// TODO: Implement aggregate query in repository
-	return &PlatformStats{
-		TotalTransactions: 0,
-		TotalVolume:       0,
-		TotalPlatformFee:  0,
-		TotalDeveloperFee: 0,
-		TotalRefunds:      0,
-		TotalRefundAmount: 0,
-	}, nil
+	stats, err := s.repo.GetPlatformStats(ctx, startTime, endTime)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get platform stats: %w", err)
+	}
+	return stats, nil
 }
 
 // PlatformStats represents platform-wide statistics.
@@ -259,8 +272,17 @@ func (s *TransactionService) GetPendingTransactions(
 		limit = 1000
 	}
 
-	// TODO: Implement in repository
-	return nil, fmt.Errorf("not implemented")
+	transactions, _, err := s.repo.ListByStatus(ctx, models.TransactionStatusPending, 0, limit)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list pending transactions: %w", err)
+	}
+
+	result := make([]models.Transaction, len(transactions))
+	for i, tx := range transactions {
+		result[i] = *tx
+	}
+
+	return result, nil
 }
 
 // GetTransactionsNeedingSettlement retrieves transactions that need settlement.
@@ -277,8 +299,17 @@ func (s *TransactionService) GetTransactionsNeedingSettlement(
 		limit = 1000
 	}
 
-	// TODO: Implement in repository
-	return nil, fmt.Errorf("not implemented")
+	transactions, err := s.repo.ListNeedingSettlement(ctx, before, limit)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list transactions needing settlement: %w", err)
+	}
+
+	result := make([]models.Transaction, len(transactions))
+	for i, tx := range transactions {
+		result[i] = *tx
+	}
+
+	return result, nil
 }
 
 // CancelTransaction cancels a pending transaction.
@@ -374,8 +405,29 @@ func (s *TransactionService) ListTransactions(
 		options.Offset = 0
 	}
 
-	// TODO: Implement in repository
-	return nil, fmt.Errorf("not implemented")
+	filter := TransactionFilter{
+		UserID:     options.UserID,
+		ResourceID: options.ResourceID,
+		OwnerID:    options.OwnerID,
+		Status:     options.Status,
+		Type:       options.Type,
+		StartTime:  options.StartTime,
+		EndTime:    options.EndTime,
+		Limit:      options.Limit,
+		Offset:     options.Offset,
+	}
+
+	transactions, _, err := s.repo.ListByFilter(ctx, filter)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list transactions: %w", err)
+	}
+
+	result := make([]models.Transaction, len(transactions))
+	for i, tx := range transactions {
+		result[i] = *tx
+	}
+
+	return result, nil
 }
 
 // CountTransactions counts transactions based on filter options.
@@ -383,6 +435,20 @@ func (s *TransactionService) CountTransactions(
 	ctx context.Context,
 	options TransactionListOptions,
 ) (int64, error) {
-	// TODO: Implement in repository
-	return 0, fmt.Errorf("not implemented")
+	filter := TransactionFilter{
+		UserID:     options.UserID,
+		ResourceID: options.ResourceID,
+		OwnerID:    options.OwnerID,
+		Status:     options.Status,
+		Type:       options.Type,
+		StartTime:  options.StartTime,
+		EndTime:    options.EndTime,
+	}
+
+	count, err := s.repo.CountByFilter(ctx, filter)
+	if err != nil {
+		return 0, fmt.Errorf("failed to count transactions: %w", err)
+	}
+
+	return count, nil
 }
