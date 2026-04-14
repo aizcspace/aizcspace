@@ -123,8 +123,8 @@ func TestCodeNodeExecutor_ValidateConfig(t *testing.T) {
 		{
 			name: "With input variables",
 			config: map[string]interface{}{
-				"language": "python",
-				"code":     "print(data)",
+				"language": "javascript",
+				"code":     "inputs.data",
 				"input_variables": map[string]interface{}{
 					"data": "test",
 				},
@@ -159,71 +159,83 @@ func TestCodeNodeExecutor_Execute(t *testing.T) {
 		checkResult func(*testing.T, map[string]interface{})
 	}{
 		{
-			name: "Execute JavaScript",
+			name: "Execute JavaScript simple math",
 			config: map[string]interface{}{
 				"language": "javascript",
-				"code":     "return 1 + 1;",
+				"code":     "1 + 1",
 			},
 			execCtx: models.NewExecutionContext("exec-1", "wf-1", nil, models.DefaultWorkflowSettings()),
 			checkResult: func(t *testing.T, output map[string]interface{}) {
 				if lang, ok := output["language"].(string); !ok || lang != "javascript" {
 					t.Errorf("Expected language 'javascript', got %v", output["language"])
 				}
-				if code, ok := output["code"].(string); !ok || code != "return 1 + 1;" {
-					t.Errorf("Expected code 'return 1 + 1;', got %v", output["code"])
+				result, ok := output["result"]
+				if !ok {
+					t.Errorf("Expected result in output")
+					return
 				}
-				if note, ok := output["note"].(string); !ok || note == "" {
-					t.Error("Expected note in output")
+				if result != float64(2) && result != int64(2) {
+					t.Errorf("Expected result 2, got %v (type %T)", result, result)
 				}
 			},
 		},
 		{
-			name: "Execute Python",
+			name: "Execute JavaScript with return",
 			config: map[string]interface{}{
-				"language": "python",
-				"code":     "print('Hello, World!')",
+				"language": "javascript",
+				"code":     "var x = 5; return x * 2;",
 			},
 			execCtx: models.NewExecutionContext("exec-1", "wf-1", nil, models.DefaultWorkflowSettings()),
 			checkResult: func(t *testing.T, output map[string]interface{}) {
-				if lang, ok := output["language"].(string); !ok || lang != "python" {
-					t.Errorf("Expected language 'python', got %v", output["language"])
+				result, ok := output["result"]
+				if !ok {
+					t.Errorf("Expected result in output")
+					return
+				}
+				if result != float64(10) && result != int64(10) {
+					t.Errorf("Expected result 10, got %v (type %T)", result, result)
 				}
 			},
 		},
 		{
 			name: "Execute with default language",
 			config: map[string]interface{}{
-				"code": "console.log('test');",
+				"code": "2 + 3",
 			},
 			execCtx: models.NewExecutionContext("exec-1", "wf-1", nil, models.DefaultWorkflowSettings()),
 			checkResult: func(t *testing.T, output map[string]interface{}) {
 				if lang, ok := output["language"].(string); !ok || lang != "javascript" {
 					t.Errorf("Expected default language 'javascript', got %v", output["language"])
 				}
+				result, ok := output["result"]
+				if !ok {
+					t.Errorf("Expected result in output")
+					return
+				}
+				if result != float64(5) && result != int64(5) {
+					t.Errorf("Expected result 5, got %v (type %T)", result, result)
+				}
 			},
 		},
 		{
 			name: "Execute with input variables",
 			config: map[string]interface{}{
-				"language": "python",
-				"code":     "print(data)",
+				"language": "javascript",
+				"code":     "inputs.data + inputs.number",
 				"input_variables": map[string]interface{}{
-					"data": "test value",
+					"data":   "test value ",
 					"number": 42,
 				},
 			},
 			execCtx: models.NewExecutionContext("exec-1", "wf-1", nil, models.DefaultWorkflowSettings()),
 			checkResult: func(t *testing.T, output map[string]interface{}) {
-				inputVars, ok := output["input_variables"].(map[string]interface{})
+				result, ok := output["result"]
 				if !ok {
-					t.Errorf("Expected input_variables to be map, got %T", output["input_variables"])
+					t.Errorf("Expected result in output")
 					return
 				}
-				if data, ok := inputVars["data"].(string); !ok || data != "test value" {
-					t.Errorf("Expected input_variables.data 'test value', got %v", inputVars["data"])
-				}
-				if num, ok := inputVars["number"].(int); !ok || num != 42 {
-					t.Errorf("Expected input_variables.number 42, got %v", inputVars["number"])
+				if result != "test value 42" {
+					t.Errorf("Expected result 'test value 42', got %v", result)
 				}
 			},
 		},
@@ -231,55 +243,52 @@ func TestCodeNodeExecutor_Execute(t *testing.T) {
 			name: "Execute with variable resolution",
 			config: map[string]interface{}{
 				"language": "javascript",
-				"code":     "console.log('{{message}}');",
+				"code":     "'{{message}}'",
 			},
 			execCtx: models.NewExecutionContext("exec-1", "wf-1", map[string]interface{}{
 				"message": "Hello from context",
 			}, models.DefaultWorkflowSettings()),
 			checkResult: func(t *testing.T, output map[string]interface{}) {
-				// Note: Variable resolution in code is done via ResolveTemplate
-				// which currently just returns the template as-is (not implemented)
-				if code, ok := output["code"].(string); !ok || code == "" {
-					t.Error("Expected code in output")
+				result, ok := output["result"]
+				if !ok {
+					t.Errorf("Expected result in output")
+					return
+				}
+				if result != "Hello from context" {
+					t.Errorf("Expected result 'Hello from context', got %v", result)
 				}
 			},
 		},
 		{
-			name: "Execute Go code",
+			name: "Execute JavaScript object manipulation",
 			config: map[string]interface{}{
-				"language": "go",
-				"code":     "package main\n\nimport \"fmt\"\n\nfunc main() {\n    fmt.Println(\"Hello\")\n}",
+				"language": "javascript",
+				"code":     "var obj = {a: 1, b: 2}; obj.c = 3; obj;",
 			},
 			execCtx: models.NewExecutionContext("exec-1", "wf-1", nil, models.DefaultWorkflowSettings()),
 			checkResult: func(t *testing.T, output map[string]interface{}) {
-				if lang, ok := output["language"].(string); !ok || lang != "go" {
-					t.Errorf("Expected language 'go', got %v", output["language"])
+				result, ok := output["result"].(map[string]interface{})
+				if !ok {
+					t.Errorf("Expected result to be map, got %T", output["result"])
+					return
 				}
-			},
-		},
-		{
-			name: "Execute Shell code",
-			config: map[string]interface{}{
-				"language": "shell",
-				"code":     "#!/bin/sh\necho 'Hello World'",
-			},
-			execCtx: models.NewExecutionContext("exec-1", "wf-1", nil, models.DefaultWorkflowSettings()),
-			checkResult: func(t *testing.T, output map[string]interface{}) {
-				if lang, ok := output["language"].(string); !ok || lang != "shell" {
-					t.Errorf("Expected language 'shell', got %v", output["language"])
+				aVal, _ := result["a"].(int64)
+				if aVal == 0 {
+					if af, ok := result["a"].(float64); ok {
+						aVal = int64(af)
+					}
 				}
-			},
-		},
-		{
-			name: "Execute Bash code",
-			config: map[string]interface{}{
-				"language": "bash",
-				"code":     "#!/bin/bash\necho 'Hello World'",
-			},
-			execCtx: models.NewExecutionContext("exec-1", "wf-1", nil, models.DefaultWorkflowSettings()),
-			checkResult: func(t *testing.T, output map[string]interface{}) {
-				if lang, ok := output["language"].(string); !ok || lang != "bash" {
-					t.Errorf("Expected language 'bash', got %v", output["language"])
+				if aVal != 1 {
+					t.Errorf("Expected a=1, got %v (type %T)", result["a"], result["a"])
+				}
+				cVal, _ := result["c"].(int64)
+				if cVal == 0 {
+					if cf, ok := result["c"].(float64); ok {
+						cVal = int64(cf)
+					}
+				}
+				if cVal != 3 {
+					t.Errorf("Expected c=3, got %v (type %T)", result["c"], result["c"])
 				}
 			},
 		},
@@ -312,6 +321,33 @@ func TestCodeNodeExecutor_Execute(t *testing.T) {
 	}
 }
 
+func TestCodeNodeExecutor_Execute_UnsupportedLanguages(t *testing.T) {
+	executor := NewCodeNodeExecutor()
+
+	unsupportedLanguages := []string{"python", "go", "shell", "bash"}
+	for _, lang := range unsupportedLanguages {
+		t.Run(lang, func(t *testing.T) {
+			config := map[string]interface{}{
+				"language": lang,
+				"code":     "print('hello')",
+			}
+			node := &models.Node{
+				ID:   "node-1",
+				Type: models.NodeTypeCode,
+			}
+			execCtx := models.NewExecutionContext("exec-1", "wf-1", nil, models.DefaultWorkflowSettings())
+
+			result := executor.Execute(context.Background(), execCtx, node, config)
+			if result.Success {
+				t.Errorf("Expected failure for %s, got success", lang)
+			}
+			if result.Error == nil || result.Error.Code != "NOT_IMPLEMENTED" {
+				t.Errorf("Expected NOT_IMPLEMENTED error for %s, got %v", lang, result.Error)
+			}
+		})
+	}
+}
+
 func TestCodeNodeExecutor_Execute_ErrorCases(t *testing.T) {
 	executor := NewCodeNodeExecutor()
 
@@ -333,6 +369,26 @@ func TestCodeNodeExecutor_Execute_ErrorCases(t *testing.T) {
 		}
 		if result.Error == nil || result.Error.Code != "CONFIG_ERROR" {
 			t.Errorf("Expected CONFIG_ERROR, got %v", result.Error)
+		}
+	})
+
+	t.Run("Execute with JavaScript syntax error", func(t *testing.T) {
+		config := map[string]interface{}{
+			"language": "javascript",
+			"code":     "var x = {",
+		}
+		node := &models.Node{
+			ID:   "node-1",
+			Type: models.NodeTypeCode,
+		}
+		execCtx := models.NewExecutionContext("exec-1", "wf-1", nil, models.DefaultWorkflowSettings())
+
+		result := executor.Execute(context.Background(), execCtx, node, config)
+		if result.Success {
+			t.Error("Expected failure due to syntax error")
+		}
+		if result.Error == nil || result.Error.Code != "EXECUTION_ERROR" {
+			t.Errorf("Expected EXECUTION_ERROR, got %v", result.Error)
 		}
 	})
 }
