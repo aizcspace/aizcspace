@@ -63,8 +63,16 @@ func NewModule(cfg *ModuleConfig) (*Module, error) {
 	}
 
 	// 初始化存储层
-	contributionRepo := store.NewContributionRepository()
-	rewardRepo := store.NewRewardRepository()
+	contributionRepo := store.NewContributionRepository(cfg.DB)
+	rewardRepo := store.NewRewardRepository(cfg.DB)
+
+	// 自动迁移数据库表
+	if err := contributionRepo.AutoMigrate(); err != nil {
+		return nil, err
+	}
+	if err := rewardRepo.AutoMigrate(); err != nil {
+		return nil, err
+	}
 
 	// 初始化服务层
 	calc := service.NewCalculator(service.DefaultContributionRatio)
