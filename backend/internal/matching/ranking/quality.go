@@ -29,9 +29,11 @@ func (s *QualityScorer) Score(product *vector.Product) float64 {
 	// Sales count score (log normalized)
 	salesScore := math.Min(math.Log(float64(product.SalesCount)+1)/12, 1.0)
 
-	// For CVR/CVR features, would need to access analytics
-	// Using placeholder values
-	cvrScore := 0.5
+	// Conversion rate score (already 0-1)
+	cvrScore := product.ConvertRate
+	if cvrScore <= 0 {
+		cvrScore = 0.1 // Minimum baseline for products without conversion data
+	}
 
 	// Weighted combination: rating 30% + reviews 20% + sales 30% + cvr 20%
 	return ratingScore*0.3 + reviewScore*0.2 + salesScore*0.3 + cvrScore*0.2

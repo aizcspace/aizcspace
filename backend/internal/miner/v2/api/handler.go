@@ -1598,6 +1598,10 @@ func (h *Handler) ListAPIConfigs(c *gin.Context) {
 		return
 	}
 
+	// Get user's available models count
+	models, _ := h.modelPricingManager.GetAvailableModels(c.Request.Context(), minerID)
+	modelsCount := len(models)
+
 	// Transform to API config format
 	var configs []map[string]interface{}
 	for _, acc := range accounts {
@@ -1608,7 +1612,7 @@ func (h *Handler) ListAPIConfigs(c *gin.Context) {
 			"provider":              acc.Provider,
 			"enabled":               acc.Status == "active",
 			"status":                acc.Status,
-			"models_count":          0, // TODO: get actual count
+			"models_count":          modelsCount,
 			"last_sync_at":          acc.LastCheckAt,
 			"auto_sync":             true,
 			"sync_interval_minutes": 10,

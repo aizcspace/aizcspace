@@ -37,6 +37,12 @@ func NewModule(db *gorm.DB) *Module {
 	// Create embedding service (LiteLLM BGE-M3)
 	embeddingService := service.NewLiteLLMEmbeddingService()
 
+	// Create LLM provider (Bifrost)
+	llmProvider := service.NewBifrostLLMProvider()
+
+	// Create RAG service
+	_ = service.NewRAGService(kbRepo, docRepo, chunkRepo, vectorStore, embeddingService, llmProvider)
+
 	// Create service
 	knowledgeService := service.NewKnowledgeService(kbRepo, docRepo, chunkRepo, fileStore, vectorStore, embeddingService)
 

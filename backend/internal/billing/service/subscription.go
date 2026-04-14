@@ -4,6 +4,8 @@ package service
 import (
 	"context"
 	"fmt"
+	"os"
+	"strconv"
 	"sync"
 	"time"
 
@@ -76,8 +78,14 @@ type PricingService struct {
 
 // NewPricingService creates a new pricing service
 func NewPricingService() *PricingService {
+	rate := 1.0 // 1 AIZC = 1 USD default
+	if envRate := os.Getenv("AIZC_TO_USD_RATE"); envRate != "" {
+		if parsed, err := strconv.ParseFloat(envRate, 64); err == nil && parsed > 0 {
+			rate = parsed
+		}
+	}
 	return &PricingService{
-		aizcToUSDRate: 1.0, // 1 AIZC = 1 USD (placeholder)
+		aizcToUSDRate: rate,
 	}
 }
 

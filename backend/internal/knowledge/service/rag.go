@@ -22,6 +22,7 @@ type RAGService struct {
 	chunkRepo   domain.ChunkRepository
 	vectorStore domain.VectorStore
 	embedding   EmbeddingService
+	llm         LLMProvider
 }
 
 // EmbeddingService defines embedding generation interface
@@ -41,13 +42,18 @@ func NewRAGService(
 	chunkRepo domain.ChunkRepository,
 	vectorStore domain.VectorStore,
 	embedding EmbeddingService,
+	llm LLMProvider,
 ) *RAGService {
+	if llm == nil {
+		llm = NewSimpleLLMProvider()
+	}
 	return &RAGService{
 		kbRepo:      kbRepo,
 		docRepo:     docRepo,
 		chunkRepo:   chunkRepo,
 		vectorStore: vectorStore,
 		embedding:   embedding,
+		llm:         llm,
 	}
 }
 
@@ -256,14 +262,6 @@ type QueryRequest struct {
 	LLMConfig       *LLMConfig             `json:"llm_config,omitempty"`
 }
 
-// LLMConfig represents LLM configuration for generation
-type LLMConfig struct {
-	Model       string  `json:"model,omitempty"`
-	Temperature float64 `json:"temperature,omitempty"`
-	MaxTokens   int     `json:"max_tokens,omitempty"`
-	SystemPrompt string `json:"system_prompt,omitempty"`
-}
-
 // QueryResponse represents RAG query response
 type QueryResponse struct {
 	Answer      string              `json:"answer"`
@@ -309,11 +307,62 @@ func (s *RAGService) Query(ctx context.Context, req *QueryRequest) (*QueryRespon
 	}
 
 	// Step 2: Build context from retrieved chunks
-	context := buildContext(searchResp.Results)
+	contextText := buildContext(searchResp.Results)
 
 	// Step 3: Generate answer using LLM
-	// TODO: Integrate with LLM service
-	answer := fmt.Sprintf("Based on the retrieved information:\n\n%s", context)
+	messages := []LLMMessage{
+		{
+			Role:    "system",
+			Content: buildRAGSystemPrompt(req.LLMConfig),
+		},
+		{
+			Role:    "user",
+			Content: fmt.Sprintf("Use the following retrieved documents to answer the question.\n\nRetrieved Documents:\n%s\n\nQuestion: %s\n\nAnswer:", contextText, req.Query),
+		},
+	}
+
+	llmConfig := &LLMConfig{
+		Model:       "gpt-4o-mini",
+		Temperature: 0.7,
+		MaxTokens:   1000,
+		TopP:        1.0,
+	}
+	if req.LLMConfig != nil {
+		if req.LLMConfig.Model != "" {
+			llmConfig.Model = req.LLMConfig.Model
+		}
+		if req.LLMConfig.Temperature > 0 {
+			llmConfig.Temperature = req.LLMConfig.Temperature
+		}
+		if req.LLMConfig.MaxTokens > 0 {
+			llmConfig.MaxTokens = req.LLMConfig.MaxTokens
+		}
+		if req.LLMConfig.SystemPrompt != "" {
+			messages[0].Content = req.LLMConfig.SystemPrompt
+		}
+	}
+
+	var answer string
+	var promptTokens, completionTokens int
+
+	if s.llm != nil {
+		llmResp, err := s.llm.Complete(ctx, messages, llmConfig)
+		if err != nil {
+			slog.Error("failed to generate answer with LLM", "error", err)
+			// Fallback to context summary
+			answer = fmt.Sprintf("Based on the retrieved information:\n\n%s", contextText)
+			promptTokens = len(contextText) / 4
+			completionTokens = len(answer) / 4
+		} else {
+			answer = llmResp.Content
+			promptTokens = llmResp.PromptTokens
+			completionTokens = llmResp.CompletionTokens
+		}
+	} else {
+		answer = fmt.Sprintf("Based on the retrieved information:\n\n%s", contextText)
+		promptTokens = len(contextText) / 4
+		completionTokens = len(answer) / 4
+	}
 
 	// Build source references
 	sources := make([]*SourceReference, 0, len(searchResp.Results))
@@ -335,9 +384,9 @@ func (s *RAGService) Query(ctx context.Context, req *QueryRequest) (*QueryRespon
 		Query:   req.Query,
 		Latency: latency,
 		TokenUsage: TokenUsage{
-			PromptTokens:     len(context) / 4, // Rough estimate
-			CompletionTokens: len(answer) / 4,
-			TotalTokens:      (len(context) + len(answer)) / 4,
+			PromptTokens:     promptTokens,
+			CompletionTokens: completionTokens,
+			TotalTokens:      promptTokens + completionTokens,
 		},
 	}, nil
 }
@@ -349,6 +398,17 @@ func buildContext(results []*SearchResultItem) string {
 		context += fmt.Sprintf("[%d] From %s:\n%s\n\n", i+1, r.DocumentName, r.Content)
 	}
 	return context
+}
+
+// buildRAGSystemPrompt builds the system prompt for RAG answer generation
+func buildRAGSystemPrompt(config *LLMConfig) string {
+	if config != nil && config.SystemPrompt != "" {
+		return config.SystemPrompt
+	}
+	return "You are a helpful assistant that answers questions based on retrieved documents. " +
+		"Use only the information from the provided documents. " +
+		"If the documents don't contain the answer, say so clearly. " +
+		"Cite the document names when referencing specific information."
 }
 
 // LiteLLMEmbeddingService calls LiteLLM gateway for BGE-M3 embeddings

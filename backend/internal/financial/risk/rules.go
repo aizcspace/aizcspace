@@ -359,13 +359,70 @@ func (r *VolatilityRule) Check(ctx context.Context, params CheckParams) (*CheckR
 		RuleName: r.Name(),
 	}
 
-	// This would require historical data to calculate ATR
-	// For now, use a simplified check based on price change
-	// In real implementation, fetch ATR from market data service
+	// Simplified volatility check based on recent order history price range
+	// In a full implementation, fetch ATR from a market data service
+	var prices []float64
+	for _, order := range params.OrderHistory {
+		if order.Symbol != params.Symbol {
+			continue
+		}
+		price, err := parseFloat(order.Price)
+		if err != nil || price <= 0 {
+			continue
+		}
+		prices = append(prices, price)
+	}
 
+	if len(prices) >= 2 {
+		minPrice := prices[0]
+		maxPrice := prices[0]
+		for _, p := range prices[1:] {
+			if p < minPrice {
+				minPrice = p
+			}
+			if p > maxPrice {
+				maxPrice = p
+			}
+		}
+
+		volatilityPct := 0.0
+		if minPrice > 0 {
+			volatilityPct = (maxPrice - minPrice) / minPrice * 100
+		}
+
+		result.Metadata = map[string]interface{}{
+			"price_range_pct":   volatilityPct,
+			"atr_threshold_pct": r.ATRThreshold,
+			"sample_count":      len(prices),
+		}
+
+		if volatilityPct > r.ATRThreshold {
+			result.Passed = false
+			result.Severity = SeverityWarning
+			result.Message = fmt.Sprintf(
+				"High volatility detected: %.2f%% price range > %.2f%% threshold for %s",
+				volatilityPct, r.ATRThreshold, params.Symbol)
+			return result, nil
+		}
+
+		result.Passed = true
+		result.Severity = SeverityInfo
+		result.Message = fmt.Sprintf(
+			"Volatility check passed: %.2f%%/%.2f%% for %s",
+			volatilityPct, r.ATRThreshold, params.Symbol)
+		return result, nil
+	}
+
+	// Not enough historical data to assess volatility
 	result.Passed = true
 	result.Severity = SeverityInfo
-	result.Message = "Volatility check passed (placeholder)"
+	result.Message = fmt.Sprintf(
+		"Volatility check passed (insufficient history for %s, need >=2 price points)",
+		params.Symbol)
+	result.Metadata = map[string]interface{}{
+		"sample_count":      len(prices),
+		"atr_threshold_pct": r.ATRThreshold,
+	}
 
 	return result, nil
 }
