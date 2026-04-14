@@ -2,6 +2,7 @@
 package marketplace
 
 import (
+	"gaas-platform/backend/internal/financial/market"
 	"gaas-platform/backend/internal/marketplace/api"
 	"gaas-platform/backend/internal/marketplace/blockchain"
 	"gaas-platform/backend/internal/marketplace/config"
@@ -71,8 +72,8 @@ func NewModule(db *gorm.DB) *Module {
 		securityService,
 	)
 
-	// Create market data service
-	marketDataService := marketdata.NewService()
+	// Create market data service (explicitly using mock provider for now)
+	marketDataService := marketdata.NewService(market.NewMockProvider())
 	marketDataHandler := api.NewMarketDataHandler(marketDataService)
 
 	// Avoid unused variable warning

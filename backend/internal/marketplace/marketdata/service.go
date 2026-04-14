@@ -43,9 +43,12 @@ type MarketDataUpdate struct {
 }
 
 // NewService creates a new market data service
-func NewService() *Service {
+func NewService(provider market.DataProvider) *Service {
+	if provider == nil {
+		panic("marketdata: provider is required")
+	}
 	return &Service{
-		provider:    market.NewMockProvider(), // Default to mock, can be replaced with Binance
+		provider:    provider,
 		indicator:   market.NewIndicator(),
 		cache:       NewCache(5 * time.Second),
 		subscribers: make(map[string][]chan *MarketDataUpdate),

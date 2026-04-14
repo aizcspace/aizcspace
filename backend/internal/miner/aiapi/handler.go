@@ -84,7 +84,12 @@ func (h *Handler) ChatCompletion(c *gin.Context) {
 		// Get streaming response
 		stream, err := h.service.StreamChatCompletion(c.Request.Context(), key, &req)
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			switch err {
+			case service.ErrBifrostNotConfigured:
+				c.JSON(http.StatusServiceUnavailable, gin.H{"error": "AI gateway not configured"})
+			default:
+				c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			}
 			return
 		}
 

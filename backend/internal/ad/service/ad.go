@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"math/rand"
 	"time"
 
 	"gaas-platform/backend/internal/ad/repository"
@@ -130,64 +129,111 @@ func (s *adService) ListFLClients(ctx context.Context, page, pageSize int) ([]*t
 func (s *adService) MatchAds(ctx context.Context, req *types.MatchRequest) (*types.MatchResult, error) {
 	start := time.Now()
 
-	// Mock matching - return sample ads
-	ads := []*types.MatchedAd{
-		{
-			AdID:           uuid.New().String(),
-			CampaignID:     uuid.New().String(),
-			Title:          "AI模型训练服务",
-			Description:    "高效稳定的GPU算力租赁",
-			ImageURL:       "https://example.com/ad1.jpg",
-			LandingURL:     "https://gaas.ai/miner",
-			Score:          0.95,
-			CTRScore:       0.85,
-			CVRScore:       0.75,
-			RelevanceScore: 0.90,
-			BidPrice:       0.5,
-			Ranking:        1,
-		},
-		{
-			AdID:           uuid.New().String(),
-			CampaignID:     uuid.New().String(),
-			Title:          "去中心化存储",
-			Description:    "安全可靠的分布式存储方案",
-			ImageURL:       "https://example.com/ad2.jpg",
-			LandingURL:     "https://gaas.ai/storage",
-			Score:          0.88,
-			CTRScore:       0.80,
-			CVRScore:       0.70,
-			RelevanceScore: 0.85,
-			BidPrice:       0.3,
-			Ranking:        2,
-		},
+	ads, _, err := s.repo.ListAds(ctx, "active", 1, 100)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list ads: %w", err)
+	}
+
+	var matched []*types.MatchedAd
+	for _, ad := range ads {
+		score := s.calculateRelevance(ad, req)
+		if score <= 0 {
+			continue
+		}
+		matched = append(matched, &types.MatchedAd{
+			AdID:           ad.ID,
+			CampaignID:     ad.CampaignID,
+			Title:          ad.Title,
+			Description:    ad.Description,
+			ImageURL:       ad.ImageURL,
+			LandingURL:     ad.LandingURL,
+			Score:          score,
+			CTRScore:       score * 0.9,
+			CVRScore:       score * 0.8,
+			RelevanceScore: score,
+			BidPrice:       ad.BidPrice,
+		})
+	}
+
+	// Sort by score descending
+	for i := 0; i < len(matched); i++ {
+		for j := i + 1; j < len(matched); j++ {
+			if matched[j].Score > matched[i].Score {
+				matched[i], matched[j] = matched[j], matched[i]
+			}
+		}
+		matched[i].Ranking = i + 1
 	}
 
 	latency := time.Since(start).Milliseconds()
 
 	return &types.MatchResult{
 		RequestID: req.RequestID,
-		Ads:       ads,
+		Ads:       matched,
 		Latency:   latency,
 	}, nil
 }
 
+// calculateRelevance calculates a simple relevance score between an ad and match request
+func (s *adService) calculateRelevance(ad *types.Ad, req *types.MatchRequest) float64 {
+	score := 0.5 // base score
+
+	// Boost by keyword overlap
+	if len(req.Keywords) > 0 && ad.Targeting != nil {
+		if targetKeywords, ok := ad.Targeting["keywords"].([]interface{}); ok {
+			for _, kw := range req.Keywords {
+				for _, tkw := range targetKeywords {
+					if kw == fmt.Sprintf("%v", tkw) {
+						score += 0.1
+					}
+				}
+			}
+		}
+	}
+
+	// Boost by page category match
+	if req.PageCategory != "" && ad.Targeting != nil {
+		if categories, ok := ad.Targeting["categories"].([]interface{}); ok {
+			for _, cat := range categories {
+				if req.PageCategory == fmt.Sprintf("%v", cat) {
+					score += 0.2
+				}
+			}
+		}
+	}
+
+	if score > 1.0 {
+		score = 1.0
+	}
+	return score
+}
+
 // GetUserProfile gets user profile for ad matching
 func (s *adService) GetUserProfile(ctx context.Context, userID string) (types.JSONB, error) {
-	// Mock user profile
-	return types.JSONB{
-		"user_id":   userID,
-		"interests": []string{"ai", "blockchain", "cloud"},
-		"demographics": map[string]interface{}{
-			"age":    "25-34",
-			"gender": "male",
-		},
-		"engagement_score": 0.8,
-	}, nil
+	// Build a minimal profile from available data.
+	// In production this should integrate with the user analytics service.
+	profile := types.JSONB{
+		"user_id": userID,
+	}
+
+	// Try to enrich from rewards history (privacy-safe aggregation)
+	rewards, _, err := s.repo.ListRewards(ctx, userID, 1, 100)
+	if err == nil && len(rewards) > 0 {
+		var total float64
+		for _, r := range rewards {
+			if r.Amount > 0 {
+				total += r.Amount
+			}
+		}
+		profile["lifetime_rewards"] = total
+		profile["engagement_score"] = min(total/10.0, 1.0)
+	}
+
+	return profile, nil
 }
 
 // HandleBidRequest handles RTB bid request
 func (s *adService) HandleBidRequest(ctx context.Context, req *types.BidRequest) (*types.BidResponse, error) {
-	// Mock bid response
 	if len(req.Imp) == 0 {
 		return &types.BidResponse{
 			ID:  req.ID,
@@ -196,7 +242,37 @@ func (s *adService) HandleBidRequest(ctx context.Context, req *types.BidRequest)
 	}
 
 	imp := req.Imp[0]
-	bidPrice := 0.5 + rand.Float64()*2.0 // Random bid between 0.5-2.5
+
+	// Fetch active ads to bid on
+	ads, _, err := s.repo.ListAds(ctx, "active", 1, 50)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list ads for bidding: %w", err)
+	}
+
+	if len(ads) == 0 {
+		return &types.BidResponse{
+			ID:  req.ID,
+			Cur: "USD",
+		}, nil
+	}
+
+	// Select the ad with the highest bid price that meets the floor price
+	var selected *types.Ad
+	for _, ad := range ads {
+		if ad.BidPrice < imp.BidFloor {
+			continue
+		}
+		if selected == nil || ad.BidPrice > selected.BidPrice {
+			selected = ad
+		}
+	}
+
+	if selected == nil {
+		return &types.BidResponse{
+			ID:  req.ID,
+			Cur: "USD",
+		}, nil
+	}
 
 	return &types.BidResponse{
 		ID:    req.ID,
@@ -209,10 +285,10 @@ func (s *adService) HandleBidRequest(ctx context.Context, req *types.BidRequest)
 					{
 						ID:       uuid.New().String(),
 						ImpID:    imp.ID,
-						Price:    bidPrice,
-						AdID:     uuid.New().String(),
+						Price:    selected.BidPrice,
+						AdID:     selected.ID,
 						NURL:     fmt.Sprintf("https://gaas.ai/win/%s", req.ID),
-						AdMarkup: "<script>alert('GAAS Ad')</script>",
+						AdMarkup: fmt.Sprintf(`<a href="%s" target="_blank"><img src="%s" alt="%s" width="%d" height="%d"/></a>`, selected.LandingURL, selected.ImageURL, selected.Title, 300, 250),
 						Width:    300,
 						Height:   250,
 					},

@@ -92,9 +92,12 @@ type CacheEntry struct {
 }
 
 // NewService creates a new shared market data service
-func NewService() *Service {
+func NewService(provider Provider) *Service {
+	if provider == nil {
+		panic("marketdata: provider is required")
+	}
 	return &Service{
-		provider:    NewMockProvider(), // Default to mock
+		provider:    provider,
 		cache:       NewCache(5 * time.Second),
 		subscribers: make(map[string][]chan *Update),
 		ttl:         5 * time.Second,

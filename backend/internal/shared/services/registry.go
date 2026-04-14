@@ -30,7 +30,7 @@ type UserServices struct {
 // NewRegistry creates a new service registry
 func NewRegistry() *Registry {
 	return &Registry{
-		marketDataService: marketdata.NewService(),
+		marketDataService: marketdata.NewService(marketdata.NewMockProvider()),
 		userServices:      make(map[string]*UserServices),
 	}
 }

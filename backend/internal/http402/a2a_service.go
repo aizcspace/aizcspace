@@ -120,28 +120,65 @@ func (s *A2AService) DiscoverAgents(
 	ctx context.Context,
 	req AgentDiscoveryRequest,
 ) ([]*AgentInfo, error) {
-	// 1. 从 ERC-8004 获取所有活跃 Agent
-	// 2. 过滤符合要求的 Agent
-	// 3. 按信任分数排序
+	// 1. 从 Redis 获取所有活跃 Agent ID
+	activeIDs, err := s.redis.SMembers(ctx, "erc8004:agents:active").Result()
+	if err != nil {
+		return nil, err
+	}
 
-	// 模拟实现
-	agents := []*AgentInfo{
-		{
-			AgentID:      1,
-			Name:         "Trading Bot Alpha",
-			Endpoint:     "https://agent1.gaas.platform",
-			Capabilities: []string{"trading", "analysis"},
-			TrustScore:   8500,
-			PricePerTask: "100000000",
-		},
-		{
-			AgentID:      2,
-			Name:         "Data Analyzer",
-			Endpoint:     "https://agent2.gaas.platform",
-			Capabilities: []string{"analysis", "nlp"},
-			TrustScore:   9200,
-			PricePerTask: "50000000",
-		},
+	agents := make([]*AgentInfo, 0)
+	for _, idStr := range activeIDs {
+		var agentID uint64
+		fmt.Sscanf(idStr, "%d", &agentID)
+		if agentID == 0 {
+			continue
+		}
+
+		agent, err := s.erc8004.GetAgent(ctx, agentID)
+		if err != nil {
+			continue
+		}
+
+		// 过滤最低信任分数
+		if req.MinTrustScore > 0 && agent.TrustScore < req.MinTrustScore {
+			continue
+		}
+
+		// 过滤能力
+		if len(req.Capabilities) > 0 {
+			matched := false
+			for _, cap := range req.Capabilities {
+				for _, agentCap := range agent.Capabilities {
+					if cap == agentCap {
+						matched = true
+						break
+					}
+				}
+				if matched {
+					break
+				}
+			}
+			if !matched {
+				continue
+			}
+		}
+
+		agents = append(agents, &AgentInfo{
+			AgentID:      agent.AgentID,
+			Name:         agent.Name,
+			Endpoint:     agent.Endpoint,
+			Capabilities: agent.Capabilities,
+			TrustScore:   agent.TrustScore,
+		})
+	}
+
+	// 按信任分数降序排序
+	for i := 0; i < len(agents); i++ {
+		for j := i + 1; j < len(agents); j++ {
+			if agents[j].TrustScore > agents[i].TrustScore {
+				agents[i], agents[j] = agents[j], agents[i]
+			}
+		}
 	}
 
 	return agents, nil

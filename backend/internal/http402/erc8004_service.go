@@ -87,13 +87,50 @@ func (s *ERC8004Service) RegisterAgent(
 	endpoint string,
 	capabilities []string,
 ) (uint64, error) {
-	// 调用链上合约注册 Agent
-	// x402_agent_identity::register_agent
+	agentID, err := s.nextID(ctx, "erc8004:agent:counter")
+	if err != nil {
+		return 0, fmt.Errorf("failed to generate agent id: %w", err)
+	}
+
+	now := time.Now().Unix()
+	agent := &AgentIdentity{
+		AgentID:          agentID,
+		Owner:            owner,
+		AgentHash:        agentHash,
+		Name:             name,
+		Description:      description,
+		Endpoint:         endpoint,
+		Capabilities:     capabilities,
+		ReputationScore:  5000,
+		TrustScore:         5000,
+		TransactionCount:   0,
+		CreatedAt:          now,
+		UpdatedAt:          now,
+		IsActive:           true,
+	}
+
+	data, err := json.Marshal(agent)
+	if err != nil {
+		return 0, fmt.Errorf("failed to marshal agent: %w", err)
+	}
+
+	agentKey := fmt.Sprintf("erc8004:agent:%d", agentID)
+	ownerKey := fmt.Sprintf("erc8004:agent:owner:%s", owner)
+
+	if err := s.redis.Set(ctx, agentKey, data, 0).Err(); err != nil {
+		return 0, fmt.Errorf("failed to store agent: %w", err)
+	}
+	if err := s.redis.Set(ctx, ownerKey, agentID, 0).Err(); err != nil {
+		return 0, fmt.Errorf("failed to store owner mapping: %w", err)
+	}
+	if err := s.redis.SAdd(ctx, "erc8004:agents:active", agentID).Err(); err != nil {
+		return 0, fmt.Errorf("failed to add to active set: %w", err)
+	}
 
 	// 清除缓存
 	s.clearAgentCache(ctx, 0)
 
-	return 0, nil
+	return agentID, nil
 }
 
 // GetAgent 获取 Agent 信息
@@ -143,8 +180,37 @@ func (s *ERC8004Service) UpdateAgent(
 	endpoint string,
 	capabilities []string,
 ) error {
-	// 调用链上合约更新 Agent
-	// x402_agent_identity::update_agent
+	agent, err := s.GetAgent(ctx, agentID)
+	if err != nil {
+		return err
+	}
+	if agent == nil {
+		return fmt.Errorf("agent not found")
+	}
+
+	if name != "" {
+		agent.Name = name
+	}
+	if description != "" {
+		agent.Description = description
+	}
+	if endpoint != "" {
+		agent.Endpoint = endpoint
+	}
+	if len(capabilities) > 0 {
+		agent.Capabilities = capabilities
+	}
+	agent.UpdatedAt = time.Now().Unix()
+
+	data, err := json.Marshal(agent)
+	if err != nil {
+		return fmt.Errorf("failed to marshal agent: %w", err)
+	}
+
+	agentKey := fmt.Sprintf("erc8004:agent:%d", agentID)
+	if err := s.redis.Set(ctx, agentKey, data, 0).Err(); err != nil {
+		return fmt.Errorf("failed to update agent: %w", err)
+	}
 
 	// 清除缓存
 	s.clearAgentCache(ctx, agentID)
@@ -154,8 +220,29 @@ func (s *ERC8004Service) UpdateAgent(
 
 // DeactivateAgent 停用 Agent
 func (s *ERC8004Service) DeactivateAgent(ctx context.Context, owner string, agentID uint64) error {
-	// 调用链上合约停用 Agent
-	// x402_agent_identity::deactivate_agent
+	agent, err := s.GetAgent(ctx, agentID)
+	if err != nil {
+		return err
+	}
+	if agent == nil {
+		return fmt.Errorf("agent not found")
+	}
+
+	agent.IsActive = false
+	agent.UpdatedAt = time.Now().Unix()
+
+	data, err := json.Marshal(agent)
+	if err != nil {
+		return fmt.Errorf("failed to marshal agent: %w", err)
+	}
+
+	agentKey := fmt.Sprintf("erc8004:agent:%d", agentID)
+	if err := s.redis.Set(ctx, agentKey, data, 0).Err(); err != nil {
+		return fmt.Errorf("failed to deactivate agent: %w", err)
+	}
+	if err := s.redis.SRem(ctx, "erc8004:agents:active", agentID).Err(); err != nil {
+		return fmt.Errorf("failed to remove from active set: %w", err)
+	}
 
 	// 清除缓存
 	s.clearAgentCache(ctx, agentID)
@@ -176,13 +263,51 @@ func (s *ERC8004Service) SubmitFeedback(
 		return 0, fmt.Errorf("score must be between 0 and 100")
 	}
 
-	// 调用链上合约提交反馈
-	// x402_agent_identity::submit_feedback
+	feedbackID, err := s.nextID(ctx, "erc8004:feedback:counter")
+	if err != nil {
+		return 0, fmt.Errorf("failed to generate feedback id: %w", err)
+	}
+
+	feedback := &ReputationFeedback{
+		FeedbackID: feedbackID,
+		FromAgent:  0, // TODO: resolve from owner if needed
+		ToAgent:    toAgentID,
+		Score:      score,
+		Comment:    comment,
+		TaskID:     taskID,
+		CreatedAt:  time.Now().Unix(),
+	}
+
+	data, err := json.Marshal(feedback)
+	if err != nil {
+		return 0, fmt.Errorf("failed to marshal feedback: %w", err)
+	}
+
+	key := fmt.Sprintf("erc8004:feedback:agent:%d", toAgentID)
+	if err := s.redis.LPush(ctx, key, data).Err(); err != nil {
+		return 0, fmt.Errorf("failed to store feedback: %w", err)
+	}
+
+	// 更新 Agent 声誉分数（简单加权平均）
+	agent, err := s.GetAgent(ctx, toAgentID)
+	if err == nil && agent != nil {
+		agent.TransactionCount++
+		// 新声誉分 = 旧分 * 0.9 + 新评分 * 0.1 * 100
+		newScore := uint64(float64(agent.ReputationScore)*0.9 + float64(score)*10.0)
+		if newScore > 10000 {
+			newScore = 10000
+		}
+		agent.ReputationScore = newScore
+		agent.UpdatedAt = time.Now().Unix()
+		if d, err := json.Marshal(agent); err == nil {
+			s.redis.Set(ctx, fmt.Sprintf("erc8004:agent:%d", toAgentID), d, 0)
+		}
+	}
 
 	// 清除目标 Agent 缓存
 	s.clearAgentCache(ctx, toAgentID)
 
-	return 0, nil
+	return feedbackID, nil
 }
 
 // GetAgentFeedback 获取 Agent 的反馈列表
@@ -192,10 +317,21 @@ func (s *ERC8004Service) GetAgentFeedback(
 	limit int,
 	offset int,
 ) ([]*ReputationFeedback, error) {
-	// 链上查询反馈列表
-	// x402_agent_identity::get_agent_feedbacks
+	key := fmt.Sprintf("erc8004:feedback:agent:%d", agentID)
+	items, err := s.redis.LRange(ctx, key, int64(offset), int64(offset+limit-1)).Result()
+	if err != nil {
+		return nil, err
+	}
 
-	return nil, nil
+	feedbacks := make([]*ReputationFeedback, 0, len(items))
+	for _, item := range items {
+		var fb ReputationFeedback
+		if err := json.Unmarshal([]byte(item), &fb); err == nil {
+			feedbacks = append(feedbacks, &fb)
+		}
+	}
+
+	return feedbacks, nil
 }
 
 // AddValidationProof 添加验证证明
@@ -207,16 +343,49 @@ func (s *ERC8004Service) AddValidationProof(
 	proofData string,
 	expiresInDays uint64,
 ) (uint64, error) {
-	// 转换 proof type
-	_ = s.proofTypeToID(proofType)
+	proofTypeID := s.proofTypeToID(proofType)
 
-	// 调用链上合约添加证明
-	// x402_agent_identity::add_validation_proof
+	proofID, err := s.nextID(ctx, "erc8004:validation:counter")
+	if err != nil {
+		return 0, fmt.Errorf("failed to generate proof id: %w", err)
+	}
+
+	now := time.Now().Unix()
+	proof := &ValidationProof{
+		ProofID:   proofID,
+		AgentID:   agentID,
+		Validator: validator,
+		ProofType: proofType,
+		ProofData: proofData,
+		VerifiedAt: now,
+		ExpiresAt:  now + int64(expiresInDays*24*60*60),
+		IsRevoked:  false,
+	}
+
+	data, err := json.Marshal(proof)
+	if err != nil {
+		return 0, fmt.Errorf("failed to marshal proof: %w", err)
+	}
+
+	key := fmt.Sprintf("erc8004:validation:agent:%d", agentID)
+	if err := s.redis.LPush(ctx, key, data).Err(); err != nil {
+		return 0, fmt.Errorf("failed to store validation proof: %w", err)
+	}
+
+	// 更新 Agent 验证数量（简单激励）
+	agent, err := s.GetAgent(ctx, agentID)
+	if err == nil && agent != nil {
+		agent.UpdatedAt = now
+		if d, err := json.Marshal(agent); err == nil {
+			s.redis.Set(ctx, fmt.Sprintf("erc8004:agent:%d", agentID), d, 0)
+		}
+	}
 
 	// 清除缓存
 	s.clearAgentCache(ctx, agentID)
 
-	return 0, nil
+	_ = proofTypeID
+	return proofID, nil
 }
 
 // AddTEEAttestation 添加 TEE 证明
@@ -229,8 +398,25 @@ func (s *ERC8004Service) AddTEEAttestation(
 	quote string,
 	expiresInDays uint64,
 ) error {
-	// 调用链上合约添加 TEE 证明
-	// x402_agent_identity::add_tee_attestation
+	now := time.Now().Unix()
+	attestation := &TEEAttestation{
+		AgentID:     agentID,
+		TEEType:     teeType,
+		Measurement: measurement,
+		Quote:       quote,
+		VerifiedAt:  now,
+		ExpiresAt:   now + int64(expiresInDays*24*60*60),
+	}
+
+	data, err := json.Marshal(attestation)
+	if err != nil {
+		return fmt.Errorf("failed to marshal tee attestation: %w", err)
+	}
+
+	key := fmt.Sprintf("erc8004:tee:agent:%d", agentID)
+	if err := s.redis.Set(ctx, key, data, 0).Err(); err != nil {
+		return fmt.Errorf("failed to store tee attestation: %w", err)
+	}
 
 	// 清除缓存
 	s.clearAgentCache(ctx, agentID)
@@ -243,10 +429,21 @@ func (s *ERC8004Service) GetAgentValidations(
 	ctx context.Context,
 	agentID uint64,
 ) ([]*ValidationProof, error) {
-	// 链上查询验证证明列表
-	// x402_agent_identity::get_agent_validations
+	key := fmt.Sprintf("erc8004:validation:agent:%d", agentID)
+	items, err := s.redis.LRange(ctx, key, 0, -1).Result()
+	if err != nil {
+		return nil, err
+	}
 
-	return nil, nil
+	proofs := make([]*ValidationProof, 0, len(items))
+	for _, item := range items {
+		var proof ValidationProof
+		if err := json.Unmarshal([]byte(item), &proof); err == nil {
+			proofs = append(proofs, &proof)
+		}
+	}
+
+	return proofs, nil
 }
 
 // GetTEEAttestation 获取 TEE 证明
@@ -254,10 +451,21 @@ func (s *ERC8004Service) GetTEEAttestation(
 	ctx context.Context,
 	agentID uint64,
 ) (*TEEAttestation, error) {
-	// 链上查询 TEE 证明
-	// x402_agent_identity::get_tee_attestation
+	key := fmt.Sprintf("erc8004:tee:agent:%d", agentID)
+	data, err := s.redis.Get(ctx, key).Result()
+	if err != nil {
+		if err == redis.Nil {
+			return nil, fmt.Errorf("tee attestation not found")
+		}
+		return nil, err
+	}
 
-	return nil, nil
+	var attestation TEEAttestation
+	if err := json.Unmarshal([]byte(data), &attestation); err != nil {
+		return nil, err
+	}
+
+	return &attestation, nil
 }
 
 // GetTrustScore 获取信任分数
@@ -381,14 +589,41 @@ type AgentVerificationResult struct {
 
 // GetAgentStats 获取 Agent 统计
 func (s *ERC8004Service) GetAgentStats(ctx context.Context) (*AgentStats, error) {
-	// 链上查询统计
-	// x402_agent_identity::get_agent_stats
+	// 从 Redis 统计
+	var totalAgents uint64
+	counterStr, err := s.redis.Get(ctx, "erc8004:agent:counter").Result()
+	if err == nil {
+		if v, err := strconv.ParseUint(counterStr, 10, 64); err == nil {
+			totalAgents = v
+		}
+	}
+
+	activeAgents, err := s.redis.SCard(ctx, "erc8004:agents:active").Result()
+	if err != nil {
+		activeAgents = 0
+	}
+
+	var totalFeedback uint64
+	fbCounterStr, err := s.redis.Get(ctx, "erc8004:feedback:counter").Result()
+	if err == nil {
+		if v, err := strconv.ParseUint(fbCounterStr, 10, 64); err == nil {
+			totalFeedback = v
+		}
+	}
+
+	var totalProofs uint64
+	valCounterStr, err := s.redis.Get(ctx, "erc8004:validation:counter").Result()
+	if err == nil {
+		if v, err := strconv.ParseUint(valCounterStr, 10, 64); err == nil {
+			totalProofs = v
+		}
+	}
 
 	return &AgentStats{
-		TotalAgents:   0,
-		ActiveAgents:  0,
-		TotalFeedback: 0,
-		TotalProofs:   0,
+		TotalAgents:   totalAgents,
+		ActiveAgents:  uint64(activeAgents),
+		TotalFeedback: totalFeedback,
+		TotalProofs:   totalProofs,
 	}, nil
 }
 
@@ -403,18 +638,55 @@ type AgentStats struct {
 // 内部辅助函数
 
 func (s *ERC8004Service) queryAgentFromChain(ctx context.Context, agentID uint64) (*AgentIdentity, error) {
-	// 实际实现调用 Aptos 客户端查询链上数据
-	return nil, fmt.Errorf("not implemented")
+	key := fmt.Sprintf("erc8004:agent:%d", agentID)
+	data, err := s.redis.Get(ctx, key).Result()
+	if err != nil {
+		if err == redis.Nil {
+			return nil, fmt.Errorf("agent not found")
+		}
+		return nil, err
+	}
+
+	var agent AgentIdentity
+	if err := json.Unmarshal([]byte(data), &agent); err != nil {
+		return nil, err
+	}
+
+	return &agent, nil
 }
 
 func (s *ERC8004Service) queryAgentIDByOwner(ctx context.Context, owner string) (uint64, error) {
-	// 实际实现调用 Aptos 客户端查询链上数据
-	return 0, fmt.Errorf("not implemented")
+	key := fmt.Sprintf("erc8004:agent:owner:%s", owner)
+	agentIDStr, err := s.redis.Get(ctx, key).Result()
+	if err != nil {
+		if err == redis.Nil {
+			return 0, fmt.Errorf("agent not found for owner")
+		}
+		return 0, err
+	}
+
+	agentID, err := strconv.ParseUint(agentIDStr, 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("invalid agent id format")
+	}
+
+	return agentID, nil
 }
 
 func (s *ERC8004Service) queryTrustScoreFromChain(ctx context.Context, agentID uint64) (uint64, error) {
-	// 实际实现调用 Aptos 客户端查询链上数据
-	return 0, fmt.Errorf("not implemented")
+	agent, err := s.queryAgentFromChain(ctx, agentID)
+	if err != nil {
+		return 0, err
+	}
+	return agent.TrustScore, nil
+}
+
+func (s *ERC8004Service) nextID(ctx context.Context, counterKey string) (uint64, error) {
+	id, err := s.redis.Incr(ctx, counterKey).Result()
+	if err != nil {
+		return 0, err
+	}
+	return uint64(id), nil
 }
 
 func (s *ERC8004Service) clearAgentCache(ctx context.Context, agentID uint64) {
