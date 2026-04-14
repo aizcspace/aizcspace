@@ -4,7 +4,6 @@ package api
 import (
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"gaas-platform/backend/internal/auth/jwt"
@@ -34,7 +33,6 @@ func (h *Handler) RegisterRoutes(router *gin.RouterGroup) {
 		auth.POST("/refresh", h.RefreshToken)
 		auth.POST("/logout", h.Logout)
 		auth.GET("/me", h.Me)
-		auth.POST("/wallet/link", h.LinkWallet)
 	}
 }
 
@@ -300,117 +298,3 @@ func (h *Handler) Me(c *gin.Context) {
 	})
 }
 
-// LinkWalletRequest represents a wallet linking request
-// @Description Link wallet request body
-// @Accept json
-// @Produce json
-// @Param request body LinkWalletRequest true "Wallet linking details"
-// @Success 200 {object} UserResponse
-// @Failure 400 {object} ErrorResponse
-// @Router /auth/wallet/link [post]
-type LinkWalletRequest struct {
-	WalletAddress string `json:"wallet_address" binding:"required"`
-	Signature     string `json:"signature" binding:"required"`
-	Message       string `json:"message" binding:"required"`
-}
-
-// LinkWallet links a blockchain wallet to the user account
-func (h *Handler) LinkWallet(c *gin.Context) {
-	claims, exists := jwt.GetClaims(c)
-	if !exists {
-		c.JSON(http.StatusUnauthorized, ErrorResponse{
-			Error:   "unauthorized",
-			Message: "Authentication required",
-		})
-		return
-	}
-
-	var req LinkWalletRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, ErrorResponse{
-			Error:   "invalid_request",
-			Message: err.Error(),
-		})
-		return
-	}
-
-	// TODO: Verify the wallet signature
-	// This would involve:
-	// 1. Verifying the signature against the wallet address
-	// 2. Updating the user's wallet in Keycloak or database
-	// 3. Generating a new token with the wallet claim
-
-	// For now, return success with the wallet address
-	c.JSON(http.StatusOK, UserResponse{
-		ID:       claims.UserID,
-		Email:    claims.Email,
-		Username: claims.Username,
-		Roles:    claims.Roles,
-		Wallet:   req.WalletAddress,
-	})
-}
-
-// WalletLoginRequest represents a wallet login request
-// @Description Wallet login request body
-// @Accept json
-// @Produce json
-// @Param request body WalletLoginRequest true "Wallet login details"
-// @Success 200 {object} TokenResponse
-// @Failure 400 {object} ErrorResponse
-// @Router /auth/wallet/login [post]
-type WalletLoginRequest struct {
-	WalletAddress string `json:"wallet_address" binding:"required"`
-	Signature     string `json:"signature" binding:"required"`
-	Message       string `json:"message" binding:"required"`
-}
-
-// WalletLogin handles wallet-based authentication
-func (h *Handler) WalletLogin(c *gin.Context) {
-	var req WalletLoginRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, ErrorResponse{
-			Error:   "invalid_request",
-			Message: err.Error(),
-		})
-		return
-	}
-
-	// TODO: Verify the wallet signature
-	// This would involve:
-	// 1. Verifying the signature against the wallet address
-	// 2. Looking up or creating the user in Keycloak
-	// 3. Generating a token with the wallet claim
-
-	// For development, generate a mock token
-	claims := &jwt.GAASClaims{
-		UserID:   "wallet_" + req.WalletAddress[:8],
-		Email:    req.WalletAddress + "@wallet.local",
-		Username: "wallet_user_" + req.WalletAddress[:8],
-		Roles:    []string{"user"},
-		Wallet:   req.WalletAddress,
-	}
-
-	// Generate a token using the validator's secret
-	token, err := jwt.GenerateToken(claims, []byte("development-secret"), 24*time.Hour)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, ErrorResponse{
-			Error:   "token_generation_failed",
-			Message: "Failed to generate token",
-		})
-		return
-	}
-
-	c.JSON(http.StatusOK, TokenResponse{
-		AccessToken:  token,
-		RefreshToken: "mock_refresh_token",
-		TokenType:    "Bearer",
-		ExpiresIn:    86400,
-		User: UserResponse{
-			ID:       claims.UserID,
-			Email:    claims.Email,
-			Username: claims.Username,
-			Roles:    claims.Roles,
-			Wallet:   claims.Wallet,
-		},
-	})
-}

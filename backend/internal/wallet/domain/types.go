@@ -44,6 +44,8 @@ const (
 	TxTypeTransfer TxType = "transfer"
 	TxTypeWithdraw TxType = "withdraw"
 	TxTypeDeposit  TxType = "deposit"
+	TxTypeHold     TxType = "hold"
+	TxTypeFee      TxType = "fee"
 )
 
 // TxStatus 交易状态

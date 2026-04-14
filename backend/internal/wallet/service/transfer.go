@@ -56,6 +56,17 @@ func (s *TransferService) Transfer(ctx context.Context, userID, toAddress string
 	platformFee := amount * s.feePercent / 100
 	actualAmount := amount - platformFee
 
+	// 验证余额
+	if s.aptos != nil {
+		balance, err := s.aptos.GetBalance(w.Address)
+		if err != nil {
+			return nil, fmt.Errorf("failed to check balance: %w", err)
+		}
+		if balance < amount {
+			return nil, fmt.Errorf("insufficient balance")
+		}
+	}
+
 	// 确定token
 	tokenName := token
 	if tokenName == "" {
@@ -125,6 +136,17 @@ func (s *TransferService) Withdraw(ctx context.Context, userID, toAddress string
 	// 计算平台抽成
 	platformFee := amount * s.feePercent / 100
 	actualAmount := amount - platformFee
+
+	// 验证余额
+	if s.aptos != nil {
+		balance, err := s.aptos.GetBalance(w.Address)
+		if err != nil {
+			return nil, fmt.Errorf("failed to check balance: %w", err)
+		}
+		if balance < amount {
+			return nil, fmt.Errorf("insufficient balance")
+		}
+	}
 
 	// 确定token
 	tokenName := token
@@ -201,13 +223,78 @@ func (s *TransferService) signTransaction(w *domain.Wallet, to string, amount in
 }
 
 // Hold 冻结资金（预留）
-func (s *TransferService) Hold(ctx context.Context, userID string, amount int64, reason string) error {
-	// TODO: 实现资金冻结逻辑
-	return nil
+func (s *TransferService) Hold(ctx context.Context, userID string, amount int64, reason string) (*domain.WalletTx, error) {
+	w, err := s.walletRepo.GetByUserID(userID)
+	if err != nil {
+		return nil, err
+	}
+	if w == nil {
+		return nil, fmt.Errorf("wallet not found")
+	}
+
+	if amount <= 0 {
+		return nil, fmt.Errorf("invalid hold amount")
+	}
+
+	// 验证余额
+	if s.aptos != nil {
+		balance, err := s.aptos.GetBalance(w.Address)
+		if err != nil {
+			return nil, fmt.Errorf("failed to check balance: %w", err)
+		}
+		if balance < amount {
+			return nil, fmt.Errorf("insufficient balance")
+		}
+	}
+
+	tx := &domain.WalletTx{
+		ID:          uuid.New().String(),
+		FromAddress: w.Address,
+		ToAddress:   w.Address,
+		Amount:      amount,
+		Token:       "AIZC",
+		Status:      domain.TxStatusPending,
+		Type:        domain.TxTypeHold,
+		Memo:        reason,
+		CreatedAt:   time.Now(),
+	}
+
+	if err := s.txRepo.Create(tx); err != nil {
+		return nil, fmt.Errorf("failed to create hold transaction: %w", err)
+	}
+
+	return tx, nil
 }
 
 // Deduct 扣减资金
-func (s *TransferService) Deduct(ctx context.Context, userID string, amount int64, reason string) error {
-	// TODO: 实现资金扣减逻辑
-	return nil
+func (s *TransferService) Deduct(ctx context.Context, userID string, amount int64, reason string) (*domain.WalletTx, error) {
+	w, err := s.walletRepo.GetByUserID(userID)
+	if err != nil {
+		return nil, err
+	}
+	if w == nil {
+		return nil, fmt.Errorf("wallet not found")
+	}
+
+	if amount <= 0 {
+		return nil, fmt.Errorf("invalid deduct amount")
+	}
+
+	tx := &domain.WalletTx{
+		ID:          uuid.New().String(),
+		FromAddress: w.Address,
+		ToAddress:   "platform",
+		Amount:      amount,
+		Token:       "AIZC",
+		Status:      domain.TxStatusConfirmed,
+		Type:        domain.TxTypeFee,
+		Memo:        reason,
+		CreatedAt:   time.Now(),
+	}
+
+	if err := s.txRepo.Create(tx); err != nil {
+		return nil, fmt.Errorf("failed to create deduction transaction: %w", err)
+	}
+
+	return tx, nil
 }
