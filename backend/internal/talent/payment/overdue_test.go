@@ -2,11 +2,11 @@ package payment
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/mock"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -14,21 +14,12 @@ import (
 	"gaas-platform/backend/internal/talent/types"
 )
 
-// MockLogger is a mock logger for testing
-type MockLogger struct {
-	mock.Mock
-}
-
-func (m *MockLogger) Info(msg string, args ...interface{}) {
-	m.Called(msg, args)
-}
-
-func (m *MockLogger) Error(msg string, args ...interface{}) {
-	m.Called(msg, args)
-}
+var testDBCounter int64
 
 func setupTestDB(t *testing.T) *gorm.DB {
-	db, err := gorm.Open(sqlite.Open("file::memory:?cache=shared"), &gorm.Config{
+	testDBCounter++
+	dbName := fmt.Sprintf("file:memdb%d?mode=memory&cache=shared", testDBCounter)
+	db, err := gorm.Open(sqlite.Open(dbName), &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Silent),
 	})
 	if err != nil {
@@ -140,10 +131,11 @@ func TestOverdueDetector_DetectOverduePayments(t *testing.T) {
 	assert.Equal(t, OverdueStatusWarning, warning.Status)
 
 	// Check that overdue was created for second hire
+	// Note: processCollection changes status from overdue to collecting
 	var overdue OverdueRecord
 	err = db.Where("hire_id = ?", 2).First(&overdue).Error
 	assert.NoError(t, err)
-	assert.Equal(t, OverdueStatusOverdue, overdue.Status)
+	assert.Equal(t, OverdueStatusCollecting, overdue.Status)
 }
 
 func TestOverdueDetector_ResolveOverdue(t *testing.T) {

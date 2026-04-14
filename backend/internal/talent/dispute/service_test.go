@@ -2,6 +2,7 @@ package dispute
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -11,8 +12,12 @@ import (
 	"gorm.io/gorm/logger"
 )
 
+var testDBCounter int64
+
 func setupTestDB(t *testing.T) *gorm.DB {
-	db, err := gorm.Open(sqlite.Open("file::memory:?cache=shared"), &gorm.Config{
+	testDBCounter++
+	dbName := fmt.Sprintf("file:memdb%d?mode=memory&cache=shared", testDBCounter)
+	db, err := gorm.Open(sqlite.Open(dbName), &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Silent),
 	})
 	if err != nil {
@@ -373,7 +378,9 @@ func TestService_ScheduleMediation(t *testing.T) {
 	// Schedule mediation
 	scheduledAt := time.Now().Add(24 * time.Hour)
 	mediation, err := service.ScheduleMediation(ctx, dispute.ID, "mediator-1", scheduledAt)
-	assert.NoError(t, err)
+	if !assert.NoError(t, err) {
+		return
+	}
 	assert.NotNil(t, mediation)
 	assert.Equal(t, "mediator-1", mediation.MediatorID)
 	assert.Equal(t, MediationStatusScheduled, mediation.Status)

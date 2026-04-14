@@ -2,6 +2,7 @@ package contract
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -12,8 +13,12 @@ import (
 	"gorm.io/gorm/logger"
 )
 
+var testDBCounter int64
+
 func setupTestDB(t *testing.T) *gorm.DB {
-	db, err := gorm.Open(sqlite.Open("file::memory:?cache=shared"), &gorm.Config{
+	testDBCounter++
+	dbName := fmt.Sprintf("file:memdb%d?mode=memory&cache=shared", testDBCounter)
+	db, err := gorm.Open(sqlite.Open(dbName), &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Silent),
 	})
 	if err != nil {

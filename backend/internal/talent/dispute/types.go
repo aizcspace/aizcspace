@@ -245,7 +245,7 @@ type Arbitrator struct {
 	// Profile
 	Name        string   `json:"name"`
 	Bio         string   `json:"bio" gorm:"type:text"`
-	Specialties []string `json:"specialties" gorm:"type:text[]"`
+	Specialties []string `json:"specialties" gorm:"serializer:json"`
 
 	// Stats
 	TotalCases    int `json:"total_cases" gorm:"default:0"`

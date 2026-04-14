@@ -2,6 +2,7 @@ package investment
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -11,8 +12,12 @@ import (
 	"gorm.io/gorm/logger"
 )
 
+var testDBCounter int64
+
 func setupTestDB(t *testing.T) *gorm.DB {
-	db, err := gorm.Open(sqlite.Open("file::memory:?cache=shared"), &gorm.Config{
+	testDBCounter++
+	dbName := fmt.Sprintf("file:memdb%d?mode=memory&cache=shared", testDBCounter)
+	db, err := gorm.Open(sqlite.Open(dbName), &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Silent),
 	})
 	if err != nil {
@@ -222,7 +227,9 @@ func TestService_Invest(t *testing.T) {
 	}
 
 	investment, err := service.Invest(ctx, req)
-	assert.NoError(t, err)
+	if !assert.NoError(t, err) {
+		return
+	}
 	assert.NotNil(t, investment)
 	assert.Equal(t, req.Amount, investment.Amount)
 	assert.Equal(t, int64(1000), investment.TokensAllocated) // 1000 AIZC / 1.0 = 1000 tokens
@@ -309,6 +316,7 @@ func TestService_RefundInvestment(t *testing.T) {
 		Type:          InvestmentTypeEquity,
 		TargetAmount:  10000,
 		CurrentAmount: 1000,
+		BackerCount:   1,
 		StartDate:     now.Add(-24 * time.Hour),
 		EndDate:       now.Add(30 * 24 * time.Hour),
 		Status:        ProjectInvestmentStatusActive,
