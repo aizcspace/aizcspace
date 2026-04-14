@@ -2,6 +2,7 @@
 package gateway
 
 import (
+	"gaas-platform/backend/internal/vphone/client"
 	"gaas-platform/backend/internal/vphone/gateway/repository"
 	"gaas-platform/backend/internal/vphone/gateway/service"
 
@@ -42,7 +43,10 @@ func NewModule(db *gorm.DB, walletSvc service.WalletService, config *service.Con
 	// Create services
 	gatewaySvc := service.NewGatewayService(instanceRepo, taskRepo, billingRepo, walletSvc, config, nil)
 
-	aiSvc := service.NewAIService(service.NewMockControlClient(), service.NewMockVisionModel(nil), nil)
+	// Create ADB control client for real device automation
+	adbClient := client.NewADBClient()
+	controlClient := service.NewADBControlClient(adbClient, instanceRepo)
+	aiSvc := service.NewAIService(controlClient, service.NewMockVisionModel(nil), nil)
 
 	taskSvc := service.NewTaskService(taskRepo, instanceRepo, gatewaySvc, aiSvc, nil)
 	// Start task scheduler

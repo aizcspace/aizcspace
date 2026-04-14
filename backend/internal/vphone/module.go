@@ -140,8 +140,11 @@ func NewModule(db *gorm.DB, logger *slog.Logger) *Module {
 	var harvesterClient remote.HarvesterClient
 	// harvesterClient, _ = remote.NewHarvesterClient("", logger)
 
+	// Create container client (Docker / Moyunteng)
+	containerClient := client.NewDockerClient("")
+
 	// Create instance service
-	instanceService := service.NewInstanceService(instanceRepo, logger)
+	instanceService := service.NewInstanceService(instanceRepo, containerClient, logger)
 
 	// Create handler
 	handler := api.NewHandler(instanceService, deviceManager, streamService, automationEngine, appManager, aiAgent)

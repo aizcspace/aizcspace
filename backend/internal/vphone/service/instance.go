@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"time"
 
+	"gaas-platform/backend/internal/vphone/client"
 	"gaas-platform/backend/internal/vphone/repository"
 	"gaas-platform/backend/internal/vphone/types"
 	"github.com/google/uuid"
@@ -36,18 +37,20 @@ type CreateInstanceRequest struct {
 
 // instanceService implements InstanceService
 type instanceService struct {
-	repo   repository.InstanceRepository
-	logger *slog.Logger
+	repo            repository.InstanceRepository
+	containerClient client.ContainerClient
+	logger          *slog.Logger
 }
 
 // NewInstanceService creates a new instance service
-func NewInstanceService(repo repository.InstanceRepository, logger *slog.Logger) InstanceService {
+func NewInstanceService(repo repository.InstanceRepository, containerClient client.ContainerClient, logger *slog.Logger) InstanceService {
 	if logger == nil {
 		logger = slog.Default()
 	}
 	return &instanceService{
-		repo:   repo,
-		logger: logger,
+		repo:            repo,
+		containerClient: containerClient,
+		logger:          logger,
 	}
 }
 
@@ -147,7 +150,24 @@ func (s *instanceService) StopInstance(ctx context.Context, id string) error {
 		return errors.New("instance is not running")
 	}
 
-	return s.repo.UpdateStatus(ctx, id, types.StatusStopped)
+	if s.containerClient != nil && instance.ContainerID != "" {
+		if err := s.containerClient.StopContainer(ctx, instance.ContainerID, 30); err != nil {
+			s.logger.Error("failed to stop container", "instance_id", id, "container_id", instance.ContainerID, "error", err)
+			// Continue to update DB status even if container stop fails
+		}
+	}
+
+	now := time.Now()
+	if err := s.repo.Update(ctx, &types.Instance{
+		ID:        id,
+		Status:    types.StatusStopped,
+		StoppedAt: &now,
+		UpdatedAt: time.Now(),
+	}); err != nil {
+		return fmt.Errorf("failed to update instance status: %w", err)
+	}
+
+	return nil
 }
 
 // DeleteInstance deletes an instance
@@ -170,47 +190,215 @@ func (s *instanceService) DeleteInstance(ctx context.Context, id string) error {
 	return nil
 }
 
-// asyncCreateInstance creates instance asynchronously
+// asyncCreateInstance creates instance asynchronously via container API
 func (s *instanceService) asyncCreateInstance(id string) {
-	// TODO: integrate with Docker/Moyunteng API
-	time.Sleep(2 * time.Second)
-
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 
-	if err := s.repo.UpdateStatus(ctx, id, types.StatusRunning); err != nil {
-		s.logger.Error("failed to update instance status", "instance_id", id, "error", err)
+	instance, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		s.logger.Error("failed to get instance for creation", "instance_id", id, "error", err)
+		_ = s.repo.UpdateStatus(ctx, id, types.StatusError)
+		return
 	}
+	if instance == nil {
+		s.logger.Error("instance not found for creation", "instance_id", id)
+		return
+	}
+
+	if s.containerClient == nil {
+		s.logger.Warn("container client not configured, skipping container creation", "instance_id", id)
+		now := time.Now()
+		_ = s.repo.Update(ctx, &types.Instance{
+			ID:        id,
+			Status:    types.StatusRunning,
+			StartedAt: &now,
+			UpdatedAt: time.Now(),
+		})
+		return
+	}
+
+	// Create container
+	createReq := &client.CreateContainerRequest{
+		Name: fmt.Sprintf("vphone-%s", id),
+		Env: map[string]string{
+			"DEVICE_NAME":     instance.Name,
+			"ANDROID_VERSION": instance.AndroidVersion,
+			"INSTANCE_ID":     instance.ID,
+			"USER_ID":         instance.UserID,
+		},
+		Ports: map[int]int{
+			5555:  0, // ADB - auto assign host port
+			6080:  0, // noVNC
+			4723:  0, // Appium
+		},
+		Labels: map[string]string{
+			"app":     "vphone",
+			"user_id": instance.UserID,
+		},
+		Privileged: true,
+	}
+
+	if instance.CPU > 0 {
+		createReq.CPU = instance.CPU
+	}
+	if instance.Memory > 0 {
+		createReq.Memory = instance.Memory
+	}
+
+	container, err := s.containerClient.CreateContainer(ctx, createReq)
+	if err != nil {
+		s.logger.Error("failed to create container", "instance_id", id, "error", err)
+		_ = s.repo.UpdateStatus(ctx, id, types.StatusError)
+		return
+	}
+
+	// Start container
+	if err := s.containerClient.StartContainer(ctx, container.ID); err != nil {
+		s.logger.Error("failed to start container", "instance_id", id, "container_id", container.ID, "error", err)
+		_ = s.containerClient.DeleteContainer(ctx, container.ID, true)
+		_ = s.repo.UpdateStatus(ctx, id, types.StatusError)
+		return
+	}
+
+	// Poll for container to be running and extract endpoint
+	endpoint := ""
+	for i := 0; i < 30; i++ {
+		info, err := s.containerClient.InspectContainer(ctx, container.ID)
+		if err != nil {
+			s.logger.Warn("failed to inspect container", "instance_id", id, "error", err)
+		} else if info.State.Running {
+			endpoint = info.IP
+			if adbBindings, ok := info.Ports["5555/tcp"]; ok && len(adbBindings) > 0 {
+				if adbBindings[0].HostPort != "" {
+					endpoint = fmt.Sprintf("127.0.0.1:%s", adbBindings[0].HostPort)
+				}
+			}
+			break
+		}
+		time.Sleep(2 * time.Second)
+	}
+
+	now := time.Now()
+	if err := s.repo.Update(ctx, &types.Instance{
+		ID:          id,
+		Status:      types.StatusRunning,
+		ContainerID: container.ID,
+		Endpoint:    endpoint,
+		StartedAt:   &now,
+		UpdatedAt:   time.Now(),
+	}); err != nil {
+		s.logger.Error("failed to update instance after container start", "instance_id", id, "error", err)
+	}
+
+	s.logger.Info("instance container created and started",
+		"instance_id", id,
+		"container_id", container.ID,
+		"endpoint", endpoint,
+	)
 }
 
-// asyncStartInstance starts instance asynchronously
+// asyncStartInstance starts instance asynchronously via container API
 func (s *instanceService) asyncStartInstance(id string) {
-	// TODO: integrate with Docker/Moyunteng API
-	time.Sleep(2 * time.Second)
-
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
+
+	instance, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		s.logger.Error("failed to get instance for start", "instance_id", id, "error", err)
+		_ = s.repo.UpdateStatus(ctx, id, types.StatusError)
+		return
+	}
+	if instance == nil {
+		s.logger.Error("instance not found for start", "instance_id", id)
+		return
+	}
+
+	if s.containerClient == nil {
+		s.logger.Warn("container client not configured, skipping container start", "instance_id", id)
+		now := time.Now()
+		_ = s.repo.Update(ctx, &types.Instance{
+			ID:        id,
+			Status:    types.StatusRunning,
+			StartedAt: &now,
+			UpdatedAt: time.Now(),
+		})
+		return
+	}
+
+	if instance.ContainerID != "" {
+		if err := s.containerClient.StartContainer(ctx, instance.ContainerID); err != nil {
+			s.logger.Error("failed to start existing container", "instance_id", id, "container_id", instance.ContainerID, "error", err)
+			_ = s.repo.UpdateStatus(ctx, id, types.StatusError)
+			return
+		}
+	} else {
+		// No existing container, treat as create
+		s.asyncCreateInstance(id)
+		return
+	}
+
+	// Poll for endpoint
+	endpoint := instance.Endpoint
+	for i := 0; i < 15; i++ {
+		info, err := s.containerClient.InspectContainer(ctx, instance.ContainerID)
+		if err != nil {
+			s.logger.Warn("failed to inspect container", "instance_id", id, "error", err)
+		} else if info.State.Running {
+			if info.IP != "" {
+				endpoint = info.IP
+			}
+			if adbBindings, ok := info.Ports["5555/tcp"]; ok && len(adbBindings) > 0 {
+				if adbBindings[0].HostPort != "" {
+					endpoint = fmt.Sprintf("127.0.0.1:%s", adbBindings[0].HostPort)
+				}
+			}
+			break
+		}
+		time.Sleep(2 * time.Second)
+	}
 
 	now := time.Now()
 	if err := s.repo.Update(ctx, &types.Instance{
 		ID:        id,
 		Status:    types.StatusRunning,
+		Endpoint:  endpoint,
 		StartedAt: &now,
 		UpdatedAt: time.Now(),
 	}); err != nil {
-		s.logger.Error("failed to start instance", "instance_id", id, "error", err)
+		s.logger.Error("failed to update instance after start", "instance_id", id, "error", err)
 	}
+
+	s.logger.Info("instance container started", "instance_id", id, "endpoint", endpoint)
 }
 
-// asyncDeleteInstance deletes instance asynchronously
+// asyncDeleteInstance deletes instance asynchronously via container API
 func (s *instanceService) asyncDeleteInstance(id string) {
-	// TODO: integrate with Docker/Moyunteng API
-	time.Sleep(2 * time.Second)
-
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
+
+	instance, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		s.logger.Error("failed to get instance for deletion", "instance_id", id, "error", err)
+		_ = s.repo.Delete(ctx, id)
+		return
+	}
+	if instance == nil {
+		_ = s.repo.Delete(ctx, id)
+		return
+	}
+
+	if s.containerClient != nil && instance.ContainerID != "" {
+		// Stop first, then delete
+		_ = s.containerClient.StopContainer(ctx, instance.ContainerID, 10)
+		if err := s.containerClient.DeleteContainer(ctx, instance.ContainerID, true); err != nil {
+			s.logger.Error("failed to delete container", "instance_id", id, "container_id", instance.ContainerID, "error", err)
+		}
+	}
 
 	if err := s.repo.Delete(ctx, id); err != nil {
 		s.logger.Error("failed to delete instance", "instance_id", id, "error", err)
 	}
+
+	s.logger.Info("instance deleted", "instance_id", id)
 }

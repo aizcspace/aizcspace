@@ -18,6 +18,7 @@ import (
 	"gaas-platform/backend/internal/workflow/models"
 	"gaas-platform/backend/internal/workflow/monitor"
 	"gaas-platform/backend/internal/workflow/nodes"
+	"gaas-platform/backend/internal/workflow/nodes/agent"
 	"gaas-platform/backend/internal/workflow/service"
 	"gaas-platform/backend/internal/workflow/storage"
 )
@@ -74,6 +75,9 @@ func NewModule(db *gorm.DB, config Config, logger *slog.Logger) (*Module, error)
 
 	// Initialize repository
 	module.Repository = *storage.NewRepository(db)
+
+	// Initialize agent node default services
+	agent.InitializeDefaults(db)
 
 	// Initialize monitoring if enabled
 	if config.EnableMonitoring {

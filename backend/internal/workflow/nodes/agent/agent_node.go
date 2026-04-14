@@ -13,7 +13,6 @@ import (
 	"gaas-platform/backend/internal/agent/config"
 	"gaas-platform/backend/internal/gateway/bifrost"
 	hubrepo "gaas-platform/backend/internal/hub/repository"
-	hubsvc "gaas-platform/backend/internal/hub/service"
 	hubtypes "gaas-platform/backend/internal/hub/types"
 )
 
