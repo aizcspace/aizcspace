@@ -3,30 +3,71 @@ package service
 
 import (
 	"context"
-	"sync"
+	"fmt"
+	"time"
+
+	"gaas-platform/backend/internal/apikey"
 )
 
 // GatewayService provides API gateway business logic
 type GatewayService struct {
-	mu sync.RWMutex
+	apiKeyService *apikey.Service
 }
 
 // NewGatewayService creates a new gateway service
-func NewGatewayService() *GatewayService {
-	return &GatewayService{}
+func NewGatewayService(apiKeyService *apikey.Service) *GatewayService {
+	return &GatewayService{
+		apiKeyService: apiKeyService,
+	}
 }
 
-// ValidateRequest validates an incoming API request
-func (s *GatewayService) ValidateRequest(ctx context.Context, apiKey string) (bool, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
+// ValidateRequest validates an incoming API request using the API key service
+func (s *GatewayService) ValidateRequest(ctx context.Context, key string) (bool, error) {
+	if key == "" {
+		return false, nil
+	}
 
-	// TODO: Implement actual API key validation
-	return apiKey != "", nil
+	_, err := s.apiKeyService.ValidateAPIKey(ctx, key)
+	if err != nil {
+		return false, nil
+	}
+
+	return true, nil
 }
 
-// GetRateLimit returns rate limit for a client
-func (s *GatewayService) GetRateLimit(ctx context.Context, clientID string) (int, error) {
-	// TODO: Implement actual rate limit lookup
-	return 100, nil // 100 requests per second
+// GetRateLimit returns rate limit for a client based on their API key
+func (s *GatewayService) GetRateLimit(ctx context.Context, apiKey string) (int, error) {
+	if apiKey == "" {
+		return 0, fmt.Errorf("api key is required")
+	}
+
+	k, err := s.apiKeyService.ValidateAPIKey(ctx, apiKey)
+	if err != nil {
+		return 0, fmt.Errorf("invalid api key: %w", err)
+	}
+
+	if k.RateLimit <= 0 {
+		return 100, nil // default: 100 requests per minute
+	}
+
+	return k.RateLimit, nil
+}
+
+// RecordAPIUsage records API usage for an API key
+func (s *GatewayService) RecordAPIUsage(ctx context.Context, apiKey string, tokensUsed int64, latency time.Duration) error {
+	if s.apiKeyService == nil {
+		return fmt.Errorf("api key service not initialized")
+	}
+
+	k, err := s.apiKeyService.ValidateAPIKey(ctx, apiKey)
+	if err != nil {
+		return fmt.Errorf("invalid api key: %w", err)
+	}
+
+	// Update last used timestamp (already done by ValidateAPIKey)
+	// Additional usage recording can be added here when usage tracker is wired
+	_ = k
+	_ = tokensUsed
+	_ = latency
+	return nil
 }

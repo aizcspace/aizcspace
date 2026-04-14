@@ -610,6 +610,44 @@ type MinerPodStatus struct {
 	ContainerReady bool   `json:"container_ready"`
 }
 
+// ListMinerPods lists all miner pods in the namespace
+func (m *CLIPROXYPodManager) ListMinerPods(ctx context.Context) ([]*MinerPodStatus, error) {
+	deployments, err := m.client.AppsV1().Deployments(m.namespace).List(ctx, metav1.ListOptions{
+		LabelSelector: "app=miner-pod",
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	statuses := make([]*MinerPodStatus, 0, len(deployments.Items))
+	for _, dep := range deployments.Items {
+		minerID := dep.Labels["miner-id"]
+		if minerID == "" {
+			continue
+		}
+
+		status, err := m.GetMinerPodStatus(ctx, minerID)
+		if err != nil {
+			continue
+		}
+		statuses = append(statuses, status)
+	}
+
+	return statuses, nil
+}
+
+// ScaleMinerPod scales a miner pod deployment to the specified number of replicas
+func (m *CLIPROXYPodManager) ScaleMinerPod(ctx context.Context, minerID string, replicas int32) error {
+	deployment, err := m.client.AppsV1().Deployments(m.namespace).Get(ctx, fmt.Sprintf("miner-pod-%s", minerID), metav1.GetOptions{})
+	if err != nil {
+		return err
+	}
+
+	deployment.Spec.Replicas = &replicas
+	_, err = m.client.AppsV1().Deployments(m.namespace).Update(ctx, deployment, metav1.UpdateOptions{})
+	return err
+}
+
 // generateBifrostKey generates a unique Bifrost API key for the miner
 func (m *CLIPROXYPodManager) generateBifrostKey(minerID string) string {
 	data := fmt.Sprintf("%s:%s:%d", minerID, m.bifrostURL, time.Now().Unix())

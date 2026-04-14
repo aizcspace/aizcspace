@@ -26,6 +26,8 @@ type CLIPROXYPodManagerInterface interface {
 	CreateMinerPod(ctx context.Context, config *deployment.MinerPodConfig) error
 	DeleteMinerPod(ctx context.Context, minerID string) error
 	GetMinerPodStatus(ctx context.Context, minerID string) (*deployment.MinerPodStatus, error)
+	ListMinerPods(ctx context.Context) ([]*deployment.MinerPodStatus, error)
+	ScaleMinerPod(ctx context.Context, minerID string, replicas int32) error
 	RegisterMinerPod(ctx context.Context, userID, userName string, config *deployment.MinerPodConfig) (*deployment.UserProviderRegistration, error)
 	UnregisterMinerPod(ctx context.Context, minerID string) error
 }
@@ -1123,15 +1125,36 @@ func (h *Handler) CreateMinerPod(c *gin.Context) {
 
 // ListMinerPods lists all miner pods for the current miner
 func (h *Handler) ListMinerPods(c *gin.Context) {
-	// TODO: Implement listing miner pods
-	c.JSON(http.StatusOK, gin.H{"pods": []interface{}{}})
+	if h.cliproxyPodMgr == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "miner pod manager not initialized"})
+		return
+	}
+
+	pods, err := h.cliproxyPodMgr.ListMinerPods(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"pods": pods})
 }
 
 // GetMinerPod gets details of a specific miner pod
 func (h *Handler) GetMinerPod(c *gin.Context) {
 	podID := c.Param("id")
-	// TODO: Implement getting miner pod details
-	c.JSON(http.StatusOK, gin.H{"pod_id": podID})
+
+	if h.cliproxyPodMgr == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "miner pod manager not initialized"})
+		return
+	}
+
+	status, err := h.cliproxyPodMgr.GetMinerPodStatus(c.Request.Context(), podID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, status)
 }
 
 // GetMinerPodStatus gets the status of a miner pod
@@ -1180,7 +1203,16 @@ func (h *Handler) ScaleMinerPod(c *gin.Context) {
 		return
 	}
 
-	// TODO: Implement scaling miner pod
+	if h.cliproxyPodMgr == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "miner pod manager not initialized"})
+		return
+	}
+
+	if err := h.cliproxyPodMgr.ScaleMinerPod(c.Request.Context(), podID, req.Replicas); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"message":  "miner pod scaled",
 		"pod_id":   podID,

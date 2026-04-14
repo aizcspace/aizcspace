@@ -70,10 +70,11 @@ func NewRunner(config RunnerConfig) (*Runner, error) {
 }
 
 // NewRunnerWithClient 使用现有客户端创建运行器
-func NewRunnerWithClient(client kubernetes.Interface, config RunnerConfig) *Runner {
+func NewRunnerWithClient(client kubernetes.Interface, restConfig *rest.Config, config RunnerConfig) *Runner {
 	return &Runner{
-		client: client,
-		config: config,
+		client:     client,
+		restConfig: restConfig,
+		config:     config,
 	}
 }
 
@@ -407,8 +408,41 @@ func (r *Runner) GetPodLogs(ctx context.Context, name string, tailLines int64) (
 
 // ExecInPod 在 Pod 中执行命令
 func (r *Runner) ExecInPod(ctx context.Context, name string, command []string) (string, string, error) {
-	// 这里简化实现，实际需要使用 SPDY 或 WebSocket 连接
-	return "", "", fmt.Errorf("exec not implemented in this version")
+	if r.restConfig == nil {
+		return "", "", fmt.Errorf("rest config is required for exec")
+	}
+
+	req := r.client.CoreV1().RESTClient().
+		Post().
+		Resource("pods").
+		Name(name).
+		Namespace(r.config.Namespace).
+		SubResource("exec").
+		VersionedParams(&corev1.PodExecOptions{
+			Command: command,
+			Stdin:   false,
+			Stdout:  true,
+			Stderr:  true,
+			TTY:     false,
+		}, scheme.ParameterCodec)
+
+	executor, err := remotecommand.NewSPDYExecutor(r.restConfig, "POST", req.URL())
+	if err != nil {
+		return "", "", fmt.Errorf("failed to create SPDY executor: %w", err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	err = executor.StreamWithContext(ctx, remotecommand.StreamOptions{
+		Stdin:  nil,
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Tty:    false,
+	})
+	if err != nil {
+		return stdout.String(), stderr.String(), fmt.Errorf("failed to execute command in pod: %w", err)
+	}
+
+	return stdout.String(), stderr.String(), nil
 }
 
 // WaitForPodReady 等待 Pod 就绪
