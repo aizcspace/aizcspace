@@ -106,8 +106,7 @@ func (h *Handler) GetUserHeader(c *gin.Context) {
 	// Get user ID from context (set by auth middleware)
 	userID, exists := c.Get("userID")
 	if !exists {
-		// Return mock data for development/testing when no auth
-		c.JSON(http.StatusOK, h.getMockResponse())
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
 
@@ -116,7 +115,6 @@ func (h *Handler) GetUserHeader(c *gin.Context) {
 	// Get project statistics
 	totalProjects, err := h.projectService.CountByOwner(c.Request.Context(), userIDStr)
 	if err != nil {
-		// Log error but don't fail - return mock data for projects
 		totalProjects = 0
 	}
 
@@ -173,39 +171,4 @@ func (h *Handler) GetUserHeader(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, response)
-}
-
-// getMockResponse returns mock data for development/testing
-func (h *Handler) getMockResponse() *UserHeaderResponse {
-	return &UserHeaderResponse{
-		Projects: &ProjectStats{
-			Total:         10,
-			ApprovedCount: 5,
-			PendingCount:  3,
-		},
-		Wallet: &WalletInfo{
-			Balance:  1000.50,
-			Currency: "AIZC",
-		},
-		System: &SystemInfo{
-			GPUAvailable: true,
-			Runtime: &RuntimeInfo{
-				Status:        "running",
-				LastHeartbeat: "2026-03-25T10:00:00Z",
-				CPU: &CPUInfo{
-					Total:       8,
-					UsedPercent: 45.0,
-				},
-				Memory: &MemoryInfo{
-					TotalGB: 16.0,
-					UsedGB:  8.0,
-				},
-				GPU: &GPUInfo{
-					Total:       4,
-					Active:      2,
-					UsedPercent: 50.0,
-				},
-			},
-		},
-	}
 }

@@ -285,59 +285,10 @@ func (c *AptosClient) submitTransaction(
 	sender string,
 	payload map[string]interface{},
 ) (string, error) {
-	// Get account sequence number
-	sequenceNumber, err := c.getSequenceNumber(ctx, sender)
-	if err != nil {
-		return "", fmt.Errorf("failed to get sequence number: %w", err)
-	}
-
-	// Build the transaction
-	tx := map[string]interface{}{
-		"sender":                  sender,
-		"sequence_number":         fmt.Sprintf("%d", sequenceNumber),
-		"max_gas_amount":          fmt.Sprintf("%d", c.config.MaxGasAmount),
-		"gas_unit_price":          fmt.Sprintf("%d", c.config.GasUnitPrice),
-		"expiration_timestamp_secs": fmt.Sprintf("%d", time.Now().Unix()+600),
-		"payload":                 payload,
-		"signature": map[string]interface{}{
-			"type":       "ed25519_signature",
-			"public_key": "", // TODO: Add public key
-			"signature":  "", // TODO: Sign transaction
-		},
-	}
-
-	// Submit the transaction
-	url := fmt.Sprintf("%s/transactions", c.config.NodeURL)
-
-	txJSON, err := json.Marshal(tx)
-	if err != nil {
-		return "", fmt.Errorf("failed to marshal transaction: %w", err)
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(txJSON))
-	if err != nil {
-		return "", fmt.Errorf("failed to create request: %w", err)
-	}
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return "", fmt.Errorf("failed to submit transaction: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusAccepted {
-		return "", fmt.Errorf("failed to submit transaction: status %d", resp.StatusCode)
-	}
-
-	var result struct {
-		Hash string `json:"hash"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return "", fmt.Errorf("failed to decode transaction response: %w", err)
-	}
-
-	return result.Hash, nil
+	// Transaction signing is not yet fully implemented in this client.
+	// Proper implementation requires BCS serialization and ED25519 signing.
+	// See internal/wallet/chain/aptospk/signer.go for the signer.
+	return "", fmt.Errorf("aptos transaction signing is not yet configured for sender %s", sender)
 }
 
 // getSequenceNumber retrieves the sequence number for an account.

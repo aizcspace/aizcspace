@@ -11,13 +11,15 @@ import (
 
 // Handler KYC处理器
 type Handler struct {
-	kycService *service.KYCService
+	kycService     *service.KYCService
+	webhookService *service.WebhookService
 }
 
 // NewHandler 创建KYC处理器
-func NewHandler(kycService *service.KYCService) *Handler {
+func NewHandler(kycService *service.KYCService, webhookService *service.WebhookService) *Handler {
 	return &Handler{
-		kycService: kycService,
+		kycService:     kycService,
+		webhookService: webhookService,
 	}
 }
 
@@ -148,12 +150,10 @@ func (h *Handler) Callback(c *gin.Context) {
 
 // handleJumioCallback 处理Jumio回调
 func (h *Handler) handleJumioCallback(c *gin.Context, payload []byte) (*provider.KYCResult, error) {
-	webhookService := service.NewWebhookService(h.kycService)
-	return webhookService.HandleJumioWebhook(c.Request.Context(), payload)
+	return h.webhookService.HandleJumioWebhook(c.Request.Context(), payload)
 }
 
 // handleAliyunCallback 处理阿里云回调
 func (h *Handler) handleAliyunCallback(c *gin.Context, payload []byte) (*provider.KYCResult, error) {
-	webhookService := service.NewWebhookService(h.kycService)
-	return webhookService.HandleAliyunWebhook(c.Request.Context(), payload)
+	return h.webhookService.HandleAliyunWebhook(c.Request.Context(), payload)
 }

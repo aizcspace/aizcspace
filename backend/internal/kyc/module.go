@@ -5,9 +5,11 @@ import (
 	"fmt"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 
 	"gaas-platform/backend/internal/kyc/api"
 	"gaas-platform/backend/internal/kyc/provider"
+	"gaas-platform/backend/internal/kyc/repository"
 	"gaas-platform/backend/internal/kyc/service"
 	"gaas-platform/backend/internal/kyc/types"
 )
@@ -15,21 +17,28 @@ import (
 // Module KYC模块定义
 type Module struct {
 	kycService     *service.KYCService
-	verifyService *service.VerificationService
+	verifyService  *service.VerificationService
 	webhookService *service.WebhookService
-	handler       *api.Handler
+	handler        *api.Handler
 	adminHandler   *api.AdminHandler
+	logRepo        repository.LogRepository
 }
 
 // NewModule 创建KYC模块
-func NewModule(jumioConfig provider.JumioConfig, aliyunConfig provider.AliyunConfig, encryptionKey string) (*Module, error) {
+func NewModule(db *gorm.DB, jumioConfig provider.JumioConfig, aliyunConfig provider.AliyunConfig, encryptionKey string) (*Module, error) {
+	// 创建日志仓储
+	var logRepo repository.LogRepository
+	if db != nil {
+		logRepo = repository.NewGormLogRepository(db)
+	}
+
 	// 创建服务
 	kycService := service.NewKYCService()
 	verifyService, err := service.NewVerificationService(encryptionKey)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create verification service: %w", err)
 	}
-	webhookService := service.NewWebhookService(kycService)
+	webhookService := service.NewWebhookService(kycService, logRepo)
 
 	// 注册提供商
 	kycService.RegisterProvider(types.KYCProviderJumio, provider.NewJumioProvider(jumioConfig))
@@ -37,15 +46,16 @@ func NewModule(jumioConfig provider.JumioConfig, aliyunConfig provider.AliyunCon
 	kycService.RegisterProvider(types.KYCProviderMock, provider.NewMockProvider())
 
 	// 创建处理器
-	handler := api.NewHandler(kycService)
-	adminHandler := api.NewAdminHandler(kycService)
+	handler := api.NewHandler(kycService, webhookService)
+	adminHandler := api.NewAdminHandler(handler)
 
 	return &Module{
 		kycService:     kycService,
-		verifyService: verifyService,
+		verifyService:  verifyService,
 		webhookService: webhookService,
-		handler:       handler,
+		handler:        handler,
 		adminHandler:   adminHandler,
+		logRepo:        logRepo,
 	}, nil
 }
 
@@ -72,7 +82,11 @@ func (m *Module) RegisterRoutes(router gin.IRouter) {
 
 // Init 初始化模块
 func (m *Module) Init(ctx context.Context) error {
-	// 初始化逻辑
+	if m.logRepo != nil {
+		if autoMigrater, ok := m.logRepo.(interface{ AutoMigrate() error }); ok {
+			return autoMigrater.AutoMigrate()
+		}
+	}
 	return nil
 }
 
@@ -80,4 +94,9 @@ func (m *Module) Init(ctx context.Context) error {
 func (m *Module) Stop(ctx context.Context) error {
 	// 清理逻辑
 	return nil
+}
+
+// GetLogRepository 获取日志仓储
+func (m *Module) GetLogRepository() repository.LogRepository {
+	return m.logRepo
 }

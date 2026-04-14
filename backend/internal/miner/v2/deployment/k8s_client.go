@@ -25,12 +25,7 @@ func NewK8SClient(namespace string) (*DefaultK8SClient, error) {
 	// Try in-cluster config first
 	config, err := rest.InClusterConfig()
 	if err != nil {
-		// Fall back to local kubeconfig for development
-		// For now, return client with nil (will use mock methods)
-		return &DefaultK8SClient{
-			client:    nil,
-			namespace: namespace,
-		}, nil
+		return nil, fmt.Errorf("failed to get in-cluster config: %w", err)
 	}
 
 	client, err := kubernetes.NewForConfig(config)

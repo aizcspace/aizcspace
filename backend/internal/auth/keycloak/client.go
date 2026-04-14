@@ -273,7 +273,7 @@ func (c *Client) RegisterUser(ctx context.Context, user UserRegistration) (strin
 		}
 	}
 
-	return "", nil
+	return "", fmt.Errorf("user created but failed to extract user ID from location header")
 }
 
 // getAdminToken gets an admin token for the admin-cli client using password grant

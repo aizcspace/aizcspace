@@ -4,7 +4,6 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"gaas-platform/backend/internal/kyc/service"
 	"gaas-platform/backend/internal/kyc/types"
 )
 
@@ -14,9 +13,9 @@ type AdminHandler struct {
 }
 
 // NewAdminHandler 创建管理后台处理器
-func NewAdminHandler(kycService *service.KYCService) *AdminHandler {
+func NewAdminHandler(handler *Handler) *AdminHandler {
 	return &AdminHandler{
-		handler: NewHandler(kycService),
+		handler: handler,
 	}
 }
 
