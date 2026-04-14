@@ -518,8 +518,20 @@ func (h *Handler) SubmitTaskResult(c *gin.Context) {
 		return
 	}
 
-	// TODO: Implement task result handling
-	// This would update the task with the result and notify the user
+	result := &plugin.TaskResultSubmission{
+		Success:      req.Success,
+		Data:         req.Data,
+		Output:       req.Output,
+		ErrorMessage: req.ErrorMessage,
+		Metrics:      req.Metrics,
+	}
+	if err := h.service.SubmitTaskResult(c.Request.Context(), taskID, result); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"code":    500,
+			"message": err.Error(),
+		})
+		return
+	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"code":    0,

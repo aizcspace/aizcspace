@@ -346,12 +346,22 @@ func (h *Handler) GetUserUsage(c *gin.Context) {
 		return
 	}
 
-	// TODO: Get actual usage from service
+	stats, err := h.service.GetUsageStats(c.Request.Context(), userID)
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{
+			"period":        "monthly",
+			"api_calls":     0,
+			"storage_gb":    0,
+			"compute_hours": 0,
+		})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{
-		"period":        "monthly",
-		"api_calls":     0,
-		"storage_gb":    0,
-		"compute_hours": 0,
+		"period":        stats.Period,
+		"api_calls":     stats.APICalls,
+		"storage_gb":    stats.StorageGB,
+		"compute_hours": stats.ComputeHours,
 	})
 }
 

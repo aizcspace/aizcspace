@@ -176,6 +176,15 @@ type TaskMetrics struct {
 	CPUTimeMs     int64  `json:"cpu_time_ms,omitempty"`
 }
 
+// TaskResultSubmission represents a task result submission from a plugin
+type TaskResultSubmission struct {
+	Success      bool                   `json:"success"`
+	Data         map[string]interface{} `json:"data,omitempty"`
+	Output       string                 `json:"output,omitempty"`
+	ErrorMessage string                 `json:"error_message,omitempty"`
+	Metrics      TaskMetrics            `json:"metrics"`
+}
+
 // Message represents communication between cloud and plugin
 type Message struct {
 	ID        string                 `json:"id"`
@@ -216,6 +225,7 @@ type PluginService interface {
 	GetTask(ctx context.Context, taskID string) (*Task, error)
 	CancelTask(ctx context.Context, taskID string) error
 	ListTasks(ctx context.Context, filter *TaskFilter) ([]*Task, error)
+	SubmitTaskResult(ctx context.Context, taskID string, result *TaskResultSubmission) error
 
 	// Load balancing
 	SelectBestPlugin(ctx context.Context, taskType TaskType, requirements *TaskRequirements) (*OpenClawPlugin, error)

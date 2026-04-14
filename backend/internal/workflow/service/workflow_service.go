@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -383,16 +384,241 @@ func (s *WorkflowService) ListRuns(ctx interface{}, workflowID string, filter *a
 	return responses, total, nil
 }
 
-// GetRunLogs gets run logs
+// GetRunLogs gets run logs synthesized from node run executions
 func (s *WorkflowService) GetRunLogs(ctx interface{}, runID string, nodeID string, level string, limit int) ([]*api.WorkflowLogResponse, error) {
-	// TODO: Implement log retrieval
-	return []*api.WorkflowLogResponse{}, nil
+	execCtx, ok := ctx.(context.Context)
+	if !ok {
+		execCtx = context.Background()
+	}
+
+	// Verify run exists
+	_, err := s.repo.WorkflowRun.GetByID(execCtx, runID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get workflow run: %w", err)
+	}
+
+	// Get node runs
+	nodeRuns, err := s.repo.NodeRun.ListByRun(execCtx, runID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list node runs: %w", err)
+	}
+
+	var logs []*api.WorkflowLogResponse
+	for _, nr := range nodeRuns {
+		if nodeID != "" && nr.NodeID != nodeID {
+			continue
+		}
+
+		// Add start log
+		if nr.StartedAt != nil {
+			logs = append(logs, &api.WorkflowLogResponse{
+				ID:        nr.ID,
+				RunID:     runID,
+				NodeID:    nr.NodeID,
+				Level:     "info",
+				Message:   fmt.Sprintf("Node '%s' (%s) started execution", nr.NodeName, nr.NodeType),
+				Timestamp: *nr.StartedAt,
+			})
+		}
+
+		// Add completion or error log
+		if nr.CompletedAt != nil {
+			msg := fmt.Sprintf("Node '%s' (%s) completed in %dms", nr.NodeName, nr.NodeType, nr.Duration)
+			lvl := "info"
+			if nr.Error != "" {
+				msg = fmt.Sprintf("Node '%s' (%s) failed: %s", nr.NodeName, nr.NodeType, nr.Error)
+				lvl = "error"
+			} else if nr.RetryCount > 0 {
+				msg = fmt.Sprintf("Node '%s' (%s) completed after %d retries in %dms", nr.NodeName, nr.NodeType, nr.RetryCount, nr.Duration)
+			}
+			if level != "" && level != lvl {
+				// skip if level filter doesn't match
+			} else {
+				logs = append(logs, &api.WorkflowLogResponse{
+					ID:        nr.ID + "_end",
+					RunID:     runID,
+					NodeID:    nr.NodeID,
+					Level:     lvl,
+					Message:   msg,
+					Metadata:  map[string]interface{}{"status": string(nr.Status), "retry_count": nr.RetryCount},
+					Timestamp: *nr.CompletedAt,
+				})
+			}
+		}
+	}
+
+	if limit > 0 && len(logs) > limit {
+		logs = logs[len(logs)-limit:]
+	}
+
+	return logs, nil
 }
 
-// GenerateWorkflow generates a workflow from a prompt
+// GenerateWorkflow generates a workflow from a prompt using template matching or simple heuristic generation
 func (s *WorkflowService) GenerateWorkflow(ctx interface{}, req *api.GenerateWorkflowRequest, userID string) (*api.GenerateWorkflowResponse, error) {
-	// TODO: Implement AI workflow generation
-	return nil, fmt.Errorf("AI workflow generation not yet implemented")
+	execCtx, ok := ctx.(context.Context)
+	if !ok {
+		execCtx = context.Background()
+	}
+
+	// Ensure userID is a valid UUID
+	if _, err := uuid.Parse(userID); err != nil {
+		userID = uuid.NewSHA1(uuid.NameSpaceOID, []byte(userID)).String()
+	}
+
+	promptLower := strings.ToLower(req.Prompt)
+	var matchedTemplate *storage.WorkflowTemplate
+
+	// Try to find a matching template by keywords
+	templates, _, err := s.repo.Template.List(execCtx, storage.TemplateFilter{Page: 1, PageSize: 100})
+	if err == nil {
+		for _, t := range templates {
+			if t.IsBuiltin && strings.Contains(promptLower, strings.ToLower(t.Category)) {
+				matchedTemplate = t
+				break
+			}
+			if strings.Contains(promptLower, strings.ToLower(t.Name)) {
+				matchedTemplate = t
+				break
+			}
+		}
+	}
+
+	var nodes []api.NodeDTO
+	var edges []api.EdgeDTO
+
+	if matchedTemplate != nil && len(matchedTemplate.Nodes) > 0 {
+		// Use template nodes/edges
+		for i, n := range matchedTemplate.Nodes {
+			node := api.NodeDTO{
+				ID:   getString(n, "id"),
+				Type: getString(n, "type"),
+				Name: getString(n, "name"),
+			}
+			if pos, ok := n["position"].(map[string]interface{}); ok {
+				if x, ok := pos["x"].(float64); ok {
+					node.Position.X = x
+				}
+				if y, ok := pos["y"].(float64); ok {
+					node.Position.Y = y
+				}
+			}
+			if cfg, ok := n["config"].(map[string]interface{}); ok {
+				node.Config = cfg
+			}
+			nodes = append(nodes, node)
+			_ = i
+		}
+		for _, e := range matchedTemplate.Edges {
+			edges = append(edges, api.EdgeDTO{
+				ID:           getString(e, "id"),
+				Source:       getString(e, "source"),
+				Target:       getString(e, "target"),
+				SourceHandle: getString(e, "source_handle"),
+				TargetHandle: getString(e, "target_handle"),
+			})
+		}
+	} else {
+		// Generate a simple start -> LLM -> end workflow
+		maxNodes := req.MaxNodes
+		if maxNodes < 3 {
+			maxNodes = 3
+		}
+
+		nodeY := 100.0
+		nodeSpacing := 250.0
+
+		// Start node
+		nodes = append(nodes, api.NodeDTO{
+			ID:       "start",
+			Type:     "start",
+			Name:     "Start",
+			Position: api.PositionDTO{X: 100, Y: nodeY},
+		})
+
+		// LLM node
+		llmConfig := map[string]interface{}{
+			"model":    "gpt-4o",
+			"prompt":   req.Prompt,
+			"temperature": 0.7,
+		}
+		nodes = append(nodes, api.NodeDTO{
+			ID:       "llm-1",
+			Type:     "llm",
+			Name:     "AI Processing",
+			Position: api.PositionDTO{X: 100 + nodeSpacing, Y: nodeY},
+			Config:   llmConfig,
+		})
+
+		// Optional conditional nodes based on prompt keywords
+		currentX := 100 + nodeSpacing*2
+		if strings.Contains(promptLower, "condition") || strings.Contains(promptLower, "if") || strings.Contains(promptLower, "branch") {
+			nodes = append(nodes, api.NodeDTO{
+				ID:       "condition-1",
+				Type:     "condition",
+				Name:     "Decision",
+				Position: api.PositionDTO{X: currentX, Y: nodeY - 80},
+				Config: map[string]interface{}{
+					"expression": "{{result}} != null",
+				},
+			})
+			edges = append(edges, api.EdgeDTO{ID: "e1", Source: "llm-1", Target: "condition-1"})
+			edges = append(edges, api.EdgeDTO{ID: "e2a", Source: "condition-1", Target: "end", Label: "true"})
+			currentX += nodeSpacing
+		} else {
+			edges = append(edges, api.EdgeDTO{ID: "e1", Source: "llm-1", Target: "end"})
+		}
+
+		// End node
+		nodes = append(nodes, api.NodeDTO{
+			ID:       "end",
+			Type:     "end",
+			Name:     "End",
+			Position: api.PositionDTO{X: currentX, Y: nodeY},
+		})
+
+		// Connect start to LLM
+		edges = append([]api.EdgeDTO{{ID: "e0", Source: "start", Target: "llm-1"}}, edges...)
+	}
+
+	if len(nodes) > req.MaxNodes && req.MaxNodes > 0 {
+		nodes = nodes[:req.MaxNodes]
+	}
+
+	wfName := req.Name
+	if wfName == "" {
+		wfName = "Generated: " + strings.TrimSpace(req.Prompt)
+		if len(wfName) > 80 {
+			wfName = wfName[:77] + "..."
+		}
+	}
+
+	createReq := &api.CreateWorkflowRequest{
+		Name:        wfName,
+		Description: "AI-generated workflow from prompt: " + req.Prompt,
+		Nodes:       nodes,
+		Edges:       edges,
+		Tags:        append([]string{"ai-generated"}, req.Tags...),
+	}
+
+	wf, err := s.CreateWorkflow(execCtx, userID, createReq)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create generated workflow: %w", err)
+	}
+
+	confidence := 0.75
+	explanation := "Generated a simple workflow with start, LLM processing, and end nodes based on your prompt."
+	if matchedTemplate != nil {
+		confidence = 0.9
+		explanation = fmt.Sprintf("Matched template '%s' and adapted it to your prompt.", matchedTemplate.Name)
+	}
+
+	return &api.GenerateWorkflowResponse{
+		Workflow:    *wf,
+		GeneratedBy: "heuristic",
+		Confidence:  confidence,
+		Explanation: explanation,
+	}, nil
 }
 
 // ValidateWorkflow validates a workflow

@@ -35,6 +35,7 @@ type BillingService interface {
 
 	// Usage tracking
 	RecordUsage(ctx context.Context, req *RecordUsageRequest) error
+	GetUsageStats(ctx context.Context, userID string) (*UsageStats, error)
 
 	// Transaction creation
 	CreateTransaction(ctx context.Context, req *CreateTransactionRequest) (*types.Transaction, error)
@@ -70,6 +71,14 @@ type CreateTransactionRequest struct {
 	Description string                 `json:"description"`
 	ReferenceID string                 `json:"reference_id"`
 	Metadata    map[string]interface{} `json:"metadata"`
+}
+
+// UsageStats represents aggregated usage statistics
+type UsageStats struct {
+	Period       string  `json:"period"`
+	APICalls     float64 `json:"api_calls"`
+	StorageGB    float64 `json:"storage_gb"`
+	ComputeHours float64 `json:"compute_hours"`
 }
 
 // billingService implements BillingService
@@ -377,6 +386,38 @@ func (s *billingService) RecordUsage(ctx context.Context, req *RecordUsageReques
 	}
 
 	return nil
+}
+
+// GetUsageStats aggregates usage records for a user
+func (s *billingService) GetUsageStats(ctx context.Context, userID string) (*UsageStats, error) {
+	records, err := s.repo.GetUnbilledUsage(ctx, userID, "")
+	if err != nil {
+		return nil, fmt.Errorf("failed to get usage records: %w", err)
+	}
+
+	stats := &UsageStats{
+		Period: "monthly",
+	}
+	for _, r := range records {
+		switch r.ResourceType {
+		case types.ResourceTypeAPI:
+			stats.APICalls += r.Amount
+		case types.ResourceTypeStorage:
+			if r.Unit == "MB" {
+				stats.StorageGB += r.Amount / 1024
+			} else {
+				stats.StorageGB += r.Amount
+			}
+		case types.ResourceTypeCompute:
+			if r.Unit == "minutes" {
+				stats.ComputeHours += r.Amount / 60
+			} else {
+				stats.ComputeHours += r.Amount
+			}
+		}
+	}
+
+	return stats, nil
 }
 
 // CreateTransaction creates a new transaction and updates wallet balance

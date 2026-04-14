@@ -418,6 +418,74 @@ func (s *Service) CancelTask(ctx context.Context, taskID string) error {
 	return nil
 }
 
+// SubmitTaskResult updates a task with its execution result
+func (s *Service) SubmitTaskResult(ctx context.Context, taskID string, result *TaskResultSubmission) error {
+	s.mu.Lock()
+	task, exists := s.tasks[taskID]
+	if !exists {
+		s.mu.Unlock()
+		// Try loading from DB
+		var dbTask Task
+		if err := s.db.WithContext(ctx).First(&dbTask, "id = ?", taskID).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrTaskNotFound
+			}
+			return err
+		}
+		task = &dbTask
+		s.tasks[taskID] = task
+		s.mu.Lock()
+	}
+
+	now := time.Now()
+	if result.Success {
+		task.Status = TaskStatusCompleted
+	} else {
+		task.Status = TaskStatusFailed
+		task.ErrorMessage = result.ErrorMessage
+	}
+
+	resultJSON := JSONB{}
+	if result.Data != nil {
+		for k, v := range result.Data {
+			resultJSON[k] = v
+		}
+	}
+	if result.Output != "" {
+		resultJSON["output"] = result.Output
+	}
+	if result.Metrics.DurationMs > 0 {
+		resultJSON["duration_ms"] = result.Metrics.DurationMs
+	}
+	if result.Metrics.TokensUsed > 0 {
+		resultJSON["tokens_used"] = result.Metrics.TokensUsed
+	}
+	if result.Metrics.MemoryPeakMB > 0 {
+		resultJSON["memory_peak_mb"] = result.Metrics.MemoryPeakMB
+	}
+	if result.Metrics.CPUTimeMs > 0 {
+		resultJSON["cpu_time_ms"] = result.Metrics.CPUTimeMs
+	}
+	task.Result = resultJSON
+	task.CompletedAt = &now
+	task.UpdatedAt = now
+	s.mu.Unlock()
+
+	updates := map[string]interface{}{
+		"status":       task.Status,
+		"result":       task.Result,
+		"error_message": task.ErrorMessage,
+		"completed_at": task.CompletedAt,
+		"updated_at":   task.UpdatedAt,
+	}
+	if err := s.db.WithContext(ctx).Model(&Task{}).Where("id = ?", taskID).Updates(updates).Error; err != nil {
+		return err
+	}
+
+	s.logger.Info("task result submitted", "task_id", taskID, "status", task.Status)
+	return nil
+}
+
 // ListTasks lists tasks with filter
 func (s *Service) ListTasks(ctx context.Context, filter *TaskFilter) ([]*Task, error) {
 	if filter == nil {
