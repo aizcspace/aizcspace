@@ -1049,8 +1049,13 @@ func (h *V2Handler) ExportUserData(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
+	data, err := h.userService.ExportData(c.Request.Context(), userID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
 	c.Header("Content-Type", "application/json")
-	c.JSON(http.StatusOK, gin.H{"message": "Export requested", "downloadUrl": ""})
+	c.JSON(http.StatusOK, data)
 }
 
 func (h *V2Handler) ExportWorkflows(c *gin.Context) {

@@ -17,6 +17,7 @@ import (
 	"gaas-platform/backend/internal/admin/types"
 
 	"github.com/gin-gonic/gin"
+	"golang.org/x/crypto/bcrypt"
 )
 
 // RegisterV2Stubs registers all v2 admin stub routes that frontend expects
@@ -418,10 +419,11 @@ func (h *Handler) hResetPasswordUser(c *gin.Context) {
 	if h.db != nil {
 		// Generate a random temporary password
 		tempPass := generateTempPassword()
-		// In a real system, send this via email. Here we hash and store it.
-		// Since bcrypt may not be imported in this file, use a simple hash or plain update
-		// For now just update a flag or hash placeholder
-		h.db.Exec("UPDATE users SET password_hash = ? WHERE id = ?", tempPass, userID)
+		// Hash the temporary password before storing
+		hashed, err := bcrypt.GenerateFromPassword([]byte(tempPass), bcrypt.DefaultCost)
+		if err == nil {
+			h.db.Exec("UPDATE users SET password_hash = ? WHERE id = ?", string(hashed), userID)
+		}
 	}
 
 	// Log the operation

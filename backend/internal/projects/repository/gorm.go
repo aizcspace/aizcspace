@@ -98,6 +98,19 @@ func (r *GormRepository) CountByOwner(ctx context.Context, ownerID string) (int6
 	return count, err
 }
 
+// CountByOwnerAndStatus counts projects by owner ID and status
+func (r *GormRepository) CountByOwnerAndStatus(ctx context.Context, ownerID string, status string) (int64, error) {
+	var count int64
+	q := r.db.WithContext(ctx).
+		Model(&domain.Project{}).
+		Where("owner_id = ?", ownerID)
+	if status != "" {
+		q = q.Where("status = ?", status)
+	}
+	err := q.Count(&count).Error
+	return count, err
+}
+
 // AddMember adds a member to a project
 func (r *GormRepository) AddMember(ctx context.Context, member *domain.Member) error {
 	return r.db.WithContext(ctx).Create(member).Error

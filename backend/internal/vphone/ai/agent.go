@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -102,6 +103,11 @@ type agent struct {
 
 	// Screenshot provider
 	getScreenshot func(instanceID string) ([]byte, error)
+
+	// In-memory learning storage
+	actionHistory      map[string][]Action
+	executionLearnings map[string]string
+	mu                 sync.RWMutex
 }
 
 // NewAgent creates a new AI Agent
@@ -116,10 +122,12 @@ func NewAgent(
 	}
 
 	return &agent{
-		visionModel:   visionModel,
-		logger:        logger,
-		executeAction: executeAction,
-		getScreenshot: getScreenshot,
+		visionModel:        visionModel,
+		logger:             logger,
+		executeAction:      executeAction,
+		getScreenshot:      getScreenshot,
+		actionHistory:      make(map[string][]Action),
+		executionLearnings: make(map[string]string),
 	}
 }
 
@@ -378,15 +386,58 @@ Please respond with the next action in JSON format:
 
 // RecordAction records an action for learning
 func (a *agent) RecordAction(ctx context.Context, instanceID string, action Action) error {
-	// TODO: Implement action recording for learning
-	a.logger.Debug("action recorded", "instance_id", instanceID, "action_type", action.Type)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	a.actionHistory[instanceID] = append(a.actionHistory[instanceID], action)
+	a.logger.Debug("action recorded", "instance_id", instanceID, "action_type", action.Type, "history_len", len(a.actionHistory[instanceID]))
 	return nil
 }
 
 // LearnFromExecution learns from a completed execution
 func (a *agent) LearnFromExecution(ctx context.Context, executionID string) error {
-	// TODO: Implement learning from execution
-	a.logger.Debug("learning from execution", "execution_id", executionID)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	// Aggregate actions across all instances for this execution
+	var totalActions int
+	var successfulActions int
+	actionTypes := make(map[string]int)
+
+	for _, actions := range a.actionHistory {
+		totalActions += len(actions)
+		for _, action := range actions {
+			actionTypes[action.Type]++
+			if action.Confidence >= 0.8 {
+				successfulActions++
+			}
+		}
+	}
+
+	var dominantAction string
+	maxCount := 0
+	for t, count := range actionTypes {
+		if count > maxCount {
+			maxCount = count
+			dominantAction = t
+		}
+	}
+
+	var learning string
+	if totalActions > 0 {
+		successRate := float64(successfulActions) / float64(totalActions) * 100
+		learning = fmt.Sprintf("Execution %s: %d actions, %.1f%% high-confidence, dominant action: %s",
+			executionID, totalActions, successRate, dominantAction)
+	} else {
+		learning = fmt.Sprintf("Execution %s: no actions recorded", executionID)
+	}
+
+	a.executionLearnings[executionID] = learning
+	a.logger.Info("learning from execution", "execution_id", executionID, "learning", learning)
+
+	// Clear action history after learning to prevent unbounded growth
+	a.actionHistory = make(map[string][]Action)
+
 	return nil
 }
 

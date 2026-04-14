@@ -17,6 +17,7 @@ type Repository interface {
 	Update(ctx context.Context, project *domain.Project) error
 	Delete(ctx context.Context, id uuid.UUID) error
 	CountByOwner(ctx context.Context, ownerID string) (int64, error)
+	CountByOwnerAndStatus(ctx context.Context, ownerID string, status string) (int64, error)
 
 	// Member operations
 	AddMember(ctx context.Context, member *domain.Member) error

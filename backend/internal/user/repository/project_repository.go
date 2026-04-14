@@ -24,7 +24,5 @@ func (r *ProjectRepository) CountByOwner(ctx context.Context, ownerID string) (i
 
 // CountByOwnerAndStatus returns the count of projects by owner and status
 func (r *ProjectRepository) CountByOwnerAndStatus(ctx context.Context, ownerID string, status string) (int64, error) {
-	// For now, return total count as status filtering is not implemented in the base repository
-	// This can be extended later with a proper status filter
-	return r.repo.CountByOwner(ctx, ownerID)
+	return r.repo.CountByOwnerAndStatus(ctx, ownerID, status)
 }

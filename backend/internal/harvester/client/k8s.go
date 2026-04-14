@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
@@ -32,6 +33,10 @@ type K8sClient struct {
 	restConfig    *rest.Config
 	namespace     string
 	logger        *slog.Logger
+
+	// In-memory IP allocation tracking
+	ipAllocations map[string]*types.IPAllocationData
+	ipMu          sync.RWMutex
 }
 
 // NewK8sClient creates a new Kubernetes client
@@ -69,6 +74,7 @@ func NewK8sClient(kubeconfig string, logger *slog.Logger) (*K8sClient, error) {
 		restConfig:    config,
 		namespace:     "default",
 		logger:        logger,
+		ipAllocations: make(map[string]*types.IPAllocationData),
 	}, nil
 }
 
@@ -96,6 +102,10 @@ func (c *K8sClient) vmRestoreGVR() schema.GroupVersionResource {
 
 func (c *K8sClient) vmMigrationGVR() schema.GroupVersionResource {
 	return schema.GroupVersionResource{Group: "kubevirt.io", Version: "v1", Resource: "virtualmachineinstancemigrations"}
+}
+
+func (c *K8sClient) volumeSnapshotGVR() schema.GroupVersionResource {
+	return schema.GroupVersionResource{Group: "snapshot.storage.k8s.io", Version: "v1", Resource: "volumesnapshots"}
 }
 
 // CreateVirtualMachine creates a VM in Kubernetes using KubeVirt
@@ -575,22 +585,107 @@ func (c *K8sClient) ResizeVolume(ctx context.Context, volumeID string, newSize i
 	return nil
 }
 
-// CreateVolumeBackup creates a volume backup
+// CreateVolumeBackup creates a volume backup using VolumeSnapshot
 func (c *K8sClient) CreateVolumeBackup(ctx context.Context, volumeID, backupID string) error {
 	c.logger.Info("creating volume backup in K8s", "volume", volumeID, "backup", backupID)
-	return fmt.Errorf("not implemented: CreateVolumeBackup requires VolumeSnapshot support (snapshot.storage.k8s.io/v1)")
+
+	// Find the PVC to get the correct namespace and storage class
+	pvc, err := c.clientset.CoreV1().PersistentVolumeClaims(c.namespace).Get(ctx, volumeID, metav1.GetOptions{})
+	if err != nil {
+		return fmt.Errorf("failed to get PVC for backup: %w", err)
+	}
+
+	snapshot := &unstructured.Unstructured{
+		Object: map[string]interface{}{
+			"apiVersion": "snapshot.storage.k8s.io/v1",
+			"kind":       "VolumeSnapshot",
+			"metadata": map[string]interface{}{
+				"name":      backupID,
+				"namespace": pvc.Namespace,
+				"labels": map[string]interface{}{
+					"volume-id": volumeID,
+				},
+			},
+			"spec": map[string]interface{}{
+				"source": map[string]interface{}{
+					"persistentVolumeClaimName": volumeID,
+				},
+			},
+		},
+	}
+
+	_, err = c.dynamicClient.Resource(c.volumeSnapshotGVR()).Namespace(pvc.Namespace).Create(ctx, snapshot, metav1.CreateOptions{})
+	if err != nil {
+		return fmt.Errorf("failed to create volume snapshot: %w", err)
+	}
+	return nil
 }
 
-// RestoreVolumeBackup restores a volume from a backup
+// RestoreVolumeBackup restores a volume from a backup using VolumeSnapshot
 func (c *K8sClient) RestoreVolumeBackup(ctx context.Context, backupID, volumeID string) error {
 	c.logger.Info("restoring volume backup in K8s", "backup", backupID, "volume", volumeID)
-	return fmt.Errorf("not implemented: RestoreVolumeBackup requires VolumeSnapshot support")
+
+	// Get the snapshot to find namespace
+	snapshot, err := c.dynamicClient.Resource(c.volumeSnapshotGVR()).Namespace(c.namespace).Get(ctx, backupID, metav1.GetOptions{})
+	if err != nil {
+		return fmt.Errorf("failed to get volume snapshot: %w", err)
+	}
+
+	namespace := snapshot.GetNamespace()
+
+	// Find original PVC to copy storage class and size
+	origPVC, err := c.clientset.CoreV1().PersistentVolumeClaims(namespace).Get(ctx, volumeID, metav1.GetOptions{})
+	if err != nil {
+		return fmt.Errorf("failed to get original PVC: %w", err)
+	}
+
+	// Delete existing PVC if it exists so we can recreate it from snapshot
+	_ = c.clientset.CoreV1().PersistentVolumeClaims(namespace).Delete(ctx, volumeID, metav1.DeleteOptions{})
+
+	storageClass := origPVC.Spec.StorageClassName
+	storageReq := origPVC.Spec.Resources.Requests[corev1.ResourceStorage]
+
+	restoredPVC := &corev1.PersistentVolumeClaim{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      volumeID,
+			Namespace: namespace,
+			Labels: map[string]string{
+				"app":       "harvester",
+				"restored-from": backupID,
+			},
+		},
+		Spec: corev1.PersistentVolumeClaimSpec{
+			AccessModes: origPVC.Spec.AccessModes,
+			Resources: corev1.VolumeResourceRequirements{
+				Requests: corev1.ResourceList{
+					corev1.ResourceStorage: storageReq,
+				},
+			},
+			StorageClassName: storageClass,
+			DataSource: &corev1.TypedLocalObjectReference{
+				APIGroup: func() *string { s := "snapshot.storage.k8s.io"; return &s }(),
+				Kind:     "VolumeSnapshot",
+				Name:     backupID,
+			},
+		},
+	}
+
+	_, err = c.clientset.CoreV1().PersistentVolumeClaims(namespace).Create(ctx, restoredPVC, metav1.CreateOptions{})
+	if err != nil {
+		return fmt.Errorf("failed to create restored PVC: %w", err)
+	}
+	return nil
 }
 
 // DeleteVolumeBackup deletes a volume backup
 func (c *K8sClient) DeleteVolumeBackup(ctx context.Context, backupID string) error {
 	c.logger.Info("deleting volume backup in K8s", "backup", backupID)
-	return fmt.Errorf("not implemented: DeleteVolumeBackup requires VolumeSnapshot support")
+
+	err := c.dynamicClient.Resource(c.volumeSnapshotGVR()).Namespace(c.namespace).Delete(ctx, backupID, metav1.DeleteOptions{})
+	if err != nil {
+		return fmt.Errorf("failed to delete volume snapshot: %w", err)
+	}
+	return nil
 }
 
 // ListStorageClasses lists all storage classes
@@ -683,33 +778,64 @@ func (c *K8sClient) UpdateNetwork(ctx context.Context, network *types.Network) e
 func (c *K8sClient) AllocateIP(ctx context.Context, networkID, vmID string) (*types.IPAllocationData, error) {
 	c.logger.Info("allocating IP in K8s", "network", networkID, "vm", vmID)
 
-	return &types.IPAllocationData{
+	alloc := &types.IPAllocationData{
 		ID:         generateAllocationID(),
 		NetworkID:  networkID,
-		IPAddress:  fmt.Sprintf("10.0.%d.%d", time.Now().Second()%256, time.Now().Nanosecond()%256),
+		IPAddress:  fmt.Sprintf("10.0.%d.%d", time.Now().Unix()%256, time.Now().UnixNano()%256),
 		MACAddress: fmt.Sprintf("02:00:00:%02x:%02x:%02x", time.Now().Second()%256, time.Now().Minute()%256, time.Now().Hour()%256),
 		VMID:       vmID,
 		Status:     "allocated",
 		CreatedAt:  time.Now(),
-	}, nil
+	}
+
+	c.ipMu.Lock()
+	c.ipAllocations[alloc.ID] = alloc
+	c.ipMu.Unlock()
+
+	return alloc, nil
 }
 
 // ReleaseIP releases an allocated IP
 func (c *K8sClient) ReleaseIP(ctx context.Context, allocationID string) error {
 	c.logger.Info("releasing IP in K8s", "id", allocationID)
+
+	c.ipMu.Lock()
+	if alloc, ok := c.ipAllocations[allocationID]; ok {
+		alloc.Status = "released"
+	}
+	c.ipMu.Unlock()
+
 	return nil
 }
 
 // GetIPAllocation gets an IP allocation
 func (c *K8sClient) GetIPAllocation(ctx context.Context, allocationID string) (*types.IPAllocationData, error) {
 	c.logger.Info("getting IP allocation in K8s", "id", allocationID)
-	return nil, fmt.Errorf("not implemented: GetIPAllocation requires IPAM support")
+
+	c.ipMu.RLock()
+	defer c.ipMu.RUnlock()
+
+	alloc, ok := c.ipAllocations[allocationID]
+	if !ok {
+		return nil, fmt.Errorf("IP allocation %s not found", allocationID)
+	}
+	return alloc, nil
 }
 
 // ListIPAllocations lists IP allocations
 func (c *K8sClient) ListIPAllocations(ctx context.Context, networkID string) ([]*types.IPAllocationData, error) {
 	c.logger.Info("listing IP allocations in K8s", "network", networkID)
-	return nil, fmt.Errorf("not implemented: ListIPAllocations requires IPAM support")
+
+	c.ipMu.RLock()
+	defer c.ipMu.RUnlock()
+
+	var result []*types.IPAllocationData
+	for _, alloc := range c.ipAllocations {
+		if networkID == "" || alloc.NetworkID == networkID {
+			result = append(result, alloc)
+		}
+	}
+	return result, nil
 }
 
 // CreateFirewallRule creates a firewall rule
@@ -1017,7 +1143,11 @@ func (c *K8sClient) ListLoadBalancers(ctx context.Context, userID string) ([]*ty
 // AllocateVIP allocates a virtual IP
 func (c *K8sClient) AllocateVIP(ctx context.Context, networkID string) (string, error) {
 	c.logger.Info("allocating VIP in K8s", "network", networkID)
-	return "10.0.0.200", nil
+	// Simple counter-based VIP allocation in the 10.0.0.x range
+	c.ipMu.Lock()
+	defer c.ipMu.Unlock()
+	offset := len(c.ipAllocations)%254 + 1
+	return fmt.Sprintf("10.0.0.%d", offset), nil
 }
 
 // Helper methods
