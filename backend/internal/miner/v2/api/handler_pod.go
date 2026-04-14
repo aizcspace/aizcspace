@@ -10,7 +10,16 @@ import (
 	"gaas-platform/backend/internal/miner/v2/deployment"
 
 	"github.com/gin-gonic/gin"
+	"github.com/gorilla/websocket"
 )
+
+var podLogUpgrader = websocket.Upgrader{
+	CheckOrigin: func(r *http.Request) bool {
+		return true
+	},
+	ReadBufferSize:  1024,
+	WriteBufferSize: 1024,
+}
 
 // PodHandler handles miner POD management APIs
 type PodHandler struct {
@@ -271,11 +280,38 @@ func (h *PodHandler) StreamPodLogs(c *gin.Context) {
 		return
 	}
 
-	// Upgrade to WebSocket
-	// Note: This is a placeholder. Actual implementation would use gorilla/websocket
-	c.JSON(http.StatusNotImplemented, gin.H{
-		"error": "WebSocket streaming not yet implemented",
-	})
+	ws, err := podLogUpgrader.Upgrade(c.Writer, c.Request, nil)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to upgrade websocket: " + err.Error()})
+		return
+	}
+	defer ws.Close()
+
+	logChan := make(chan string, 100)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	go func() {
+		if err := h.podManager.StreamPodLogs(ctx, podID, logChan); err != nil {
+			ws.WriteMessage(websocket.TextMessage, []byte("error: "+err.Error()))
+		}
+	}()
+
+	for {
+		select {
+		case logLine, ok := <-logChan:
+			if !ok {
+				ws.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""))
+				return
+			}
+			if err := ws.WriteMessage(websocket.TextMessage, []byte(logLine)); err != nil {
+				cancel()
+				return
+			}
+		case <-ctx.Done():
+			return
+		}
+	}
 }
 
 // UpdatePodResources updates POD resource configuration
@@ -331,15 +367,14 @@ func (h *PodHandler) ScalePod(c *gin.Context) {
 		return
 	}
 
-	// Get current pod
-	pod, err := h.podManager.GetPod(podID)
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 15*time.Second)
+	defer cancel()
+
+	pod, err := h.podManager.ScalePod(ctx, podID, req.Replicas)
 	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-
-	// Update replicas (placeholder - actual implementation would update K8S deployment)
-	pod.CurrentReplicas = req.Replicas
 
 	c.JSON(http.StatusOK, gin.H{
 		"message": "POD scaled successfully",

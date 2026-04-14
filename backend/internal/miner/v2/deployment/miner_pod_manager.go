@@ -510,6 +510,49 @@ func (m *MinerPodManager) StopPod(ctx context.Context, podID string) error {
 	return m.db.Save(pod).Error
 }
 
+// ScalePod scales a miner POD to the requested number of replicas.
+// If auto-scaling is enabled and a K8S Deployment exists, it updates the Deployment replicas.
+func (m *MinerPodManager) ScalePod(ctx context.Context, podID string, replicas int32) (*MinerPod, error) {
+	pod, err := m.GetPod(podID)
+	if err != nil {
+		return nil, err
+	}
+
+	if replicas < pod.MinReplicas {
+		return nil, fmt.Errorf("replicas %d below minimum %d", replicas, pod.MinReplicas)
+	}
+	if replicas > pod.MaxReplicas {
+		return nil, fmt.Errorf("replicas %d above maximum %d", replicas, pod.MaxReplicas)
+	}
+
+	// Attempt to scale the K8S Deployment if auto-scale is enabled.
+	if pod.AutoScaleEnabled && pod.PodName != "" {
+		deploymentName := pod.PodName
+		deploy, err := m.k8sClient.AppsV1().Deployments(m.namespace).Get(ctx, deploymentName, metav1.GetOptions{})
+		if err == nil && deploy != nil {
+			deploy.Spec.Replicas = &replicas
+			_, updateErr := m.k8sClient.AppsV1().Deployments(m.namespace).Update(ctx, deploy, metav1.UpdateOptions{})
+			if updateErr != nil {
+				m.logger.Warn("failed to scale K8S deployment", "deployment", deploymentName, "error", updateErr)
+			} else {
+				m.logger.Info("scaled K8S deployment", "deployment", deploymentName, "replicas", replicas)
+			}
+		}
+	}
+
+	pod.CurrentReplicas = replicas
+	pod.UpdatedAt = time.Now()
+	if err := m.db.Save(pod).Error; err != nil {
+		return nil, err
+	}
+
+	m.mu.Lock()
+	m.pods[podID] = pod
+	m.mu.Unlock()
+
+	return pod, nil
+}
+
 // ==================== 查询方法 ====================
 
 // GetPod gets a POD by ID

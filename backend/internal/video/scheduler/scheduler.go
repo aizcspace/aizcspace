@@ -299,11 +299,8 @@ type CreateRenderVMRequest struct {
 	DiskSize int64  `json:"disk_size"` // GB
 }
 
-// createRenderVM creates a new VM for rendering
+// createRenderVM creates a new VM for rendering via the Harvester client.
 func (s *Scheduler) createRenderVM(ctx context.Context, req *CreateRenderVMRequest) (*types.VM, error) {
-	// This is a placeholder implementation
-	// In production, this would call the Harvester client to create a VM
-
 	vm := &types.VM{
 		ID:        fmt.Sprintf("vm-render-%s", req.TaskID),
 		UserID:    req.UserID,
@@ -311,20 +308,22 @@ func (s *Scheduler) createRenderVM(ctx context.Context, req *CreateRenderVMReque
 		CPU:       req.CPU,
 		Memory:    req.Memory,
 		DiskSize:  req.DiskSize,
-		Status:    types.VMStatusRunning,
+		Status:    types.VMStatusPending,
 		Namespace: s.config.VMNamespace,
-		NodeName:  "harvester-node-1",
 		CreatedAt: time.Now(),
 		UpdatedAt: time.Now(),
 	}
 
-	// In production, you would:
-	// 1. Call s.harvesterClient.CreateVirtualMachine(ctx, vm)
-	// 2. Wait for VM to be ready
-	// 3. Install render worker on VM
-	// 4. Return the VM info
+	if s.harvesterClient == nil {
+		return nil, fmt.Errorf("harvester client not configured")
+	}
 
-	s.logger.Info("created render VM", "vmID", vm.ID, "taskID", req.TaskID)
+	if err := s.harvesterClient.CreateVirtualMachine(ctx, vm); err != nil {
+		return nil, fmt.Errorf("failed to create VM in harvester: %w", err)
+	}
+
+	vm.Status = types.VMStatusCreating
+	s.logger.Info("created render VM", "vmID", vm.ID, "taskID", req.TaskID, "namespace", vm.Namespace)
 	return vm, nil
 }
 

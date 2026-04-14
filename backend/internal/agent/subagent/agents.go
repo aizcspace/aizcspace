@@ -4,6 +4,9 @@ package subagent
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -140,14 +143,9 @@ func (a *SearchSubAgent) Execute(ctx context.Context, task *Task) (*Result, erro
 	query := getString(task.Input, "query")
 	scope := getString(task.Input, "scope") // e.g., "code", "docs", "all"
 
-	// In production, this would perform actual search
-	// For now, return a placeholder result
-	searchResults := []map[string]interface{}{
-		{
-			"type":    "file",
-			"path":    "/example/path/to/file.go",
-			"content": fmt.Sprintf("Found reference to '%s'", query),
-		},
+	searchResults, err := a.performSearch(ctx, query, scope)
+	if err != nil {
+		return nil, err
 	}
 
 	result := NewSuccessResult(task.ID, fmt.Sprintf("Found %d results for '%s'", len(searchResults), query), map[string]interface{}{
@@ -161,6 +159,126 @@ func (a *SearchSubAgent) Execute(ctx context.Context, task *Task) (*Result, erro
 	result.Duration = time.Since(start)
 
 	return result, nil
+}
+
+// performSearch searches the local filesystem for matches.
+func (a *SearchSubAgent) performSearch(ctx context.Context, query, scope string) ([]map[string]interface{}, error) {
+	if query == "" {
+		return []map[string]interface{}{}, nil
+	}
+
+	root, err := os.Getwd()
+	if err != nil {
+		root = "."
+	}
+
+	extensions := map[string][]string{
+		"code": {".go", ".py", ".js", ".ts", ".java", ".rs", ".cpp", ".c", ".h"},
+		"docs": {".md", ".txt", ".rst"},
+		"all":  {},
+	}
+	allowedExts := extensions[scope]
+
+	var results []map[string]interface{}
+	searched := 0
+	maxResults := 20
+	maxSearched := 500
+
+	err = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if d.IsDir() {
+			name := d.Name()
+			if name == ".git" || name == "node_modules" || name == "vendor" || name == "dist" || name == "build" || name == ".claude" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if searched >= maxSearched {
+			return filepath.SkipAll
+		}
+		if len(results) >= maxResults {
+			return filepath.SkipAll
+		}
+
+		// Filter by extension when scope is not "all"
+		if len(allowedExts) > 0 {
+			matched := false
+			for _, ext := range allowedExts {
+				if strings.HasSuffix(strings.ToLower(path), ext) {
+					matched = true
+					break
+				}
+			}
+			if !matched {
+				return nil
+			}
+		}
+
+		searched++
+		f, err := os.Open(path)
+		if err != nil {
+			return nil
+		}
+		defer f.Close()
+
+		// Read up to 64KB to search
+		data := make([]byte, 64*1024)
+		n, _ := f.Read(data)
+		content := string(data[:n])
+
+		if strings.Contains(content, query) {
+			// Extract a snippet around the match
+			snippet := extractSnippet(content, query, 120)
+			rel, _ := filepath.Rel(root, path)
+			if rel == "" {
+				rel = path
+			}
+			results = append(results, map[string]interface{}{
+				"type":    "file",
+				"path":    rel,
+				"content": snippet,
+			})
+		}
+		return nil
+	})
+
+	if err != nil && err != context.Canceled && err != context.DeadlineExceeded {
+		return nil, err
+	}
+
+	return results, nil
+}
+
+// extractSnippet returns a short snippet around the first occurrence of query.
+func extractSnippet(text, query string, maxLen int) string {
+	idx := strings.Index(text, query)
+	if idx == -1 {
+		if len(text) > maxLen {
+			return text[:maxLen] + "..."
+		}
+		return text
+	}
+	start := idx - maxLen/2
+	if start < 0 {
+		start = 0
+	}
+	end := idx + len(query) + maxLen/2
+	if end > len(text) {
+		end = len(text)
+	}
+	snippet := text[start:end]
+	if start > 0 {
+		snippet = "..." + snippet
+	}
+	if end < len(text) {
+		snippet = snippet + "..."
+	}
+	return snippet
 }
 
 // AnalysisSubAgent handles data analysis tasks

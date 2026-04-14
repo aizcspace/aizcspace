@@ -284,23 +284,33 @@ func (s *webrtcService) HandleInput(sessionID string, input InputEvent) error {
 	return nil
 }
 
-// GetStats gets stream statistics
+// GetStats gets stream statistics.
+// Note: this service manages sessions over WebSocket; true WebRTC peer-connection
+// metrics require a WebRTC library such as Pion. Values returned here are
+// derived from session state and configured defaults.
 func (s *webrtcService) GetStats(sessionID string) (*StreamStats, error) {
 	s.mu.RLock()
-	_, ok := s.sessions[sessionID]
+	session, ok := s.sessions[sessionID]
 	s.mu.RUnlock()
 
 	if !ok {
 		return nil, errors.New("session not found")
 	}
 
-	// TODO: Get actual stats from WebRTC peer connection
 	stats := &StreamStats{
 		SessionID:  sessionID,
 		Bitrate:    2000, // 2 Mbps
 		FrameRate:  30,
 		Resolution: "1080x1920",
 		Latency:    50,
+	}
+
+	if session.StartedAt != nil {
+		stats.Duration = int64(time.Since(*session.StartedAt).Seconds())
+	}
+	if session.Status == "streaming" {
+		// Approximate sent/received based on bitrate and duration.
+		stats.BytesSent = int64(stats.Bitrate * 1000 / 8 * int(stats.Duration))
 	}
 
 	return stats, nil
