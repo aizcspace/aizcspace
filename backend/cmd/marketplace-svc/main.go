@@ -79,7 +79,8 @@ func main() {
 
 	// Initialize services
 	marketplaceRepo := marketplacerepo.NewGormResourceRepository(db)
-	resourceService := marketplaceservice.NewResourceService(marketplaceRepo)
+	userPurchaseRepo := marketplacerepo.NewUserPurchaseRepository(db)
+	resourceService := marketplaceservice.NewResourceService(marketplaceRepo, userPurchaseRepo)
 	reviewRepo := marketplacerepo.NewReviewRepository(db)
 	transactionRepo := marketplacerepo.NewTransactionRepository(db)
 	reviewService := marketplaceservice.NewReviewService(reviewRepo, transactionRepo, marketplaceRepo)

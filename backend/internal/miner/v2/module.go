@@ -69,8 +69,8 @@ func NewModule(cfg *Config) (*Module, error) {
 		return nil, err
 	}
 
-	// Initialize reward service
-	rewardService := reward.NewService(cfg.DB, nil, nil) // TODO: wire token and oracle services
+	// Initialize reward service with stubs (replace with real token/oracle when available)
+	rewardService := reward.NewService(cfg.DB, reward.NewStubTokenService(), reward.NewStubOracleService())
 
 	// Initialize router
 	r, err := router.NewRouter(&cfg.RouterConfig, accountManager, proxyPool, cfg.Logger)

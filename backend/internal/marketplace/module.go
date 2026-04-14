@@ -27,6 +27,7 @@ func NewModule(db *gorm.DB) *Module {
 		&models.Review{},
 		&models.Transaction{},
 		&models.SecurityReport{},
+		&models.UserPurchase{},
 	)
 
 	// Create repositories
@@ -45,10 +46,13 @@ func NewModule(db *gorm.DB) *Module {
 	securityService := services.NewSecurityService(securityReportRepo, resourceRepo, services.NewDefaultScanner())
 	transactionService := services.NewTransactionService(transactionRepo)
 
-	// Create handler - payment service needs more dependencies, use mock for now
+	// Create stub payment service (database-backed, skips blockchain transfers)
+	paymentService := services.NewStubPaymentService(resourceRepo, userPurchaseRepo, transactionRepo)
+
+	// Create handler
 	handler := api.NewHandler(
 		resourceService,
-		nil, // paymentService - needs aptos client and config
+		paymentService,
 		reviewService,
 		searchService,
 		versionService,
