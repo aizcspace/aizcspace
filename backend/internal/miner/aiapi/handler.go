@@ -115,6 +115,8 @@ func (h *Handler) ChatCompletion(c *gin.Context) {
 			c.JSON(http.StatusPaymentRequired, gin.H{"error": "insufficient balance"})
 		case service.ErrNoAvailableMiner:
 			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "no available miners"})
+		case service.ErrBifrostNotConfigured:
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "AI gateway not configured"})
 		default:
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		}

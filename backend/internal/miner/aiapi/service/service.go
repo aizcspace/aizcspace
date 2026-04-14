@@ -24,7 +24,8 @@ var (
 	ErrBudgetExceeded     = errors.New("monthly budget exceeded")
 	ErrInsufficientBalance = errors.New("insufficient balance")
 	ErrNoAvailableMiner   = errors.New("no available miner")
-	ErrModelNotFound      = errors.New("model not found")
+	ErrModelNotFound       = errors.New("model not found")
+	ErrBifrostNotConfigured = errors.New("AI gateway not configured")
 )
 
 // WalletService defines wallet service interface
@@ -297,16 +298,11 @@ func (s *AIService) ChatCompletion(ctx context.Context, apiKey *types.APIKey, re
 	}
 
 	// Call Bifrost
-	var resp *types.ChatResponse
-	var err error
-
-	if s.bifrostClient != nil {
-		resp, err = s.bifrostClient.ChatCompletion(ctx, req)
-	} else {
-		// Mock response for testing
-		resp = s.mockChatResponse(req)
+	if s.bifrostClient == nil {
+		return nil, ErrBifrostNotConfigured
 	}
 
+	resp, err := s.bifrostClient.ChatCompletion(ctx, req)
 	if err != nil {
 		s.recordUsage(ctx, apiKey, req.Model, 0, 0, 0, miner.ID, 0, "error", err.Error())
 		return nil, err
@@ -357,12 +353,11 @@ func (s *AIService) StreamChatCompletion(ctx context.Context, apiKey *types.APIK
 	}
 
 	// Call Bifrost
-	if s.bifrostClient != nil {
-		return s.bifrostClient.StreamChatCompletion(ctx, req)
+	if s.bifrostClient == nil {
+		return nil, ErrBifrostNotConfigured
 	}
 
-	// Mock streaming for testing
-	return s.mockStreamResponse(req), nil
+	return s.bifrostClient.StreamChatCompletion(ctx, req)
 }
 
 // ListModels lists available models

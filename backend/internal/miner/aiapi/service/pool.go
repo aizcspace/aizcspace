@@ -17,14 +17,14 @@ type MinerPool struct {
 
 // NewMinerPool creates a new miner pool
 func NewMinerPool() *MinerPool {
-	pool := &MinerPool{
+	return &MinerPool{
 		miners: make(map[string]*types.MinerNode),
 	}
+}
 
-	// Add some mock miners for testing
-	pool.addMockMiners()
-
-	return pool
+// AddMockMiners adds mock miners for testing/development
+func (p *MinerPool) AddMockMiners() {
+	p.addMockMiners()
 }
 
 // Register registers a miner node

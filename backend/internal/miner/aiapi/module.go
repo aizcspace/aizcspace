@@ -20,7 +20,7 @@ type Handler struct {
 }
 
 // NewModule creates a new miner AI API module
-func NewModule(db *gorm.DB, walletSvc service.WalletService, earningsSvc service.EarningsService) (*Module, error) {
+func NewModule(db *gorm.DB, walletSvc service.WalletService, earningsSvc service.EarningsService, bifrostClient service.BifrostClient) (*Module, error) {
 	// Migrate tables
 	if err := repository.MigrateTables(db); err != nil {
 		return nil, err
@@ -36,7 +36,7 @@ func NewModule(db *gorm.DB, walletSvc service.WalletService, earningsSvc service
 		usageRepo,
 		walletSvc,
 		earningsSvc,
-		nil, // Bifrost client
+		bifrostClient,
 		nil, // Rate limiter
 		nil, // Config
 		nil, // Logger
