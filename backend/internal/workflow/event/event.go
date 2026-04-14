@@ -541,10 +541,52 @@ func (b *MemoryEventBus) ListEvents(ctx context.Context, filters EventFilters) (
 
 	result := make([]*Event, 0)
 	for _, event := range b.events {
-		result = append(result, event)
+		if b.matchesFilters(event, filters) {
+			result = append(result, event)
+		}
+	}
+
+	// Apply limit
+	if filters.Limit > 0 && len(result) > filters.Limit {
+		result = result[:filters.Limit]
 	}
 
 	return result, nil
+}
+
+// matchesFilters checks if an event matches the filters
+func (b *MemoryEventBus) matchesFilters(event *Event, filters EventFilters) bool {
+	if filters.WorkflowID != "" && event.WorkflowID != filters.WorkflowID {
+		return false
+	}
+	if filters.ExecutionID != "" && event.ExecutionID != filters.ExecutionID {
+		return false
+	}
+	if filters.NodeID != "" && event.NodeID != filters.NodeID {
+		return false
+	}
+	if filters.WorkerID != "" && event.WorkerID != filters.WorkerID {
+		return false
+	}
+	if filters.StartTime != nil && event.Timestamp.Before(*filters.StartTime) {
+		return false
+	}
+	if filters.EndTime != nil && event.Timestamp.After(*filters.EndTime) {
+		return false
+	}
+	if len(filters.Types) > 0 {
+		matched := false
+		for _, t := range filters.Types {
+			if event.Type == t {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			return false
+		}
+	}
+	return true
 }
 
 // memorySubscription implements Subscription interface for memory bus

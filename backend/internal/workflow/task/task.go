@@ -92,7 +92,7 @@ func (s TaskState) CanTransitionTo(target TaskState) bool {
 		TaskStateScheduled: {TaskStateRunning, TaskStateCancelled},
 		TaskStateRunning:   {TaskStateCompleted, TaskStateFailed, TaskStateRetrying, TaskStateTimeout},
 		TaskStateRetrying:  {TaskStateScheduled, TaskStateCancelled},
-		TaskStateFailed:    {TaskStateRetrying, TaskStateCancelled},
+		TaskStateFailed:    {TaskStateRetrying, TaskStateScheduled, TaskStateCancelled},
 		TaskStateCompleted: {},
 		TaskStateCancelled: {},
 		TaskStateTimeout:   {TaskStateRetrying, TaskStateCancelled},
@@ -191,7 +191,7 @@ func (t *Task) ShouldRetry() bool {
 // CalculateNextRetryDelay calculates the delay before the next retry
 func (t *Task) CalculateNextRetryDelay() time.Duration {
 	delay := t.Spec.RetryPolicy.InitialDelay
-	for i := 0; i < t.Attempts; i++ {
+	for i := 0; i < t.Attempts-1; i++ {
 		delay = time.Duration(float64(delay) * t.Spec.RetryPolicy.Multiplier)
 		if delay > t.Spec.RetryPolicy.MaxDelay {
 			delay = t.Spec.RetryPolicy.MaxDelay
@@ -388,6 +388,18 @@ func (m *DefaultTaskManager) List(ctx context.Context, filters TaskFilters) ([]*
 
 // Start starts a task execution
 func (m *DefaultTaskManager) Start(ctx context.Context, taskID string) error {
+	task, err := m.stateMachine.Get(taskID)
+	if err != nil {
+		return err
+	}
+
+	// If task is pending, transition through scheduled first
+	if task.State == TaskStatePending {
+		if err := m.stateMachine.Transition(taskID, TaskStateScheduled); err != nil {
+			return err
+		}
+	}
+
 	if err := m.stateMachine.Transition(taskID, TaskStateRunning); err != nil {
 		return err
 	}
@@ -437,8 +449,8 @@ func (m *DefaultTaskManager) Fail(ctx context.Context, taskID string, execErr er
 		Message: execErr.Error(),
 	}
 
-	// Check if should retry
-	if task.ShouldRetry() {
+	// Check if should retry (running tasks can be retried if attempts remain)
+	if task.Attempts < task.MaxAttempts {
 		if err := m.stateMachine.Transition(taskID, TaskStateRetrying); err != nil {
 			return err
 		}

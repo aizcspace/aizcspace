@@ -131,8 +131,11 @@ func (t *Task) CalculateNextRetryDelay() time.Duration {
 	if t.RetryDelay == 0 {
 		t.RetryDelay = time.Second
 	}
-	// Exponential backoff: delay * 2^retryCount
-	return t.RetryDelay * time.Duration(1<<t.RetryCount)
+	if t.RetryCount <= 0 {
+		return t.RetryDelay
+	}
+	// Exponential backoff: delay * 2^(retryCount-1)
+	return t.RetryDelay * time.Duration(1<<(t.RetryCount-1))
 }
 
 // NATSScheduler implements Scheduler using NATS JetStream
@@ -731,6 +734,11 @@ func (s *MemoryScheduler) ListTasks(ctx context.Context, filters TaskFilters) ([
 
 		taskCopy := *task
 		result = append(result, &taskCopy)
+
+		// Apply limit
+		if filters.Limit > 0 && len(result) >= filters.Limit {
+			break
+		}
 	}
 
 	return result, nil

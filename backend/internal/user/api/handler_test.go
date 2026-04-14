@@ -13,9 +13,10 @@ import (
 
 // MockProjectService is a mock implementation of ProjectService for testing
 type MockProjectService struct {
-	countByOwner         int64
+	countByOwner          int64
 	countByOwnerAndStatus int64
-	err                  error
+	statusCounts          map[string]int64
+	err                   error
 }
 
 func (m *MockProjectService) CountByOwner(ctx interface{}, ownerID string) (int64, error) {
@@ -23,6 +24,11 @@ func (m *MockProjectService) CountByOwner(ctx interface{}, ownerID string) (int6
 }
 
 func (m *MockProjectService) CountByOwnerAndStatus(ctx interface{}, ownerID string, status string) (int64, error) {
+	if m.statusCounts != nil {
+		if v, ok := m.statusCounts[status]; ok {
+			return v, m.err
+		}
+	}
 	return m.countByOwnerAndStatus, m.err
 }
 
@@ -81,6 +87,10 @@ func TestGetUserHeader(t *testing.T) {
 			mockService := &MockProjectService{
 				countByOwner:          tt.mockTotal,
 				countByOwnerAndStatus: tt.mockApproved,
+				statusCounts: map[string]int64{
+					"approved": tt.mockApproved,
+					"pending":  tt.mockPending,
+				},
 			}
 
 			// Create handler
