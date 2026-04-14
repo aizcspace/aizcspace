@@ -164,6 +164,30 @@ type Address struct {
 	Phone       string `json:"phone"`
 }
 
+// ============ 统一评价模型 ============
+
+type UnifiedReview struct {
+	ID             string    `json:"id" gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
+	UserID         string    `json:"user_id" gorm:"index;not null"`
+	ShopID         string    `json:"shop_id" gorm:"index"`
+	ProductID      string    `json:"product_id" gorm:"index;not null"`
+	SourcePlatform string    `json:"source_platform"`
+	SourceReviewID string    `json:"source_review_id"`
+	CustomerName   string    `json:"customer_name"`
+	Rating         int       `json:"rating"`
+	Title          string    `json:"title"`
+	Content        string    `json:"content"`
+	Status         string    `json:"status"`
+	VendorResponse string    `json:"vendor_response"`
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
+	SyncedAt       time.Time `json:"synced_at"`
+}
+
+func (UnifiedReview) TableName() string {
+	return "unified_reviews"
+}
+
 // ============ 统一库存模型 ============
 
 type UnifiedInventory struct {

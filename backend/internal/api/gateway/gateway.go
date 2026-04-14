@@ -3,10 +3,12 @@ package gateway
 import (
 	"context"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/time/rate"
 )
 
@@ -127,7 +129,34 @@ func (am *AuthMiddleware) Middleware() gin.HandlerFunc {
 			c.Abort()
 			return
 		}
-		// TODO: 验证 JWT token
+
+		// Strip Bearer prefix
+		token = strings.TrimPrefix(token, "Bearer ")
+		token = strings.TrimSpace(token)
+
+		// Parse and validate JWT
+		parsedToken, err := jwt.Parse(token, func(t *jwt.Token) (interface{}, error) {
+			if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
+				return nil, jwt.ErrSignatureInvalid
+			}
+			return []byte(am.jwtSecret), nil
+		})
+		if err != nil || !parsedToken.Valid {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid token"})
+			c.Abort()
+			return
+		}
+
+		// Extract claims and set in context
+		if claims, ok := parsedToken.Claims.(jwt.MapClaims); ok {
+			if userID, ok := claims["user_id"].(string); ok {
+				c.Set("user_id", userID)
+			}
+			if roles, ok := claims["roles"].([]interface{}); ok {
+				c.Set("roles", roles)
+			}
+		}
+
 		c.Next()
 	}
 }

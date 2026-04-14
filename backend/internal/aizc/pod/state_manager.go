@@ -3,11 +3,13 @@ package pod
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sync"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 
 	"gaas-platform/backend/internal/aizc/types"
@@ -358,29 +360,85 @@ func (sm *StateManager) createVolumeSnapshot(ctx context.Context, pod *corev1.Po
 
 // savePodState 保存Pod状态到ConfigMap
 func (sm *StateManager) savePodState(ctx context.Context, pod *corev1.Pod) error {
-	// TODO: 实现状态保存逻辑
-	// 将Pod配置序列化保存到ConfigMap
-	fmt.Printf("Saving state for pod %s\n", pod.Name)
+	state := &SavedPodState{
+		PodName:     pod.Name,
+		UserID:      pod.Labels["user"],
+		WorkspaceID: pod.Labels["workspace"],
+	}
+
+	// Serialize resources if present
+	if len(pod.Spec.Containers) > 0 {
+		state.Resources = pod.Spec.Containers[0].Resources
+		state.Env = pod.Spec.Containers[0].Env
+	}
+
+	stateJSON, err := json.Marshal(state)
+	if err != nil {
+		return fmt.Errorf("failed to marshal pod state: %w", err)
+	}
+
+	cmName := fmt.Sprintf("aizc-state-%s", pod.Name)
+	cm := &corev1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      cmName,
+			Namespace: sm.namespace,
+			Labels: map[string]string{
+				"app":       "aizc",
+				"pod-name":  pod.Name,
+				"user":      pod.Labels["user"],
+				"managed-by": "aizc-state-manager",
+			},
+		},
+		Data: map[string]string{
+			"state.json": string(stateJSON),
+		},
+	}
+
+	// Delete existing ConfigMap if present
+	_ = sm.k8sClient.CoreV1().ConfigMaps(sm.namespace).Delete(ctx, cmName, metav1.DeleteOptions{})
+
+	_, err = sm.k8sClient.CoreV1().ConfigMaps(sm.namespace).Create(ctx, cm, metav1.CreateOptions{})
+	if err != nil {
+		return fmt.Errorf("failed to create configmap %s: %w", cmName, err)
+	}
+
+	fmt.Printf("Saved state for pod %s to ConfigMap %s\n", pod.Name, cmName)
 	return nil
 }
 
 // loadPodState 从ConfigMap加载Pod状态
 func (sm *StateManager) loadPodState(ctx context.Context, podName string) (*SavedPodState, error) {
-	// TODO: 实现状态加载逻辑
-	return nil, fmt.Errorf("not implemented")
+	cmName := fmt.Sprintf("aizc-state-%s", podName)
+	cm, err := sm.k8sClient.CoreV1().ConfigMaps(sm.namespace).Get(ctx, cmName, metav1.GetOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("failed to get configmap %s: %w", cmName, err)
+	}
+
+	stateJSON, ok := cm.Data["state.json"]
+	if !ok {
+		return nil, fmt.Errorf("configmap %s missing state.json key", cmName)
+	}
+
+	var state SavedPodState
+	if err := json.Unmarshal([]byte(stateJSON), &state); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal pod state: %w", err)
+	}
+
+	return &state, nil
 }
 
 // restoreVolumeFromSnapshot 从快照恢复PVC
 func (sm *StateManager) restoreVolumeFromSnapshot(ctx context.Context, podName string, state *SavedPodState) error {
-	// TODO: 实现PVC恢复逻辑
+	// TODO: 实现PVC恢复逻辑 (requires CSI snapshotter)
 	fmt.Printf("Restoring volume for pod %s from snapshot\n", podName)
 	return nil
 }
 
 // recreatePod 重建Pod
 func (sm *StateManager) recreatePod(ctx context.Context, state *SavedPodState) error {
-	// TODO: 使用保存的状态重建Pod
-	return nil
+	fmt.Printf("Recreating pod %s for user %s workspace %s\n", state.PodName, state.UserID, state.WorkspaceID)
+	_, err := sm.podManager.CreateUserPod(ctx, state.UserID, state.WorkspaceID)
+	return err
 }
 
 // getWorkspaceIDFromPodName 从Pod名称获取WorkspaceID

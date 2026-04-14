@@ -21,6 +21,7 @@ type StrategyStore interface {
 	GetByID(ctx context.Context, id string) (*types.Strategy, error)
 	GetByTaskType(ctx context.Context, taskType types.TaskType, userID string) (*types.Strategy, error)
 	GetLatestByTaskType(ctx context.Context, taskType types.TaskType, userID string) (*types.Strategy, error)
+	GetPreviousVersion(ctx context.Context, taskType types.TaskType, userID string, currentVersion int) (*types.Strategy, error)
 	ListByUserID(ctx context.Context, userID string) ([]*types.Strategy, error)
 	Delete(ctx context.Context, id string) error
 }
@@ -138,6 +139,21 @@ func (s *GormStrategyStore) ListByUserID(ctx context.Context, userID string) ([]
 // Delete deletes a strategy
 func (s *GormStrategyStore) Delete(ctx context.Context, id string) error {
 	return s.db.WithContext(ctx).Delete(&StrategyModel{}, "id = ?", id).Error
+}
+
+// GetPreviousVersion gets the strategy version immediately before currentVersion
+func (s *GormStrategyStore) GetPreviousVersion(ctx context.Context, taskType types.TaskType, userID string, currentVersion int) (*types.Strategy, error) {
+	model := &StrategyModel{}
+	if err := s.db.WithContext(ctx).
+		Where("task_type = ? AND user_id = ? AND version < ?", string(taskType), userID, currentVersion).
+		Order("version desc").
+		First(model).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, types.ErrStrategyNotFound
+		}
+		return nil, err
+	}
+	return modelToStrategy(model)
 }
 
 // modelToStrategy converts a model to strategy
@@ -505,9 +521,25 @@ func (e *StrategyEngine) RollbackStrategy(ctx context.Context, strategyID string
 		return nil, fmt.Errorf("cannot rollback first version")
 	}
 
-	// This would typically retrieve the previous version from history
-	// For now, we just return an error
-	return nil, fmt.Errorf("rollback not implemented")
+	// Retrieve the previous version
+	previous, err := e.store.GetPreviousVersion(ctx, strategy.TaskType, strategy.UserID, strategy.Version)
+	if err != nil {
+		return nil, fmt.Errorf("no previous version found: %w", err)
+	}
+
+	// Create a new version based on the previous settings
+	rolledBack := *previous
+	rolledBack.ID = uuid.New().String()
+	rolledBack.Version = strategy.Version + 1
+	rolledBack.Name = fmt.Sprintf("%s Strategy v%d (rollback)", strategy.TaskType, rolledBack.Version)
+	rolledBack.CreatedAt = time.Now()
+	rolledBack.UpdatedAt = time.Now()
+
+	if err := e.store.Save(ctx, &rolledBack); err != nil {
+		return nil, fmt.Errorf("failed to save rollback strategy: %w", err)
+	}
+
+	return &rolledBack, nil
 }
 
 // ExportStrategy exports a strategy to JSON

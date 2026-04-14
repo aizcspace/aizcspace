@@ -38,6 +38,15 @@ type InventoryRepository interface {
 	UpdateQuantity(ctx context.Context, productID, variantID, platform string, quantity int) error
 }
 
+type ReviewRepository interface {
+	Create(ctx context.Context, review *UnifiedReview) error
+	GetByID(ctx context.Context, id string) (*UnifiedReview, error)
+	GetByProductID(ctx context.Context, productID string, page, pageSize int) ([]*UnifiedReview, int64, error)
+	GetBySource(ctx context.Context, platform, sourceReviewID string) (*UnifiedReview, error)
+	Update(ctx context.Context, review *UnifiedReview) error
+	UpdateVendorResponse(ctx context.Context, id, response string) error
+}
+
 // ============ ProductRepository实现 ============
 
 type productRepository struct {
