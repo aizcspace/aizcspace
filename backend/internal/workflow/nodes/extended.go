@@ -7,8 +7,19 @@ import (
 	"sync"
 	"time"
 
+	"gaas-platform/backend/internal/workflow/event"
 	"gaas-platform/backend/internal/workflow/models"
 )
+
+// workflowEngine is the minimal engine interface needed by extended executors
+type workflowEngine interface {
+	ExecuteWorkflow(ctx context.Context, workflow *models.Workflow, inputs map[string]interface{}) (*models.ExecutionResult, error)
+}
+
+// workflowLoader loads a workflow definition by ID
+type workflowLoader interface {
+	LoadWorkflow(ctx context.Context, workflowID string) (*models.Workflow, error)
+}
 
 // ParallelNodeExecutor executes multiple branches in parallel
 type ParallelNodeExecutor struct {
@@ -17,6 +28,7 @@ type ParallelNodeExecutor struct {
 	outputSchema     *models.JSONSchema
 	async            bool
 	streamingSupport bool
+	engine           workflowEngine
 }
 
 // NewParallelNodeExecutor creates a new parallel node executor
@@ -57,6 +69,11 @@ func (e *ParallelNodeExecutor) SupportsStreaming() bool {
 	return e.streamingSupport
 }
 
+// SetEngine sets the workflow engine reference
+func (e *ParallelNodeExecutor) SetEngine(engine workflowEngine) {
+	e.engine = engine
+}
+
 // ValidateConfig validates the node configuration
 func (e *ParallelNodeExecutor) ValidateConfig(config map[string]interface{}) error {
 	if e.inputSchema == nil {
@@ -88,9 +105,37 @@ func (e *ParallelNodeExecutor) Execute(ctx context.Context, execCtx *models.Exec
 		go func(index int, branchConfig interface{}) {
 			defer wg.Done()
 
-			// TODO: Execute branch workflow
-			// This would call the workflow engine to execute the branch
+			branchMap, ok := branchConfig.(map[string]interface{})
+			if !ok {
+				mu.Lock()
+				errorsList = append(errorsList, fmt.Errorf("branch %d config must be an object", index))
+				mu.Unlock()
+				return
+			}
 
+			if e.engine != nil {
+				// Build sub-workflow from branch config
+				subWorkflow := buildWorkflowFromConfig(fmt.Sprintf("%s-branch-%d", node.ID, index), branchMap)
+				branchInputs := extractBranchInputs(branchMap)
+
+				result, err := e.engine.ExecuteWorkflow(ctx, subWorkflow, branchInputs)
+				if err != nil {
+					mu.Lock()
+					errorsList = append(errorsList, fmt.Errorf("branch %d execution error: %w", index, err))
+					mu.Unlock()
+					return
+				}
+				mu.Lock()
+				results[fmt.Sprintf("branch_%d", index)] = map[string]interface{}{
+					"status": "completed",
+					"index":  index,
+					"output": result.Output,
+				}
+				mu.Unlock()
+				return
+			}
+
+			// Fallback when no engine is available
 			mu.Lock()
 			results[fmt.Sprintf("branch_%d", index)] = map[string]interface{}{
 				"status": "completed",
@@ -228,6 +273,8 @@ type SubflowNodeExecutor struct {
 	outputSchema     *models.JSONSchema
 	async            bool
 	streamingSupport bool
+	engine           workflowEngine
+	loader           workflowLoader
 }
 
 // NewSubflowNodeExecutor creates a new subflow node executor
@@ -269,6 +316,16 @@ func (e *SubflowNodeExecutor) SupportsStreaming() bool {
 	return e.streamingSupport
 }
 
+// SetEngine sets the workflow engine reference
+func (e *SubflowNodeExecutor) SetEngine(engine workflowEngine) {
+	e.engine = engine
+}
+
+// SetLoader sets the workflow loader reference
+func (e *SubflowNodeExecutor) SetLoader(loader workflowLoader) {
+	e.loader = loader
+}
+
 // ValidateConfig validates the node configuration
 func (e *SubflowNodeExecutor) ValidateConfig(config map[string]interface{}) error {
 	if e.inputSchema == nil {
@@ -294,19 +351,52 @@ func (e *SubflowNodeExecutor) Execute(ctx context.Context, execCtx *models.Execu
 		inputs = make(map[string]interface{})
 	}
 
-	// TODO: Call workflow engine to execute sub-workflow
-	// This would:
-	// 1. Load the sub-workflow definition
-	// 2. Create a new execution context
-	// 3. Execute the sub-workflow
-	// 4. Return the results
+	// Merge with execution context variables
+	mergedInputs := make(map[string]interface{})
+	for k, v := range execCtx.Variables {
+		mergedInputs[k] = v
+	}
+	for k, v := range inputs {
+		mergedInputs[k] = v
+	}
 
-	// Placeholder implementation
+	var subWorkflow *models.Workflow
+	if e.loader != nil {
+		loadedWorkflow, err := e.loader.LoadWorkflow(ctx, workflowID)
+		if err != nil {
+			return models.NewExecutionFailure(node.ID, "LOAD_ERROR", fmt.Sprintf("failed to load sub-workflow %s: %v", workflowID, err))
+		}
+		subWorkflow = loadedWorkflow
+	} else {
+		// If no loader, we can't load the workflow definition
+		return models.NewExecutionResult(map[string]interface{}{
+			"workflow_id": workflowID,
+			"status":      "completed",
+			"inputs":      mergedInputs,
+			"outputs":     map[string]interface{}{},
+			"note":        "no workflow loader configured",
+		})
+	}
+
+	if e.engine != nil {
+		result, err := e.engine.ExecuteWorkflow(ctx, subWorkflow, mergedInputs)
+		if err != nil {
+			return models.NewExecutionFailure(node.ID, "EXECUTION_ERROR", fmt.Sprintf("sub-workflow execution failed: %v", err))
+		}
+		return models.NewExecutionResult(map[string]interface{}{
+			"workflow_id": workflowID,
+			"status":      "completed",
+			"inputs":      mergedInputs,
+			"output":      result.Output,
+		})
+	}
+
 	return models.NewExecutionResult(map[string]interface{}{
 		"workflow_id": workflowID,
 		"status":      "completed",
-		"inputs":      inputs,
+		"inputs":      mergedInputs,
 		"outputs":     map[string]interface{}{},
+		"note":        "no workflow engine configured",
 	})
 }
 
@@ -317,6 +407,7 @@ type EventNodeExecutor struct {
 	outputSchema     *models.JSONSchema
 	async            bool
 	streamingSupport bool
+	eventBus         event.EventBus
 }
 
 // NewEventNodeExecutor creates a new event node executor
@@ -360,6 +451,11 @@ func (e *EventNodeExecutor) SupportsStreaming() bool {
 	return e.streamingSupport
 }
 
+// SetEventBus sets the event bus reference
+func (e *EventNodeExecutor) SetEventBus(bus event.EventBus) {
+	e.eventBus = bus
+}
+
 // ValidateConfig validates the node configuration
 func (e *EventNodeExecutor) ValidateConfig(config map[string]interface{}) error {
 	if e.inputSchema == nil {
@@ -388,27 +484,89 @@ func (e *EventNodeExecutor) Execute(ctx context.Context, execCtx *models.Executi
 	switch action {
 	case "emit":
 		payload, _ := models.GetConfigObject(config, "payload", false)
-		// TODO: Emit event to event bus
+		if payload == nil {
+			payload = make(map[string]interface{})
+		}
+
+		if e.eventBus != nil {
+			evt := event.NewEvent(event.EventType(eventType), node.ID).
+				WithWorkflow(execCtx.WorkflowID).
+				WithExecution(execCtx.ExecutionID).
+				WithNode(node.ID).
+				WithData("payload", payload)
+			if err := e.eventBus.Publish(ctx, evt); err != nil {
+				return models.NewExecutionFailure(node.ID, "PUBLISH_ERROR", fmt.Sprintf("failed to publish event: %v", err))
+			}
+		}
+
 		return models.NewExecutionResult(map[string]interface{}{
 			"action":     "emit",
 			"event_type": eventType,
 			"payload":    payload,
+			"published":  e.eventBus != nil,
 		})
 
 	case "wait":
 		timeout, _ := models.GetConfigInt(config, "timeout", false, 30000)
+		waitCtx, cancel := context.WithTimeout(ctx, time.Duration(timeout)*time.Millisecond)
+		defer cancel()
 
-		// TODO: Wait for event from event bus
-		// Placeholder: just wait for timeout
+		if e.eventBus != nil {
+			resultCh := make(chan *event.Event, 1)
+			filters := event.EventFilters{
+				Types:       []event.EventType{event.EventType(eventType)},
+				WorkflowID:  execCtx.WorkflowID,
+				ExecutionID: execCtx.ExecutionID,
+			}
+
+			sub, err := e.eventBus.Subscribe(ctx, filters, func(_ context.Context, evt *event.Event) error {
+				select {
+				case resultCh <- evt:
+				default:
+				}
+				return nil
+			})
+			if err != nil {
+				return models.NewExecutionFailure(node.ID, "SUBSCRIBE_ERROR", fmt.Sprintf("failed to subscribe to events: %v", err))
+			}
+			defer sub.Unsubscribe()
+
+			select {
+			case evt := <-resultCh:
+				return models.NewExecutionResult(map[string]interface{}{
+					"action":     "wait",
+					"event_type": eventType,
+					"status":     "received",
+					"event_id":   evt.ID,
+					"source":     evt.Source,
+					"data":       evt.Data,
+				})
+			case <-waitCtx.Done():
+				if ctx.Err() != nil {
+					return models.NewExecutionFailure(node.ID, "CANCELLED", "wait cancelled")
+				}
+				return models.NewExecutionResult(map[string]interface{}{
+					"action":     "wait",
+					"event_type": eventType,
+					"status":     "timeout",
+					"timeout_ms": timeout,
+				})
+			}
+		}
+
+		// Fallback when no event bus is available
 		select {
-		case <-time.After(time.Duration(timeout) * time.Millisecond):
+		case <-waitCtx.Done():
+			if ctx.Err() != nil {
+				return models.NewExecutionFailure(node.ID, "CANCELLED", "wait cancelled")
+			}
 			return models.NewExecutionResult(map[string]interface{}{
 				"action":     "wait",
 				"event_type": eventType,
 				"status":     "timeout",
+				"timeout_ms": timeout,
+				"note":       "no event bus configured",
 			})
-		case <-ctx.Done():
-			return models.NewExecutionFailure(node.ID, "CANCELLED", "wait cancelled")
 		}
 
 	default:
@@ -486,6 +644,80 @@ func (e *ErrorHandlerNodeExecutor) Execute(ctx context.Context, execCtx *models.
 		"continue_on_error": continueOnError,
 		"status":            "configured",
 	})
+}
+
+// buildWorkflowFromConfig builds a minimal workflow from branch configuration
+func buildWorkflowFromConfig(id string, config map[string]interface{}) *models.Workflow {
+	wf := models.NewWorkflow(id, "Auto-generated branch workflow")
+	wf.ID = id
+
+	// Extract nodes if present
+	if nodesVal, ok := config["nodes"].([]interface{}); ok {
+		for _, n := range nodesVal {
+			if nodeMap, ok := n.(map[string]interface{}); ok {
+				node := models.Node{
+					ID:     getString(nodeMap, "id", fmt.Sprintf("%s-node-%d", id, len(wf.Nodes))),
+					Type:   models.NodeType(getString(nodeMap, "type", "transform")),
+					Name:   getString(nodeMap, "name", ""),
+					Config: extractMap(nodeMap, "config"),
+				}
+				wf.Nodes = append(wf.Nodes, node)
+			}
+		}
+	}
+
+	// Extract edges if present
+	if edgesVal, ok := config["edges"].([]interface{}); ok {
+		for _, e := range edgesVal {
+			if edgeMap, ok := e.(map[string]interface{}); ok {
+				edge := models.Edge{
+					ID:     getString(edgeMap, "id", fmt.Sprintf("%s-edge-%d", id, len(wf.Edges))),
+					Source: getString(edgeMap, "source", ""),
+					Target: getString(edgeMap, "target", ""),
+				}
+				wf.Edges = append(wf.Edges, edge)
+			}
+		}
+	}
+
+	// Ensure at least one pass-through node if no nodes defined
+	if len(wf.Nodes) == 0 {
+		wf.Nodes = append(wf.Nodes, models.Node{
+			ID:   fmt.Sprintf("%s-pass", id),
+			Type: models.NodeTypeTransform,
+		})
+	}
+
+	return wf
+}
+
+// extractBranchInputs extracts input mapping from branch configuration
+func extractBranchInputs(config map[string]interface{}) map[string]interface{} {
+	inputs := make(map[string]interface{})
+	if inputsVal, ok := config["inputs"].(map[string]interface{}); ok {
+		for k, v := range inputsVal {
+			inputs[k] = v
+		}
+	}
+	return inputs
+}
+
+func getString(m map[string]interface{}, key, defaultVal string) string {
+	if v, ok := m[key].(string); ok {
+		return v
+	}
+	return defaultVal
+}
+
+func extractMap(m map[string]interface{}, key string) map[string]interface{} {
+	if v, ok := m[key].(map[string]interface{}); ok {
+		result := make(map[string]interface{})
+		for k, val := range v {
+			result[k] = val
+		}
+		return result
+	}
+	return make(map[string]interface{})
 }
 
 // Helper function

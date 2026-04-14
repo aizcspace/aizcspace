@@ -9,6 +9,7 @@ package workflow
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"time"
@@ -22,6 +23,7 @@ import (
 	eventpkg "gaas-platform/backend/internal/workflow/event"
 	"gaas-platform/backend/internal/workflow/models"
 	"gaas-platform/backend/internal/workflow/monitor"
+	"gaas-platform/backend/internal/workflow/nodes"
 	"gaas-platform/backend/internal/workflow/scheduler"
 	"gaas-platform/backend/internal/workflow/service"
 	"gaas-platform/backend/internal/workflow/storage"
@@ -284,7 +286,47 @@ func (m *ModuleV2) registerExecutors() {
 	m.Engine.RegisterNodeExecutor(models.NodeTypeRetry, engine.NewRetryExecutor())
 	m.Engine.RegisterNodeExecutor(models.NodeTypeTransform, engine.NewTransformExecutor())
 
+	// Extended nodes
+	parallelExec := nodes.NewParallelNodeExecutor()
+	parallelExec.SetEngine(m.Engine)
+	m.Engine.RegisterNodeExecutor(models.NodeType("parallel"), parallelExec)
+
+	subflowExec := nodes.NewSubflowNodeExecutor()
+	subflowExec.SetEngine(m.Engine)
+	subflowExec.SetLoader(&v2WorkflowLoaderAdapter{repo: m.Repository.Workflow})
+	m.Engine.RegisterNodeExecutor(models.NodeType("subflow"), subflowExec)
+
+	eventExec := nodes.NewEventNodeExecutor()
+	eventExec.SetEventBus(m.EventBus)
+	m.Engine.RegisterNodeExecutor(models.NodeType("event"), eventExec)
+
+	m.Engine.RegisterNodeExecutor(models.NodeType("error_handler"), nodes.NewErrorHandlerNodeExecutor())
+
 	m.logger.Debug("Registered default node executors")
+}
+
+// v2WorkflowLoaderAdapter adapts storage.WorkflowRepository to workflowLoader interface
+type v2WorkflowLoaderAdapter struct {
+	repo storage.WorkflowRepository
+}
+
+func (a *v2WorkflowLoaderAdapter) LoadWorkflow(ctx context.Context, workflowID string) (*models.Workflow, error) {
+	sw, err := a.repo.GetByID(ctx, workflowID)
+	if err != nil {
+		return nil, err
+	}
+	return v2StorageWorkflowToModel(sw), nil
+}
+
+func v2StorageWorkflowToModel(sw *storage.Workflow) *models.Workflow {
+	if sw == nil {
+		return nil
+	}
+	data, _ := json.Marshal(sw)
+	var mw models.Workflow
+	_ = json.Unmarshal(data, &mw)
+	mw.CreatedBy = sw.OwnerID
+	return &mw
 }
 
 // Start starts the workflow module

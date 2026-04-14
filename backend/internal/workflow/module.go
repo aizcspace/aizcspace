@@ -3,6 +3,7 @@ package workflow
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"gaas-platform/backend/internal/workflow/engine"
 	"gaas-platform/backend/internal/workflow/models"
 	"gaas-platform/backend/internal/workflow/monitor"
+	"gaas-platform/backend/internal/workflow/nodes"
 	"gaas-platform/backend/internal/workflow/service"
 	"gaas-platform/backend/internal/workflow/storage"
 )
@@ -189,6 +191,21 @@ func (m *Module) registerExecutors() {
 	m.Engine.RegisterNodeExecutor(models.NodeTypeRetry, engine.NewRetryExecutor())
 	m.Engine.RegisterNodeExecutor(models.NodeTypeTransform, engine.NewTransformExecutor())
 
+	// Extended nodes
+	parallelExec := nodes.NewParallelNodeExecutor()
+	parallelExec.SetEngine(m.Engine)
+	m.Engine.RegisterNodeExecutor(models.NodeType("parallel"), parallelExec)
+
+	subflowExec := nodes.NewSubflowNodeExecutor()
+	subflowExec.SetEngine(m.Engine)
+	subflowExec.SetLoader(&workflowLoaderAdapter{repo: m.Repository.Workflow})
+	m.Engine.RegisterNodeExecutor(models.NodeType("subflow"), subflowExec)
+
+	eventExec := nodes.NewEventNodeExecutor()
+	m.Engine.RegisterNodeExecutor(models.NodeType("event"), eventExec)
+
+	m.Engine.RegisterNodeExecutor(models.NodeType("error_handler"), nodes.NewErrorHandlerNodeExecutor())
+
 	// HTTP nodes (without client for now)
 	// m.Engine.RegisterNodeExecutor(models.NodeTypeHTTPGet, engine.NewHTTPExecutor(nil))
 	// m.Engine.RegisterNodeExecutor(models.NodeTypeHTTPPost, engine.NewHTTPExecutor(nil))
@@ -200,6 +217,30 @@ func (m *Module) registerExecutors() {
 	// m.Engine.RegisterNodeExecutor(models.NodeTypeLLM, engine.NewLLMExecutor(nil))
 
 	m.logger.Debug("Registered default node executors")
+}
+
+// workflowLoaderAdapter adapts storage.WorkflowRepository to workflowLoader interface
+type workflowLoaderAdapter struct {
+	repo storage.WorkflowRepository
+}
+
+func (a *workflowLoaderAdapter) LoadWorkflow(ctx context.Context, workflowID string) (*models.Workflow, error) {
+	sw, err := a.repo.GetByID(ctx, workflowID)
+	if err != nil {
+		return nil, err
+	}
+	return storageWorkflowToModel(sw), nil
+}
+
+func storageWorkflowToModel(sw *storage.Workflow) *models.Workflow {
+	if sw == nil {
+		return nil
+	}
+	data, _ := json.Marshal(sw)
+	var mw models.Workflow
+	_ = json.Unmarshal(data, &mw)
+	mw.CreatedBy = sw.OwnerID
+	return &mw
 }
 
 // Start starts the workflow module

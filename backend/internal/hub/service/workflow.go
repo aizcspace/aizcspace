@@ -3,23 +3,36 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
 	"gaas-platform/backend/internal/hub/repository"
 	"gaas-platform/backend/internal/hub/types"
+	workflowmodels "gaas-platform/backend/internal/workflow/models"
 
 	"github.com/google/uuid"
 )
 
+// WorkflowEngine defines the minimal interface for workflow execution
+type WorkflowEngine interface {
+	ExecuteWorkflow(ctx context.Context, workflow *workflowmodels.Workflow, inputs map[string]interface{}) (*workflowmodels.ExecutionResult, error)
+}
+
 // WorkflowService provides workflow template business logic
 type WorkflowService struct {
-	repo *repository.WorkflowRepository
+	repo   *repository.WorkflowRepository
+	engine WorkflowEngine
 }
 
 // NewWorkflowService creates a new workflow service
 func NewWorkflowService(repo *repository.WorkflowRepository) *WorkflowService {
 	return &WorkflowService{repo: repo}
+}
+
+// SetEngine sets the workflow engine for execution
+func (s *WorkflowService) SetEngine(engine WorkflowEngine) {
+	s.engine = engine
 }
 
 // Create creates a new workflow template
