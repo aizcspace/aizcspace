@@ -9,6 +9,7 @@ import (
 	"log/slog"
 
 	"gaas-platform/backend/internal/matching/engine"
+	"gaas-platform/backend/internal/matching/vector"
 )
 
 // Handler handles matching API requests
@@ -190,10 +191,18 @@ func (h *Handler) FindBundle(c *gin.Context) {
 		return
 	}
 
-	// TODO: Implement bundle finding logic
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "10"))
+
+	results, err := h.engine.FindBundle(c.Request.Context(), productID, limit)
+	if err != nil {
+		h.logger.Error("find bundle failed", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"code": 0,
-		"data": []interface{}{},
+		"data": results,
 	})
 }
 
@@ -217,13 +226,20 @@ func (h *Handler) ParseIntent(c *gin.Context) {
 		return
 	}
 
-	// TODO: Implement intent parsing via intent service
+	parsed, err := h.engine.ParseIntent(c.Request.Context(), req.Query)
+	if err != nil {
+		h.logger.Error("parse intent failed", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"code": 0,
 		"data": gin.H{
-			"intent": "search",
-			"entities": gin.H{},
-			"query_text": req.Query,
+			"intent":     parsed.Intent,
+			"entities":   parsed.Entities,
+			"query_text": parsed.QueryText,
+			"filters":    parsed.Filters,
 		},
 	})
 }
@@ -236,13 +252,16 @@ func (h *Handler) GetUserProfile(c *gin.Context) {
 		return
 	}
 
-	// TODO: Implement via profile service
+	profile, err := h.engine.GetUserProfile(c.Request.Context(), userID)
+	if err != nil {
+		h.logger.Error("get user profile failed", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"code": 0,
-		"data": gin.H{
-			"user_id": userID,
-			"status": "profile service integration pending",
-		},
+		"data": profile,
 	})
 }
 
@@ -290,7 +309,26 @@ func (h *Handler) IndexProduct(c *gin.Context) {
 		return
 	}
 
-	// TODO: Implement product indexing via vector service
+	product := &vector.Product{
+		ProductID:   req.ProductID,
+		Name:        req.Name,
+		Description: req.Description,
+		CategoryL1:  req.CategoryL1,
+		CategoryL2:  req.CategoryL2,
+		Brand:       req.Brand,
+		Price:       req.Price,
+		Stock:       req.Stock,
+		Rating:      req.Rating,
+		SalesCount:  req.SalesCount,
+		Tags:        req.Tags,
+	}
+
+	if err := h.engine.OnNewProduct(c.Request.Context(), product); err != nil {
+		h.logger.Error("index product failed", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"code": 0,
 		"message": "Product indexed successfully",
@@ -305,7 +343,12 @@ func (h *Handler) DeleteProductIndex(c *gin.Context) {
 		return
 	}
 
-	// TODO: Implement product deletion
+	if err := h.engine.DeleteProduct(c.Request.Context(), productID); err != nil {
+		h.logger.Error("delete product index failed", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"code": 0,
 		"message": "Product index deleted",
@@ -314,10 +357,15 @@ func (h *Handler) DeleteProductIndex(c *gin.Context) {
 
 // RebuildIndex rebuilds the search index
 func (h *Handler) RebuildIndex(c *gin.Context) {
-	// TODO: Implement index rebuilding
+	if err := h.engine.RebuildIndex(c.Request.Context()); err != nil {
+		h.logger.Error("rebuild index failed", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"code": 0,
-		"message": "Index rebuild started",
+		"message": "Index rebuild completed",
 	})
 }
 
@@ -331,7 +379,19 @@ func (h *Handler) TriggerNewProduct(c *gin.Context) {
 		return
 	}
 
-	// TODO: Get product and trigger
+	product, err := h.engine.GetProduct(c.Request.Context(), req.ProductID)
+	if err != nil {
+		h.logger.Error("get product for trigger failed", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	if err := h.engine.OnNewProduct(c.Request.Context(), product); err != nil {
+		h.logger.Error("trigger new product failed", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"code": 0,
 		"message": "New product trigger activated",

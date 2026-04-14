@@ -285,6 +285,32 @@ func (e *MatchingEngine) GetProduct(ctx context.Context, productID string) (*vec
 	return e.vectorSvc.GetProduct(ctx, productID)
 }
 
+// ParseIntent parses user intent from a query
+func (e *MatchingEngine) ParseIntent(ctx context.Context, query string) (*intent.ParsedQuery, error) {
+	return e.intentSvc.Parse(ctx, query)
+}
+
+// GetUserProfile retrieves a user profile
+func (e *MatchingEngine) GetUserProfile(ctx context.Context, userID string) (*profile.UserProfile, error) {
+	return e.profileSvc.GetUserProfile(ctx, userID)
+}
+
+// DeleteProduct deletes a product from the index
+func (e *MatchingEngine) DeleteProduct(ctx context.Context, productID string) error {
+	return e.vectorSvc.DeleteProduct(ctx, productID)
+}
+
+// RebuildIndex rebuilds the search indexes
+func (e *MatchingEngine) RebuildIndex(ctx context.Context) error {
+	return e.vectorSvc.RebuildIndex(ctx)
+}
+
+// FindBundle finds product bundles using similar products as fallback
+func (e *MatchingEngine) FindBundle(ctx context.Context, productID string, limit int) ([]MatchResult, error) {
+	// Use similar products as bundle candidates (fallback strategy)
+	return e.FindSimilar(ctx, productID, limit)
+}
+
 // WarmUp preloads necessary data
 func (e *MatchingEngine) WarmUp(ctx context.Context) error {
 	if err := e.vectorSvc.WarmUp(ctx); err != nil {

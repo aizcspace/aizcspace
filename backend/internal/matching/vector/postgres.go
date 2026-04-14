@@ -229,6 +229,16 @@ func (s *VectorService) AdjustWeight(ctx context.Context, productID string, weig
 	return err
 }
 
+// DeleteProduct deletes a product from the vector index
+func (s *VectorService) DeleteProduct(ctx context.Context, productID string) error {
+	return s.indexer.DeleteProduct(ctx, productID)
+}
+
+// RebuildIndex rebuilds the vector indexes
+func (s *VectorService) RebuildIndex(ctx context.Context) error {
+	return s.indexer.RebuildIndex(ctx)
+}
+
 // GetProduct gets a product by ID
 func (s *VectorService) GetProduct(ctx context.Context, productID string) (*Product, error) {
 	var p Product

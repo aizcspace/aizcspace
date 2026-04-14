@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"strings"
 	"sync"
 	"time"
 
@@ -330,17 +331,117 @@ func CalculateUnrealizedPnL(position domain.Position, currentPrice float64) floa
 
 // CheckRisk performs a comprehensive risk check
 func (e *Engine) CheckRisk(req CheckRequest) (*CheckResult, error) {
+	// Build CheckParams from CheckRequest
+	params := CheckParams{
+		UserID: req.UserID,
+	}
+
+	if req.Order != nil {
+		params.Symbol = req.Order.Symbol
+		params.Action = strings.ToUpper(req.Order.Side)
+		params.Size = req.Order.Size
+		params.Price = req.Order.Price
+	}
+
+	if params.Price == 0 {
+		params.Price = req.MarketConditions.Price
+	}
+
+	if req.Portfolio != nil {
+		params.AccountBalance = req.Portfolio.Balance
+		if params.AccountBalance == 0 {
+			params.AccountBalance = req.Portfolio.AvailableCash
+		}
+		if params.AccountBalance == 0 {
+			params.AccountBalance = req.Portfolio.TotalValue
+		}
+
+		// Convert risk.Positions to domain.Positions
+		params.CurrentPositions = make([]domain.Position, 0, len(req.Portfolio.Positions))
+		for _, pos := range req.Portfolio.Positions {
+			params.CurrentPositions = append(params.CurrentPositions, domain.Position{
+				ID:            pos.ID,
+				Symbol:        pos.Symbol,
+				Side:          domain.PositionSide(pos.Side),
+				Size:          fmt.Sprintf("%f", pos.Size),
+				EntryPrice:    fmt.Sprintf("%f", pos.EntryPrice),
+				MarkPrice:     fmt.Sprintf("%f", pos.CurrentPrice),
+				UnrealizedPnL: fmt.Sprintf("%f", pos.UnrealizedPnL),
+			})
+		}
+	}
+
+	// Run all registered risk rules
+	report, err := e.CheckOrder(context.Background(), params)
+	if err != nil {
+		return nil, fmt.Errorf("risk check failed: %w", err)
+	}
+
+	// Aggregate results into a comprehensive CheckResult
 	result := &CheckResult{
-		Passed:          true,
+		Passed:          report.Passed,
 		RuleName:        "comprehensive_check",
-		Message:         "All checks passed",
-		Severity:        SeverityInfo,
-		RiskLevel:       "low",
-		RiskScore:       10.0,
 		Violations:      []string{},
 		Recommendations: []string{},
 	}
 
-	// TODO: Implement actual risk checks
+	if report.Passed {
+		result.Message = "All risk checks passed"
+		result.Severity = SeverityInfo
+		result.RiskLevel = "low"
+		result.RiskScore = 0.0
+		return result, nil
+	}
+
+	// Compute aggregated risk level and score from failed checks
+	maxSeverity := SeverityInfo
+	severityScore := 0.0
+	for _, r := range report.Results {
+		if r.Passed {
+			continue
+		}
+		result.Violations = append(result.Violations, fmt.Sprintf("[%s] %s", r.RuleName, r.Message))
+		if r.Metadata != nil {
+			if rec, ok := r.Metadata["recommendation"].(string); ok && rec != "" {
+				result.Recommendations = append(result.Recommendations, rec)
+			}
+		}
+
+		switch r.Severity {
+		case SeverityFatal:
+			maxSeverity = SeverityFatal
+			severityScore = math.Max(severityScore, 100.0)
+		case SeverityCritical:
+			if maxSeverity != SeverityFatal {
+				maxSeverity = SeverityCritical
+			}
+			severityScore = math.Max(severityScore, 80.0)
+		case SeverityWarning:
+			if maxSeverity != SeverityFatal && maxSeverity != SeverityCritical {
+				maxSeverity = SeverityWarning
+			}
+			severityScore = math.Max(severityScore, 50.0)
+		default:
+			severityScore = math.Max(severityScore, 20.0)
+		}
+	}
+
+	result.Severity = maxSeverity
+	result.RiskScore = severityScore
+	switch maxSeverity {
+	case SeverityFatal:
+		result.RiskLevel = "extreme"
+		result.Message = "Risk check failed with fatal violations"
+	case SeverityCritical:
+		result.RiskLevel = "high"
+		result.Message = "Risk check failed with critical violations"
+	case SeverityWarning:
+		result.RiskLevel = "medium"
+		result.Message = "Risk check failed with warnings"
+	default:
+		result.RiskLevel = "low"
+		result.Message = "Risk check failed"
+	}
+
 	return result, nil
 }
