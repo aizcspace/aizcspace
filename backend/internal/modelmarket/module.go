@@ -2,7 +2,7 @@
 package modelmarket
 
 import (
-	"context"
+	"log/slog"
 
 	"gaas-platform/backend/internal/modelmarket/api"
 	"gaas-platform/backend/internal/modelmarket/models"
@@ -15,14 +15,18 @@ import (
 
 // Module represents the model market module
 type Module struct {
-	Handler     *api.Handler
+	Handler      *api.Handler
 	AdminHandler *api.AdminHandler
-	Service     service.ModelService
-	Router      service.Router
+	Service      service.ModelService
+	Router       service.Router
 }
 
 // NewModule creates a new model market module
-func NewModule(db *gorm.DB) *Module {
+func NewModule(db *gorm.DB, logger *slog.Logger) *Module {
+	if logger == nil {
+		logger = slog.Default()
+	}
+
 	// Auto-migrate models
 	db.AutoMigrate(
 		&models.AIModel{},
@@ -33,6 +37,8 @@ func NewModule(db *gorm.DB) *Module {
 		&models.DiscountRule{},
 		&models.EarningRecord{},
 		&models.MinerModelSubmission{},
+		&models.AITAccount{},
+		&models.AITTransaction{},
 	)
 
 	// Create repositories
@@ -40,10 +46,12 @@ func NewModule(db *gorm.DB) *Module {
 	apiKeyRepo := repository.NewGormUserAPIKeyRepository(db)
 	usageRepo := repository.NewGormUsageRepository(db)
 	priceRepo := repository.NewGormPriceTierRepository(db)
+	earningRepo := repository.NewGormEarningRepository(db)
+	aitAccountRepo := repository.NewGormAITAccountRepository(db)
+	aitTxRepo := repository.NewGormAITTransactionRepository(db)
 
-	// Create billing service (interface to billing module)
-	// In a full implementation, this would be injected or fetched from a service registry
-	var billingSvc service.BillingService = &NoOpBillingService{}
+	// Create billing service
+	billingSvc := service.NewAITBillingService(aitAccountRepo, aitTxRepo, earningRepo, logger)
 
 	// Create services
 	modelSvc := service.NewModelService(
@@ -52,7 +60,7 @@ func NewModule(db *gorm.DB) *Module {
 		usageRepo,
 		priceRepo,
 		billingSvc,
-		nil,
+		logger,
 	)
 
 	router := service.NewRouter(
@@ -60,7 +68,7 @@ func NewModule(db *gorm.DB) *Module {
 		apiKeyRepo,
 		modelSvc,
 		billingSvc,
-		nil,
+		logger,
 	)
 
 	// Create handler
@@ -83,27 +91,4 @@ func (m *Module) RegisterRoutes(router *gin.RouterGroup) {
 	if m.AdminHandler != nil {
 		m.AdminHandler.RegisterAdminRoutes(router)
 	}
-}
-
-// NoOpBillingService is a placeholder billing service for module initialization
-// In production, this should be replaced with actual billing module integration
-type NoOpBillingService struct{}
-
-// Spend implements BillingService.Spend
-func (s *NoOpBillingService) Spend(ctx context.Context, req *service.SpendRequest) error {
-	// Placeholder - actual implementation would call billing module
-	return nil
-}
-
-// GetBalance implements BillingService.GetBalance
-func (s *NoOpBillingService) GetBalance(ctx context.Context, userID string) (float64, error) {
-	// Placeholder - returns 0 balance
-	// Actual implementation would check billing module wallet
-	return 0, nil
-}
-
-// RecordEarning implements BillingService.RecordEarning
-func (s *NoOpBillingService) RecordEarning(ctx context.Context, req *service.EarningRequest) error {
-	// Placeholder - actual implementation would call billing module
-	return nil
 }

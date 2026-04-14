@@ -2,7 +2,6 @@
 package vphone
 
 import (
-	"context"
 	"log/slog"
 
 	"gaas-platform/backend/internal/vphone/ai"
@@ -66,15 +65,15 @@ func NewModule(db *gorm.DB, logger *slog.Logger) *Module {
 	streamService := stream.NewWebRTCService(logger, inputHandler)
 
 	// Create automation engine
-	automationRepo := NewAutomationRepository(db) // Placeholder
+	automationRepo := repository.NewGormAutomationRepository(db)
 	automationEngine := automation.NewEngine(automationRepo, adbClient, logger)
 
 	// Create app manager
-	appRepo := NewAppRepository(db) // Placeholder
+	appRepo := repository.NewGormAppRepository(db)
 	appManager := app.NewManager(appRepo, adbClient, logger)
 
 	// Create AI agent
-	visionModel := NewVisionModel() // Placeholder
+	visionModel := ai.NewLiteLLMVisionModel()
 	aiAgent := ai.NewAgent(
 		visionModel,
 		logger,
@@ -132,113 +131,4 @@ func (m *Module) Stop() {
 	}
 }
 
-// Placeholder implementations for repositories
-
-// AutomationRepository is a placeholder for automation repository
-type AutomationRepository struct {
-	db *gorm.DB
-}
-
-// NewAutomationRepository creates a new automation repository
-func NewAutomationRepository(db *gorm.DB) automation.Repository {
-	return &AutomationRepository{db: db}
-}
-
-// CreateScript creates a script
-func (r *AutomationRepository) CreateScript(ctx context.Context, script *automation.Script) error {
-	return nil
-}
-
-// GetScript gets a script
-func (r *AutomationRepository) GetScript(ctx context.Context, id string) (*automation.Script, error) {
-	return nil, nil
-}
-
-// ListScripts lists scripts
-func (r *AutomationRepository) ListScripts(ctx context.Context, userID string) ([]*automation.Script, error) {
-	return nil, nil
-}
-
-// DeleteScript deletes a script
-func (r *AutomationRepository) DeleteScript(ctx context.Context, id string) error {
-	return nil
-}
-
-// AppRepository is a placeholder for app repository
-type AppRepository struct {
-	db *gorm.DB
-}
-
-// NewAppRepository creates a new app repository
-func NewAppRepository(db *gorm.DB) app.Repository {
-	return &AppRepository{db: db}
-}
-
-// CreateApp creates an app
-func (r *AppRepository) CreateApp(ctx context.Context, app *app.App) error {
-	return nil
-}
-
-// GetApp gets an app
-func (r *AppRepository) GetApp(ctx context.Context, id string) (*app.App, error) {
-	return nil, nil
-}
-
-// GetAppByPackage gets an app by package name
-func (r *AppRepository) GetAppByPackage(ctx context.Context, packageName string) (*app.App, error) {
-	return nil, nil
-}
-
-// ListApps lists apps
-func (r *AppRepository) ListApps(ctx context.Context, filter app.AppFilter) ([]*app.App, error) {
-	return nil, nil
-}
-
-// UpdateApp updates an app
-func (r *AppRepository) UpdateApp(ctx context.Context, app *app.App) error {
-	return nil
-}
-
-// DeleteApp deletes an app
-func (r *AppRepository) DeleteApp(ctx context.Context, id string) error {
-	return nil
-}
-
-// CreateInstanceApp creates an instance app
-func (r *AppRepository) CreateInstanceApp(ctx context.Context, ia *app.InstanceApp) error {
-	return nil
-}
-
-// GetInstanceApp gets an instance app
-func (r *AppRepository) GetInstanceApp(ctx context.Context, instanceID string, packageName string) (*app.InstanceApp, error) {
-	return nil, nil
-}
-
-// ListInstanceApps lists instance apps
-func (r *AppRepository) ListInstanceApps(ctx context.Context, instanceID string) ([]*app.InstanceApp, error) {
-	return nil, nil
-}
-
-// UpdateInstanceApp updates an instance app
-func (r *AppRepository) UpdateInstanceApp(ctx context.Context, ia *app.InstanceApp) error {
-	return nil
-}
-
-// DeleteInstanceApp deletes an instance app
-func (r *AppRepository) DeleteInstanceApp(ctx context.Context, id string) error {
-	return nil
-}
-
-// VisionModel is a placeholder for vision model
-type VisionModel struct{}
-
-// NewVisionModel creates a new vision model
-func NewVisionModel() ai.VisionModel {
-	return &VisionModel{}
-}
-
-// Analyze analyzes an image
-func (m *VisionModel) Analyze(ctx context.Context, imageBase64 string, prompt string) (string, error) {
-	return "{}", nil
-}
 

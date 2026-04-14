@@ -43,7 +43,7 @@ func (r *GormAutomationRepository) CreateScript(ctx context.Context, script *aut
 
 // GetScript gets a script by ID
 func (r *GormAutomationRepository) GetScript(ctx context.Context, id string) (*automation.Script, error) {
-	var model scriptModel
+	var model ScriptModel
 	if err := r.db.WithContext(ctx).First(&model, "id = ?", id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -55,7 +55,7 @@ func (r *GormAutomationRepository) GetScript(ctx context.Context, id string) (*a
 
 // ListScripts lists scripts for a user
 func (r *GormAutomationRepository) ListScripts(ctx context.Context, userID string) ([]*automation.Script, error) {
-	var models []scriptModel
+	var models []ScriptModel
 	if err := r.db.WithContext(ctx).Where("user_id = ?", userID).Find(&models).Error; err != nil {
 		return nil, err
 	}
@@ -73,10 +73,10 @@ func (r *GormAutomationRepository) ListScripts(ctx context.Context, userID strin
 
 // DeleteScript deletes a script
 func (r *GormAutomationRepository) DeleteScript(ctx context.Context, id string) error {
-	return r.db.WithContext(ctx).Delete(&scriptModel{}, "id = ?", id).Error
+	return r.db.WithContext(ctx).Delete(&ScriptModel{}, "id = ?", id).Error
 }
 
-func toScriptModel(script *automation.Script) (*scriptModel, error) {
+func toScriptModel(script *automation.Script) (*ScriptModel, error) {
 	actions, err := json.Marshal(script.Actions)
 	if err != nil {
 		return nil, err
@@ -85,7 +85,7 @@ func toScriptModel(script *automation.Script) (*scriptModel, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &scriptModel{
+	return &ScriptModel{
 		ID:          script.ID,
 		UserID:      script.UserID,
 		Name:        script.Name,
@@ -97,7 +97,7 @@ func toScriptModel(script *automation.Script) (*scriptModel, error) {
 	}, nil
 }
 
-func fromScriptModel(model *scriptModel) (*automation.Script, error) {
+func fromScriptModel(model *ScriptModel) (*automation.Script, error) {
 	var actions []automation.Action
 	if len(model.Actions) > 0 {
 		if err := json.Unmarshal(model.Actions, &actions); err != nil {
