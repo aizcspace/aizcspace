@@ -661,7 +661,7 @@ func (r *Router) registerMinerV2Routes(group *gin.RouterGroup) error {
 
 // registerModelMarketRoutes registers AI model market routes
 func (r *Router) registerModelMarketRoutes(group *gin.RouterGroup) error {
-	module := modelmarket.NewModule(r.db)
+	module := modelmarket.NewModule(r.db, r.logger)
 	modelMarketGroup := group.Group("/modelmarket")
 	module.RegisterRoutes(modelMarketGroup)
 	return nil

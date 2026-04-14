@@ -189,7 +189,7 @@ func main() {
 		initCancel()
 
 		// User v2 routes
-		userV2Service := userservice.NewV2Service(keycloakClient, userRepo, knowledgeRepo, docRepo, workspaceRepo)
+		userV2Service := userservice.NewV2Service(keycloakClient, userRepo, knowledgeRepo, docRepo, workspaceRepo, nil)
 		userV2Handler := userapi.NewV2Handler(userV2Service)
 		v2 := router.Group("/api/v2")
 

@@ -68,7 +68,7 @@ func main() {
 	handler := api.NewHandler(svc)
 
 	// Create gRPC server
-	billingGrpcServer := billinggrpc.NewServer(logger)
+	billingGrpcServer := billinggrpc.NewServer(logger, svc)
 
 	// Start gRPC server
 	go func() {
