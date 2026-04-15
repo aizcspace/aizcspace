@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { LogOut, Menu, X, Bell, Search, User, ChevronLeft, ChevronRight, Wifi, WifiOff, Sparkles, CreditCard, Wallet, Settings } from 'lucide-react';
+import { LogOut, Menu, X, Bell, Search, User, ChevronLeft, ChevronRight, ChevronDown, Wifi, WifiOff, Sparkles, CreditCard, Wallet, Settings } from 'lucide-react';
 
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -18,7 +18,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../hooks/useAuth';
 import { useNavigationAdapter } from '@packages/core/platform';
 import { useCommunityTotalUnreadCount } from './community/hooks/useCommunityUnreadCount';
-import { consoleNavigation, getNavItemByPath, type NavItem } from './config/navigation';
+import { consoleNavigation, getNavItemByPath, navCategories, type NavItem, type NavCategory } from './config/navigation';
 
 const TEXT = {
   console: { zh: '控制台', en: 'Console' },
@@ -43,7 +43,7 @@ const SidebarItem = ({ item, isActive, isCollapsed, onClick, unreadCount = 0 }: 
       onClick={onClick}
       whileHover={{ x: 2 }}
       whileTap={{ scale: 0.98 }}
-      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-300 group relative overflow-hidden ${
+      className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl transition-all duration-300 group relative overflow-hidden ${
         isCollapsed ? 'justify-center' : 'justify-start'
       } ${
         isActive
@@ -160,6 +160,29 @@ export function ConsoleLayout() {
     navigation.push('/auth/login');
   };
 
+  // 按分类分组导航
+  const groupedNav = useMemo(() => {
+    const groups: Record<string, NavItem[]> = {};
+    consoleNavigation.forEach((item) => {
+      if (!groups[item.category]) groups[item.category] = [];
+      groups[item.category].push(item);
+    });
+    return groups;
+  }, []);
+
+  // 分组展开状态（默认全部展开）
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() => {
+    const initial: Record<string, boolean> = {};
+    Object.keys(navCategories).forEach((key) => {
+      initial[key] = true;
+    });
+    return initial;
+  });
+
+  const toggleGroup = (categoryId: string) => {
+    setExpandedGroups((prev) => ({ ...prev, [categoryId]: !prev[categoryId] }));
+  };
+
   const currentPath = location.pathname;
   const searchParams = new URLSearchParams(location.search);
   const hideChrome = searchParams.get('fs') === '1' || searchParams.get('fullscreen') === '1' || searchParams.get('immersive') === '1';
@@ -214,27 +237,42 @@ export function ConsoleLayout() {
           </div>
 
           {/* Mobile Navigation */}
-          <nav className="flex-1 space-y-1 px-3 py-4">
-            {consoleNavigation.map((item, index) => {
-              const isActive = currentPath === item.href || currentPath.startsWith(item.href + '/');
+          <nav className="flex-1 px-3 py-4 space-y-3">
+            {Object.entries(groupedNav).map(([categoryId, items]) => {
+              const category = navCategories[categoryId];
+              const isExpanded = expandedGroups[categoryId] ?? true;
               return (
-                <motion.div
-                  key={item.id}
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: index * 0.05 }}
-                >
-                  <SidebarItem
-                    item={item}
-                    isActive={isActive}
-                    isCollapsed={false}
-                    unreadCount={item.href === '/console/community' ? totalUnreadCount : 0}
-                    onClick={() => {
-                      navigation.push(item.href);
-                      setSidebarOpen(false);
-                    }}
-                  />
-                </motion.div>
+                <div key={categoryId} className="space-y-0.5">
+                  <button
+                    onClick={() => toggleGroup(categoryId)}
+                    className="w-full flex items-center justify-between px-3 py-1 text-[11px] font-semibold text-gray-500 uppercase tracking-wider"
+                  >
+                    <span>{isZh ? category.name : category.nameEn}</span>
+                    <ChevronDown className={`w-3 h-3 transition-transform ${isExpanded ? '' : '-rotate-90'}`} />
+                  </button>
+                  {isExpanded && items.map((item, index) => {
+                    const isActive = currentPath === item.href || currentPath.startsWith(item.href + '/');
+                    return (
+                      <motion.div
+                        key={item.id}
+                        initial={{ opacity: 0, x: -20 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: index * 0.03 }}
+                      >
+                        <SidebarItem
+                          item={item}
+                          isActive={isActive}
+                          isCollapsed={false}
+                          unreadCount={item.href === '/console/community' ? totalUnreadCount : 0}
+                          onClick={() => {
+                            navigation.push(item.href);
+                            setSidebarOpen(false);
+                          }}
+                        />
+                      </motion.div>
+                    );
+                  })}
+                </div>
               );
             })}
           </nav>
@@ -287,18 +325,43 @@ export function ConsoleLayout() {
 
         {/* Navigation */}
         <nav className="flex-1 px-3 py-2 overflow-y-auto scrollbar-invisible">
-          <div className="space-y-1">
-            {consoleNavigation.map((item) => {
-              const isActive = currentPath === item.href || currentPath.startsWith(item.href + '/');
+          <div className="space-y-3">
+            {Object.entries(groupedNav).map(([categoryId, items]) => {
+              const category = navCategories[categoryId];
+              const isExpanded = expandedGroups[categoryId] ?? true;
+              const hasActive = items.some((item) => currentPath === item.href || currentPath.startsWith(item.href + '/'));
+
               return (
-                <SidebarItem
-                  key={item.id}
-                  item={item}
-                  isActive={isActive}
-                  isCollapsed={sidebarCollapsed}
-                  unreadCount={item.href === '/console/community' ? totalUnreadCount : 0}
-                  onClick={() => navigation.push(item.href)}
-                />
+                <div key={categoryId} className="space-y-0.5">
+                  {!sidebarCollapsed && (
+                    <button
+                      onClick={() => toggleGroup(categoryId)}
+                      className="w-full flex items-center justify-between px-3 py-1 text-[11px] font-semibold text-gray-500 hover:text-gray-300 uppercase tracking-wider transition-colors"
+                    >
+                      <span>{isZh ? category.name : category.nameEn}</span>
+                      <ChevronDown className={`w-3 h-3 transition-transform ${isExpanded ? '' : '-rotate-90'}`} />
+                    </button>
+                  )}
+                  {sidebarCollapsed && hasActive && (
+                    <div className="px-3 py-1">
+                      <div className="h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
+                    </div>
+                  )}
+                  {(isExpanded || sidebarCollapsed) &&
+                    items.map((item) => {
+                      const isActive = currentPath === item.href || currentPath.startsWith(item.href + '/');
+                      return (
+                        <SidebarItem
+                          key={item.id}
+                          item={item}
+                          isActive={isActive}
+                          isCollapsed={sidebarCollapsed}
+                          unreadCount={item.href === '/console/community' ? totalUnreadCount : 0}
+                          onClick={() => navigation.push(item.href)}
+                        />
+                      );
+                    })}
+                </div>
               );
             })}
           </div>
