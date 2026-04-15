@@ -58,7 +58,7 @@ type Chunk struct {
 	DocumentID  string    `json:"document_id" gorm:"not null;index"`
 	KnowledgeBaseID string `json:"knowledge_base_id" gorm:"not null;index"`
 	Content     string    `json:"content" gorm:"type:text"`
-	Embedding   []float32 `json:"embedding" gorm:"-"` // Stored in vector DB
+	Embedding   []float32 `json:"embedding" gorm:"serializer:json"` // Stored in DB for fallback search
 	EmbeddingID string    `json:"embedding_id"`       // ID in vector DB
 	Position    int       `json:"position"`           // Position in document
 	TokenCount  int       `json:"token_count"`

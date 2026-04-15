@@ -5,7 +5,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 
+	"gaas-platform/backend/internal/rag/embed"
 	"gaas-platform/backend/internal/rag/types"
 	"gorm.io/gorm"
 )
@@ -99,20 +101,50 @@ func (r *GormRAGRepository) ListChunksByDocument(ctx context.Context, docID stri
 	return chunks, nil
 }
 
-// SearchSimilar searches for similar chunks by embedding
-// Note: This is a placeholder implementation. Actual vector search requires vector database like Weaviate/Qdrant
+// SearchSimilar searches for similar chunks by embedding using cosine similarity.
+// This provides a functional fallback when no external vector database is available.
 func (r *GormRAGRepository) SearchSimilar(ctx context.Context, kbID string, embedding []float32, topK int) ([]*types.Chunk, error) {
-	// For now, return chunks ordered by creation time
-	// In production, this should use pgvector extension or external vector DB
+	if topK <= 0 {
+		topK = 10
+	}
+
 	var chunks []*types.Chunk
 	if err := r.db.WithContext(ctx).
 		Where("knowledge_base_id = ?", kbID).
-		Order("created_at DESC").
-		Limit(topK).
 		Find(&chunks).Error; err != nil {
 		return nil, err
 	}
-	return chunks, nil
+
+	// Score chunks by cosine similarity
+	type scoredChunk struct {
+		chunk *types.Chunk
+		score float64
+	}
+
+	scored := make([]scoredChunk, 0, len(chunks))
+	for _, chunk := range chunks {
+		score := embed.CosineSimilarity(embedding, chunk.Embedding)
+		scored = append(scored, scoredChunk{chunk: chunk, score: score})
+	}
+
+	// Sort by score descending
+	sort.Slice(scored, func(i, j int) bool {
+		return scored[i].score > scored[j].score
+	})
+
+	// Return topK
+	if len(scored) > topK {
+		scored = scored[:topK]
+	}
+
+	result := make([]*types.Chunk, 0, len(scored))
+	for _, s := range scored {
+		if s.score > 0 {
+			result = append(result, s.chunk)
+		}
+	}
+
+	return result, nil
 }
 
 // CreateChunksBatch creates multiple chunks in batch

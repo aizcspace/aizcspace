@@ -173,6 +173,10 @@ func (p *Pipeline) processDocumentAsync(doc *types.Document) {
 			CreatedAt:       time.Now(),
 		}
 
+		if i < len(embeddings) {
+			chunkRecord.Embedding = embeddings[i]
+		}
+
 		if err := p.repo.CreateChunk(ctx, chunkRecord); err != nil {
 			p.logger.Error("Failed to create chunk", "chunk_id", chunk.ID, "error", err)
 			continue

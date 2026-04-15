@@ -101,29 +101,237 @@ func (p *PDFParser) extractTitle(text, filename string) string {
 	return strings.TrimSuffix(filename, ".pdf")
 }
 
-// defaultPDFTextExtraction is a placeholder for PDF text extraction
-// In production, this would use a proper PDF library
+// defaultPDFTextExtraction extracts text from PDF content streams.
+// It parses BT/ET text blocks and Tj/TJ operators as a lightweight fallback
+// when no external PDF library is available.
 func defaultPDFTextExtraction(content []byte) (string, error) {
-	// This is a simplified implementation
-	// In production, use github.com/ledongthuc/pdf or similar
-	
-	// For now, try to extract text between common PDF text markers
 	text := string(content)
-	
-	// Basic text extraction - remove binary data
+
+	// Try structured text extraction from PDF content streams
+	extracted := extractPDFTextStreams(text)
+	if len(extracted) > 0 {
+		return extracted, nil
+	}
+
+	// Fallback: strip binary data and keep printable ASCII
 	var result strings.Builder
 	for _, r := range text {
 		if r >= 32 && r < 127 || r == '\n' || r == '\t' || r == ' ' {
 			result.WriteRune(r)
 		}
 	}
-	
-	extracted := result.String()
+
+	extracted = result.String()
 	if len(extracted) < 100 {
 		return "", fmt.Errorf("unable to extract meaningful text from PDF")
 	}
-	
+
 	return extracted, nil
+}
+
+// extractPDFTextStreams extracts text from PDF BT/ET blocks and Tj/TJ operators.
+func extractPDFTextStreams(text string) string {
+	var result strings.Builder
+
+	// Scan for BT ... ET blocks
+	btIdx := 0
+	for {
+		start := strings.Index(text[btIdx:], "BT")
+		if start == -1 {
+			break
+		}
+		start += btIdx
+		end := strings.Index(text[start:], "ET")
+		if end == -1 {
+			break
+		}
+		end += start
+
+		block := text[start:end]
+		blockText := extractTextFromPDFBlock(block)
+		if blockText != "" {
+			if result.Len() > 0 {
+				result.WriteString("\n")
+			}
+			result.WriteString(blockText)
+		}
+
+		btIdx = end + 2
+	}
+
+	return result.String()
+}
+
+// extractTextFromPDFBlock extracts text strings from a single BT/ET block.
+func extractTextFromPDFBlock(block string) string {
+	var result strings.Builder
+	i := 0
+	for i < len(block) {
+		// Look for Tj operator: (string) Tj
+		if i+2 < len(block) && block[i:i+2] == "Tj" {
+			// Backtrack to find the string operand
+			if s := findPrecedingPDFString(block, i); s != "" {
+				if result.Len() > 0 {
+					result.WriteString(" ")
+				}
+				result.WriteString(s)
+			}
+			i += 2
+			continue
+		}
+
+		// Look for TJ operator: [...] TJ
+		if i+2 < len(block) && block[i:i+2] == "TJ" {
+			// Backtrack to find the array operand
+			if s := findPrecedingPDFArrayStrings(block, i); s != "" {
+				if result.Len() > 0 {
+					result.WriteString(" ")
+				}
+				result.WriteString(s)
+			}
+			i += 2
+			continue
+		}
+
+		i++
+	}
+
+	return result.String()
+}
+
+// findPrecedingPDFString searches backward for a PDF string operand before an operator.
+func findPrecedingPDFString(block string, opPos int) string {
+	// Skip whitespace before operator
+	pos := opPos - 1
+	for pos >= 0 && isPDFWhitespace(block[pos]) {
+		pos--
+	}
+	if pos < 0 {
+		return ""
+	}
+
+	// Hex string: <...>
+	if block[pos] == '>' {
+		start := strings.LastIndex(block[:pos+1], "<")
+		if start != -1 {
+			return parsePDFHexString(block[start:pos+1])
+		}
+		return ""
+	}
+
+	// Literal string: (...)
+	if block[pos] == ')' {
+		// Find matching '('
+		depth := 0
+		for j := pos; j >= 0; j-- {
+			if block[j] == ')' && (j == pos || !isEscaped(block, j)) {
+				depth++
+			} else if block[j] == '(' && !isEscaped(block, j) {
+				depth--
+				if depth == 0 {
+					return parsePDFLiteralString(block[j:pos+1])
+				}
+			}
+		}
+	}
+
+	return ""
+}
+
+// findPrecedingPDFArrayStrings searches backward for a PDF array [...] before an operator
+// and extracts all string elements from it.
+func findPrecedingPDFArrayStrings(block string, opPos int) string {
+	// Skip whitespace
+	pos := opPos - 1
+	for pos >= 0 && isPDFWhitespace(block[pos]) {
+		pos--
+	}
+	if pos < 0 || block[pos] != ']' {
+		return ""
+	}
+
+	// Find matching '['
+	depth := 0
+	start := -1
+	for j := pos; j >= 0; j-- {
+		if block[j] == ']' && !isEscaped(block, j) {
+			depth++
+		} else if block[j] == '[' && !isEscaped(block, j) {
+			depth--
+			if depth == 0 {
+				start = j
+				break
+			}
+		}
+	}
+	if start == -1 {
+		return ""
+	}
+
+	arrayContent := block[start+1 : pos]
+	var parts []string
+
+	// Extract strings from array content
+	j := 0
+	for j < len(arrayContent) {
+		// Skip whitespace and numbers (spacing adjustments in TJ)
+		for j < len(arrayContent) && (isPDFWhitespace(arrayContent[j]) || (arrayContent[j] >= '0' && arrayContent[j] <= '9') || arrayContent[j] == '-' || arrayContent[j] == '+') {
+			j++
+		}
+		if j >= len(arrayContent) {
+			break
+		}
+
+		if arrayContent[j] == '(' {
+			// Find matching ')'
+			depth := 0
+			for k := j; k < len(arrayContent); k++ {
+				if arrayContent[k] == '(' && !isEscaped(arrayContent, k) {
+					depth++
+				} else if arrayContent[k] == ')' && !isEscaped(arrayContent, k) {
+					depth--
+					if depth == 0 {
+						if s := parsePDFLiteralString(arrayContent[j:k+1]); s != "" {
+							parts = append(parts, s)
+						}
+						j = k + 1
+						break
+					}
+				}
+			}
+			if j < len(arrayContent) && arrayContent[j] == '(' {
+				j++ // avoid infinite loop on unmatched
+			}
+		} else if arrayContent[j] == '<' {
+			end := strings.Index(arrayContent[j:], ">")
+			if end != -1 {
+				if s := parsePDFHexString(arrayContent[j:j+end+1]); s != "" {
+					parts = append(parts, s)
+				}
+				j += end + 1
+			} else {
+				j++
+			}
+		} else {
+			j++
+		}
+	}
+
+	return strings.Join(parts, "")
+}
+
+// isPDFWhitespace checks if a byte is PDF whitespace.
+func isPDFWhitespace(b byte) bool {
+	return b == ' ' || b == '\t' || b == '\n' || b == '\r' || b == '\x00' || b == '\x0c'
+}
+
+// isEscaped checks if the character at position i is escaped by an odd number of backslashes.
+func isEscaped(s string, i int) bool {
+	count := 0
+	for j := i - 1; j >= 0 && s[j] == '\\'; j-- {
+		count++
+	}
+	return count%2 == 1
 }
 
 // PDFMetadata represents metadata extracted from PDF
