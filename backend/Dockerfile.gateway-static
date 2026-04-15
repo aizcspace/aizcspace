@@ -1,8 +1,0 @@
-# GAAS Platform Gateway Dockerfile (static build)
-FROM registry.aizcspace.com/gaas/alpine:latest
-RUN apk add --no-cache ca-certificates tzdata
-COPY bin/gateway-static /app/gateway
-RUN chmod +x /app/gateway
-WORKDIR /app
-EXPOSE 8080
-ENTRYPOINT ["/app/gateway"]

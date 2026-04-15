@@ -1,5 +1,0 @@
-FROM gcr.io/distroless/static:nonroot
-COPY ./bin/user-svc /server
-USER nonroot:nonroot
-EXPOSE 8080 9090
-ENTRYPOINT ["/server"]

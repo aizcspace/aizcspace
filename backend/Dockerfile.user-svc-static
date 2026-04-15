@@ -1,7 +1,0 @@
-# GAAS Platform User Service Dockerfile (static build)
-FROM registry.aizcspace.com/gaas/alpine:latest
-RUN apk add --no-cache ca-certificates tzdata
-COPY bin/user-svc-static /user-svc
-RUN chmod +x /user-svc
-EXPOSE 8080
-ENTRYPOINT ["/user-svc"]

@@ -1,5 +1,0 @@
-FROM registry.aizcspace.com/gaas/alpine:latest
-RUN apk add --no-cache ca-certificates tzdata libc6-compat
-COPY user-svc /server
-EXPOSE 8080 9090
-ENTRYPOINT ["/server"]

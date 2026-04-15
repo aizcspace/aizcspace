@@ -1,5 +1,0 @@
-FROM gcr.io/distroless/static:nonroot
-COPY ./bin/gaas-gateway /server
-USER nonroot:nonroot
-EXPOSE 8080
-ENTRYPOINT ["/server"]

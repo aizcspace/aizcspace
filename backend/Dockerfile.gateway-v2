@@ -1,7 +1,0 @@
-FROM registry.aizcspace.com/gaas/gaas-platform-backend:gateway-1.1.16
-
-USER root
-COPY bin/gateway /app/gateway
-RUN chmod +x /app/gateway
-
-USER gaas

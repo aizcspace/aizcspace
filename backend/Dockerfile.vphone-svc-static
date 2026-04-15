@@ -1,8 +1,0 @@
-# GAAS Platform VPhone Service Dockerfile (static build)
-FROM registry.aizcspace.com/gaas/alpine:latest
-RUN apk add --no-cache ca-certificates tzdata
-COPY bin/vphone-svc-static /app/vphone-svc
-RUN chmod +x /app/vphone-svc
-WORKDIR /app
-EXPOSE 8080 9090
-ENTRYPOINT ["/app/vphone-svc"]

@@ -1,8 +1,0 @@
-FROM registry.aizcspace.com/gaas/gaas-platform-backend:user-svc-1.1.15
-
-USER root
-COPY bin/user-svc /app/user-svc
-RUN chmod +x /app/user-svc
-
-USER gaas
-ENTRYPOINT ["/app/user-svc"]

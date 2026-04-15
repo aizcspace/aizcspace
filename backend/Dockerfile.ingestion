@@ -1,4 +1,0 @@
-FROM gcr.io/distroless/static:nonroot
-COPY ./bin/ingestion-worker /worker
-USER nonroot:nonroot
-ENTRYPOINT ["/worker"]
