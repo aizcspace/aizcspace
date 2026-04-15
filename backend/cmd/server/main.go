@@ -19,7 +19,14 @@ import (
 	"gaas-platform/backend/internal/gateway"
 	"gaas-platform/backend/internal/auth/jwt"
 	"gaas-platform/backend/internal/auth/keycloak"
+	"gaas-platform/backend/internal/knowledge"
+	"gaas-platform/backend/internal/marketplace"
+	ragapi "gaas-platform/backend/internal/rag/api"
+	raggeneration "gaas-platform/backend/internal/rag/generation"
+	ragrepository "gaas-platform/backend/internal/rag/repository"
+	ragservice "gaas-platform/backend/internal/rag/service"
 	userrepo "gaas-platform/backend/internal/user/repository"
+	"gaas-platform/backend/internal/workflow"
 	walletchain "gaas-platform/backend/internal/wallet/chain"
 	walletcrypto "gaas-platform/backend/internal/wallet/crypto"
 	walletrepo "gaas-platform/backend/internal/wallet/repository"
@@ -93,6 +100,62 @@ func main() {
 			wSvc,
 			redisClient,
 		)
+	}
+
+	// Initialize shared Gateway module (used for both /api/v1/ai and /v1 routes)
+	bifrostURL := getEnv("BIFROST_URL", "http://gaas-bifrost-gateway.gaas-platform.svc.cluster.local:8080")
+	gwConfig := gateway.DefaultModuleConfig()
+	gwConfig.BifrostURL = bifrostURL
+	gwModule := gateway.NewModule(db, nil, gwConfig)
+
+	// Initialize RAG handler when DB is available
+	var ragHandler *ragapi.Handler
+	if db != nil {
+		ragRepo := ragrepository.NewGormRAGRepository(db)
+		if err := ragRepo.EnsureTables(); err != nil {
+			log.Printf("Warning: Failed to ensure RAG tables: %v", err)
+		}
+		var llmProvider raggeneration.LLMProvider
+		if bfClient := gwModule.GetBifrostClient(); bfClient != nil {
+			llmProvider = raggeneration.NewBifrostLLMProvider(bfClient, "gpt-4o-mini")
+		}
+		ragSvc, err := ragservice.NewRAGService(ragRepo, llmProvider, logger)
+		if err != nil {
+			log.Printf("Warning: Failed to initialize RAG service: %v", err)
+		} else {
+			ragHandler = ragapi.NewHandler(ragSvc)
+			log.Printf("RAG service initialized successfully")
+		}
+	}
+
+	// Initialize Marketplace module when DB is available
+	var marketplaceModule *marketplace.Module
+	if db != nil {
+		marketplaceModule = marketplace.NewModule(db)
+		log.Printf("Marketplace module initialized successfully")
+	}
+
+	// Initialize Workflow module when DB is available
+	var workflowModule *workflow.Module
+	if db != nil {
+		wfConfig := workflow.DefaultConfig()
+		wfConfig.SchedulerType = "memory"
+		wfConfig.EnableDistributed = false
+		var err error
+		workflowModule, err = workflow.NewModule(db, wfConfig, logger)
+		if err != nil {
+			log.Printf("Warning: Failed to initialize workflow module: %v", err)
+			workflowModule = nil
+		} else {
+			log.Printf("Workflow module initialized successfully")
+		}
+	}
+
+	// Initialize Knowledge module when DB is available
+	var knowledgeModule *knowledge.Module
+	if db != nil {
+		knowledgeModule = knowledge.NewModule(db)
+		log.Printf("Knowledge module initialized successfully")
 	}
 
 	// Setup router
@@ -180,25 +243,33 @@ func main() {
 		}
 
 		// Marketplace routes
-		marketplace := v1.Group("/marketplace")
-		{
-			marketplace.GET("/resources", authHandler.ListResources)
-			marketplace.GET("/resources/:id", authHandler.GetResource)
-			marketplace.POST("/resources", jwt.Middleware(jwtValidator), authHandler.CreateResource)
-			marketplace.PUT("/resources/:id", jwt.Middleware(jwtValidator), authHandler.UpdateResource)
-			marketplace.DELETE("/resources/:id", jwt.Middleware(jwtValidator), authHandler.DeleteResource)
-			marketplace.POST("/resources/:id/purchase", jwt.Middleware(jwtValidator), authHandler.PurchaseResource)
+		if marketplaceModule != nil {
+			marketplaceModule.RegisterRoutes(v1)
+		} else {
+			marketplace := v1.Group("/marketplace")
+			{
+				marketplace.GET("/resources", authHandler.ListResources)
+				marketplace.GET("/resources/:id", authHandler.GetResource)
+				marketplace.POST("/resources", jwt.Middleware(jwtValidator), authHandler.CreateResource)
+				marketplace.PUT("/resources/:id", jwt.Middleware(jwtValidator), authHandler.UpdateResource)
+				marketplace.DELETE("/resources/:id", jwt.Middleware(jwtValidator), authHandler.DeleteResource)
+				marketplace.POST("/resources/:id/purchase", jwt.Middleware(jwtValidator), authHandler.PurchaseResource)
+			}
 		}
 
 		// Workflow routes
-		workflows := v1.Group("/workflows")
-		{
-			workflows.GET("", jwt.Middleware(jwtValidator), authHandler.ListWorkflows)
-			workflows.GET("/:id", jwt.Middleware(jwtValidator), authHandler.GetWorkflow)
-			workflows.POST("", jwt.Middleware(jwtValidator), authHandler.CreateWorkflow)
-			workflows.PUT("/:id", jwt.Middleware(jwtValidator), authHandler.UpdateWorkflow)
-			workflows.DELETE("/:id", jwt.Middleware(jwtValidator), authHandler.DeleteWorkflow)
-			workflows.POST("/:id/execute", jwt.Middleware(jwtValidator), authHandler.ExecuteWorkflow)
+		if workflowModule != nil {
+			workflowModule.RegisterRoutes(v1)
+		} else {
+			workflows := v1.Group("/workflows")
+			{
+				workflows.GET("", jwt.Middleware(jwtValidator), authHandler.ListWorkflows)
+				workflows.GET("/:id", jwt.Middleware(jwtValidator), authHandler.GetWorkflow)
+				workflows.POST("", jwt.Middleware(jwtValidator), authHandler.CreateWorkflow)
+				workflows.PUT("/:id", jwt.Middleware(jwtValidator), authHandler.UpdateWorkflow)
+				workflows.DELETE("/:id", jwt.Middleware(jwtValidator), authHandler.DeleteWorkflow)
+				workflows.POST("/:id/execute", jwt.Middleware(jwtValidator), authHandler.ExecuteWorkflow)
+			}
 		}
 
 		// AI Model routes
@@ -271,12 +342,21 @@ func main() {
 		}
 
 		// RAG routes
-		rag := v1.Group("/rag")
-		{
-			rag.GET("", authHandler.ListRAGs)
-			rag.GET("/:id", authHandler.GetRAG)
-			rag.POST("", jwt.Middleware(jwtValidator), authHandler.CreateRAG)
-			rag.POST("/:id/query", jwt.Middleware(jwtValidator), authHandler.QueryRAG)
+		if ragHandler != nil {
+			ragHandler.RegisterRoutes(v1)
+		} else {
+			rag := v1.Group("/rag")
+			{
+				rag.GET("", authHandler.ListRAGs)
+				rag.GET("/:id", authHandler.GetRAG)
+				rag.POST("", jwt.Middleware(jwtValidator), authHandler.CreateRAG)
+				rag.POST("/:id/query", jwt.Middleware(jwtValidator), authHandler.QueryRAG)
+			}
+		}
+
+		// Knowledge base routes (knowledge-bases, documents, search)
+		if knowledgeModule != nil {
+			knowledgeModule.RegisterRoutes(v1)
 		}
 
 		// VPhone routes
@@ -350,12 +430,6 @@ func main() {
 		// AI Gateway routes (BIFROST integration)
 		ai := v1.Group("/ai")
 		{
-			// Initialize gateway module
-			bifrostURL := getEnv("BIFROST_URL", "http://gaas-bifrost-gateway.gaas-platform.svc.cluster.local:8080")
-			gwConfig := gateway.DefaultModuleConfig()
-			gwConfig.BifrostURL = bifrostURL
-			gwModule := gateway.NewModule(db, nil, gwConfig)
-
 			// Health check (public)
 			ai.GET("/health", gwModule.HealthHandler())
 
@@ -417,30 +491,25 @@ func main() {
 	// OpenAI & Anthropic compatible API routes (for api.aizcspace.com)
 	// These routes provide both OpenAI and Anthropic API compatibility
 	{
-		bifrostURL := getEnv("BIFROST_URL", "http://gaas-bifrost-gateway.gaas-platform.svc.cluster.local:8080")
-		apiConfig := gateway.DefaultModuleConfig()
-		apiConfig.BifrostURL = bifrostURL
-		apiModule := gateway.NewModule(db, nil, apiConfig)
-
-		// Shared v1 routes for both OpenAI and Anthropic
+		// Shared v1 routes for both OpenAI and Anthropic (reuse gwModule)
 		apiV1 := router.Group("/v1")
 		{
 			// OpenAI-compatible endpoints
 			// Models list (public)
-			apiV1.GET("/models", apiModule.ListModelsHandler())
+			apiV1.GET("/models", gwModule.ListModelsHandler())
 
 			// Chat completions (requires API Key)
-			apiV1.POST("/chat/completions", apiModule.APIKeyMiddleware(), apiModule.RateLimitMiddleware(), apiModule.ChatCompletionsHandler())
+			apiV1.POST("/chat/completions", gwModule.APIKeyMiddleware(), gwModule.RateLimitMiddleware(), gwModule.ChatCompletionsHandler())
 
 			// Embeddings (requires API Key)
-			apiV1.POST("/embeddings", apiModule.APIKeyMiddleware(), apiModule.RateLimitMiddleware(), apiModule.EmbeddingsHandler())
+			apiV1.POST("/embeddings", gwModule.APIKeyMiddleware(), gwModule.RateLimitMiddleware(), gwModule.EmbeddingsHandler())
 
 			// Anthropic-compatible endpoints
 			// Messages API (requires API Key)
-			apiV1.POST("/messages", apiModule.APIKeyMiddleware(), apiModule.RateLimitMiddleware(), apiModule.AnthropicMessagesHandler())
+			apiV1.POST("/messages", gwModule.APIKeyMiddleware(), gwModule.RateLimitMiddleware(), gwModule.AnthropicMessagesHandler())
 
 			// Complete API legacy (requires API Key)
-			apiV1.POST("/complete", apiModule.APIKeyMiddleware(), apiModule.RateLimitMiddleware(), apiModule.AnthropicCompleteHandler())
+			apiV1.POST("/complete", gwModule.APIKeyMiddleware(), gwModule.RateLimitMiddleware(), gwModule.AnthropicCompleteHandler())
 		}
 	}
 
