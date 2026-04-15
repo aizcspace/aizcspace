@@ -15,19 +15,28 @@ import (
 	"gorm.io/gorm"
 
 	"gaas-platform/backend/internal/admin"
+	"gaas-platform/backend/internal/agent/evolution"
 	"gaas-platform/backend/internal/auth"
+	"gaas-platform/backend/internal/dex"
+	"gaas-platform/backend/internal/financial"
+	"gaas-platform/backend/internal/forum"
 	"gaas-platform/backend/internal/gateway"
 	"gaas-platform/backend/internal/auth/jwt"
 	"gaas-platform/backend/internal/auth/keycloak"
 	"gaas-platform/backend/internal/hub"
 	"gaas-platform/backend/internal/knowledge"
 	"gaas-platform/backend/internal/marketplace"
+	"gaas-platform/backend/internal/marketing"
 	minerv2 "gaas-platform/backend/internal/miner/v2"
+	"gaas-platform/backend/internal/openclaw"
+	"gaas-platform/backend/internal/projects"
 	ragapi "gaas-platform/backend/internal/rag/api"
 	raggeneration "gaas-platform/backend/internal/rag/generation"
 	ragrepository "gaas-platform/backend/internal/rag/repository"
 	ragservice "gaas-platform/backend/internal/rag/service"
+	"gaas-platform/backend/internal/token"
 	userrepo "gaas-platform/backend/internal/user/repository"
+	"gaas-platform/backend/internal/video"
 	"gaas-platform/backend/internal/vphone"
 	"gaas-platform/backend/internal/workflow"
 	walletchain "gaas-platform/backend/internal/wallet/chain"
@@ -195,6 +204,90 @@ func main() {
 		log.Printf("VPhone module initialized successfully")
 	}
 
+	// Initialize Token module when DB is available
+	var tokenModule *token.Module
+	if db != nil {
+		tokenModule = token.NewModule(db)
+		log.Printf("Token module initialized successfully")
+	}
+
+	// Initialize DEX module when DB is available
+	var dexModule *dex.Module
+	if db != nil {
+		dexModule = dex.NewModule(db, logger)
+		defer dexModule.Stop()
+		log.Printf("DEX module initialized successfully")
+	}
+
+	// Initialize Projects module when DB is available
+	var projectsModule *projects.Module
+	if db != nil {
+		projectsModule = projects.NewModule(db)
+		log.Printf("Projects module initialized successfully")
+	}
+
+	// Initialize Video module when DB is available
+	var videoModule *video.Module
+	if db != nil {
+		videoCfg := &video.Config{DB: db}
+		var err error
+		videoModule, err = video.NewModule(videoCfg)
+		if err != nil {
+			log.Printf("Warning: Failed to initialize video module: %v", err)
+			videoModule = nil
+		} else {
+			log.Printf("Video module initialized successfully")
+		}
+	}
+
+	// Initialize Agent Evolution module when DB is available
+	var evolutionModule *evolution.Module
+	if db != nil {
+		var err error
+		evolutionModule, err = evolution.NewModule(db, bifrostURL, logger)
+		if err != nil {
+			log.Printf("Warning: Failed to initialize agent evolution module: %v", err)
+			evolutionModule = nil
+		} else {
+			log.Printf("Agent evolution module initialized successfully")
+		}
+	}
+
+	// Initialize Financial module when DB is available
+	var financialModule *financial.Module
+	if db != nil {
+		financialModule = financial.NewModule(db)
+		log.Printf("Financial module initialized successfully")
+	}
+
+	// Initialize Marketing module when DB is available
+	var marketingModule *marketing.Module
+	if db != nil {
+		marketingModule = marketing.NewModule(db, logger)
+		log.Printf("Marketing module initialized successfully")
+	}
+
+	// Initialize Forum module when DB is available
+	var forumModule *forum.Module
+	if db != nil {
+		forumModule = forum.NewModule(db)
+		log.Printf("Forum module initialized successfully")
+	}
+
+	// Initialize OpenClaw module when DB is available
+	var openclawModule *openclaw.Module
+	if db != nil {
+		var err error
+		openclawModule, err = openclaw.NewModule(db, logger)
+		if err != nil {
+			log.Printf("Warning: Failed to initialize openclaw module: %v", err)
+			openclawModule = nil
+		} else {
+			defer openclawModule.Close()
+			log.Printf("OpenClaw module initialized successfully")
+		}
+	}
+
 	// Setup router
 	router := gin.Default()
 
@@ -270,13 +363,17 @@ func main() {
 		}
 
 		// DEX routes
-		dex := v1.Group("/dex")
-		{
-			dex.GET("/pairs", authHandler.ListPairs)
-			dex.GET("/pairs/:id", authHandler.GetPair)
-			dex.POST("/swap", jwt.Middleware(jwtValidator), authHandler.Swap)
-			dex.POST("/liquidity/add", jwt.Middleware(jwtValidator), authHandler.AddLiquidity)
-			dex.POST("/liquidity/remove", jwt.Middleware(jwtValidator), authHandler.RemoveLiquidity)
+		if dexModule != nil {
+			dexModule.RegisterRoutes(v1)
+		} else {
+			dex := v1.Group("/dex")
+			{
+				dex.GET("/pairs", authHandler.ListPairs)
+				dex.GET("/pairs/:id", authHandler.GetPair)
+				dex.POST("/swap", jwt.Middleware(jwtValidator), authHandler.Swap)
+				dex.POST("/liquidity/add", jwt.Middleware(jwtValidator), authHandler.AddLiquidity)
+				dex.POST("/liquidity/remove", jwt.Middleware(jwtValidator), authHandler.RemoveLiquidity)
+			}
 		}
 
 		// Marketplace routes
@@ -344,16 +441,20 @@ func main() {
 		}
 
 		// Token routes
-		tokens := v1.Group("/tokens")
-		{
-			tokens.GET("", authHandler.ListTokens)
-			tokens.GET("/:id", authHandler.GetToken)
-			tokens.POST("", jwt.Middleware(jwtValidator), authHandler.CreateToken)
-			tokens.POST("/:id/mint", jwt.Middleware(jwtValidator), authHandler.MintToken)
-			tokens.POST("/:id/transfer", jwt.Middleware(jwtValidator), authHandler.TransferToken)
+		if tokenModule != nil {
+			tokenModule.RegisterRoutes(v1)
+		} else {
+			tokens := v1.Group("/tokens")
+			{
+				tokens.GET("", authHandler.ListTokens)
+				tokens.GET("/:id", authHandler.GetToken)
+				tokens.POST("", jwt.Middleware(jwtValidator), authHandler.CreateToken)
+				tokens.POST("/:id/mint", jwt.Middleware(jwtValidator), authHandler.MintToken)
+				tokens.POST("/:id/transfer", jwt.Middleware(jwtValidator), authHandler.TransferToken)
+			}
 		}
 
-		// OpenClaw routes
+		// OpenClaw routes (pods stub - real module doesn't provide these yet)
 		openclaw := v1.Group("/openclaw")
 		{
 			openclaw.GET("/pods", jwt.Middleware(jwtValidator), authHandler.ListPods)
@@ -362,24 +463,32 @@ func main() {
 			openclaw.DELETE("/pods/:id", jwt.Middleware(jwtValidator), authHandler.DeletePod)
 		}
 
-		// Plugin routes
-		plugins := v1.Group("/plugins")
-		{
-			plugins.GET("", authHandler.ListPlugins)
-			plugins.GET("/:id", authHandler.GetPlugin)
-			plugins.POST("", jwt.Middleware(jwtValidator), authHandler.CreatePlugin)
-			plugins.PUT("/:id", jwt.Middleware(jwtValidator), authHandler.UpdatePlugin)
-			plugins.DELETE("/:id", jwt.Middleware(jwtValidator), authHandler.DeletePlugin)
+		// Plugin routes (OpenClaw provides real plugin management)
+		if openclawModule != nil {
+			openclawModule.RegisterRoutes(v1)
+		} else {
+			plugins := v1.Group("/plugins")
+			{
+				plugins.GET("", authHandler.ListPlugins)
+				plugins.GET("/:id", authHandler.GetPlugin)
+				plugins.POST("", jwt.Middleware(jwtValidator), authHandler.CreatePlugin)
+				plugins.PUT("/:id", jwt.Middleware(jwtValidator), authHandler.UpdatePlugin)
+				plugins.DELETE("/:id", jwt.Middleware(jwtValidator), authHandler.DeletePlugin)
+			}
 		}
 
 		// Project routes
-		projects := v1.Group("/projects")
-		{
-			projects.GET("", jwt.Middleware(jwtValidator), authHandler.ListProjects)
-			projects.GET("/:id", jwt.Middleware(jwtValidator), authHandler.GetProject)
-			projects.POST("", jwt.Middleware(jwtValidator), authHandler.CreateProject)
-			projects.PUT("/:id", jwt.Middleware(jwtValidator), authHandler.UpdateProject)
-			projects.DELETE("/:id", jwt.Middleware(jwtValidator), authHandler.DeleteProject)
+		if projectsModule != nil {
+			projectsModule.RegisterRoutes(v1)
+		} else {
+			projects := v1.Group("/projects")
+			{
+				projects.GET("", jwt.Middleware(jwtValidator), authHandler.ListProjects)
+				projects.GET("/:id", jwt.Middleware(jwtValidator), authHandler.GetProject)
+				projects.POST("", jwt.Middleware(jwtValidator), authHandler.CreateProject)
+				projects.PUT("/:id", jwt.Middleware(jwtValidator), authHandler.UpdateProject)
+				projects.DELETE("/:id", jwt.Middleware(jwtValidator), authHandler.DeleteProject)
+			}
 		}
 
 		// RAG routes
@@ -430,7 +539,12 @@ func main() {
 			}
 		}
 
-		// Agent Evolution routes
+		// Agent Evolution routes (real module at /agents/:agent_id/evolution)
+		if evolutionModule != nil {
+			evolutionModule.RegisterRoutes(v1)
+		}
+
+		// Agent Evolution stub fallback (legacy /agent/evolution paths)
 		agent := v1.Group("/agent")
 		{
 			agent.GET("/evolution/status", jwt.Middleware(jwtValidator), authHandler.GetEvolutionStatus)
@@ -439,34 +553,50 @@ func main() {
 		}
 
 		// Video routes
-		video := v1.Group("/video")
-		{
-			video.POST("/generate", jwt.Middleware(jwtValidator), authHandler.GenerateVideo)
-			video.GET("/tasks/:id", jwt.Middleware(jwtValidator), authHandler.GetVideoTask)
+		if videoModule != nil {
+			videoModule.RegisterRoutes(v1)
+		} else {
+			video := v1.Group("/video")
+			{
+				video.POST("/generate", jwt.Middleware(jwtValidator), authHandler.GenerateVideo)
+				video.GET("/tasks/:id", jwt.Middleware(jwtValidator), authHandler.GetVideoTask)
+			}
 		}
 
-		// Community routes
-		community := v1.Group("/community")
-		{
-			community.GET("/posts", authHandler.ListPosts)
-			community.GET("/posts/:id", authHandler.GetPost)
-			community.POST("/posts", jwt.Middleware(jwtValidator), authHandler.CreatePost)
-			community.PUT("/posts/:id", jwt.Middleware(jwtValidator), authHandler.UpdatePost)
-			community.DELETE("/posts/:id", jwt.Middleware(jwtValidator), authHandler.DeletePost)
+		// Community/Forum routes
+		if forumModule != nil {
+			forumModule.RegisterRoutes(v1.Group("/community"))
+		} else {
+			community := v1.Group("/community")
+			{
+				community.GET("/posts", authHandler.ListPosts)
+				community.GET("/posts/:id", authHandler.GetPost)
+				community.POST("/posts", jwt.Middleware(jwtValidator), authHandler.CreatePost)
+				community.PUT("/posts/:id", jwt.Middleware(jwtValidator), authHandler.UpdatePost)
+				community.DELETE("/posts/:id", jwt.Middleware(jwtValidator), authHandler.DeletePost)
+			}
 		}
 
 		// Marketing routes
-		marketing := v1.Group("/marketing")
-		{
-			marketing.GET("/campaigns", jwt.Middleware(jwtValidator), authHandler.ListCampaigns)
-			marketing.POST("/campaigns", jwt.Middleware(jwtValidator), authHandler.CreateCampaign)
+		if marketingModule != nil {
+			marketingModule.RegisterRoutes(v1)
+		} else {
+			marketing := v1.Group("/marketing")
+			{
+				marketing.GET("/campaigns", jwt.Middleware(jwtValidator), authHandler.ListCampaigns)
+				marketing.POST("/campaigns", jwt.Middleware(jwtValidator), authHandler.CreateCampaign)
+			}
 		}
 
 		// Financial routes
-		financial := v1.Group("/financial")
-		{
-			financial.GET("/portfolios", jwt.Middleware(jwtValidator), authHandler.ListPortfolios)
-			financial.POST("/orders", jwt.Middleware(jwtValidator), authHandler.CreateOrder)
+		if financialModule != nil {
+			financialModule.RegisterRoutes(v1)
+		} else {
+			financial := v1.Group("/financial")
+			{
+				financial.GET("/portfolios", jwt.Middleware(jwtValidator), authHandler.ListPortfolios)
+				financial.POST("/orders", jwt.Middleware(jwtValidator), authHandler.CreateOrder)
+			}
 		}
 
 		// E-commerce routes
@@ -575,6 +705,33 @@ func main() {
 			log.Printf("Warning: Failed to start vphone module: %v", err)
 		} else {
 			log.Printf("VPhone module started successfully")
+		}
+	}
+	if dexModule != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := dexModule.Start(ctx); err != nil {
+			log.Printf("Warning: Failed to start dex module: %v", err)
+		} else {
+			log.Printf("DEX module started successfully")
+		}
+	}
+	if videoModule != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := videoModule.Start(ctx); err != nil {
+			log.Printf("Warning: Failed to start video module: %v", err)
+		} else {
+			log.Printf("Video module started successfully")
+		}
+	}
+	if marketingModule != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := marketingModule.Start(ctx); err != nil {
+			log.Printf("Warning: Failed to start marketing module: %v", err)
+		} else {
+			log.Printf("Marketing module started successfully")
 		}
 	}
 
