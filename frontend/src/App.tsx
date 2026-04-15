@@ -102,6 +102,7 @@ import MinerVMsPage from './features/console/miner/pages/MinerVMsPage';
 import MinerProxiesPage from './features/console/miner/pages/MinerProxiesPage';
 import MinerSubscriptionPage from './features/console/miner/pages/MinerSubscriptionPage';
 import MinerGatewayPage from './features/console/miner/pages/MinerGatewayPage';
+import MinerModelMappingPage from './features/console/miner/pages/MinerModelMappingPage';
 import { MinerPageWrapper } from './features/console/miner/components/MinerPageWrapper';
 import FinancialWorkbenchPage from './features/console/financial/FinancialWorkbenchPage';
 import { VideoWorkbenchPage } from './features/console/video/VideoWorkbenchPage';
@@ -405,6 +406,7 @@ function App() {
               <Route path="miner-proxies" element={<MinerProxiesPage />} />
               <Route path="miner-subscription" element={<MinerSubscriptionPage />} />
               <Route path="miner-gateway" element={<MinerGatewayPage />} />
+              <Route path="miner-models" element={<MinerModelMappingPage />} />
               <Route path="miner-settings" element={<MinerPageWrapper><MinerSettingsPage /></MinerPageWrapper>} />
               <Route path="miner-ai-router-providers" element={<MinerPageWrapper><MinerAiRouterProvidersPage /></MinerPageWrapper>} />
               <Route path="miner-ai-router-api-keys" element={<MinerPageWrapper><MinerAiRouterApiKeysPage /></MinerPageWrapper>} />
