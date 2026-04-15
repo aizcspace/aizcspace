@@ -19,13 +19,16 @@ import (
 	"gaas-platform/backend/internal/gateway"
 	"gaas-platform/backend/internal/auth/jwt"
 	"gaas-platform/backend/internal/auth/keycloak"
+	"gaas-platform/backend/internal/hub"
 	"gaas-platform/backend/internal/knowledge"
 	"gaas-platform/backend/internal/marketplace"
+	minerv2 "gaas-platform/backend/internal/miner/v2"
 	ragapi "gaas-platform/backend/internal/rag/api"
 	raggeneration "gaas-platform/backend/internal/rag/generation"
 	ragrepository "gaas-platform/backend/internal/rag/repository"
 	ragservice "gaas-platform/backend/internal/rag/service"
 	userrepo "gaas-platform/backend/internal/user/repository"
+	"gaas-platform/backend/internal/vphone"
 	"gaas-platform/backend/internal/workflow"
 	walletchain "gaas-platform/backend/internal/wallet/chain"
 	walletcrypto "gaas-platform/backend/internal/wallet/crypto"
@@ -156,6 +159,40 @@ func main() {
 	if db != nil {
 		knowledgeModule = knowledge.NewModule(db)
 		log.Printf("Knowledge module initialized successfully")
+	}
+
+	// Initialize Miner v2 module when DB is available
+	var minerV2Module *minerv2.Module
+	if db != nil {
+		minerCfg := &minerv2.Config{
+			DB:            db,
+			Logger:        logger,
+			EncryptionKey: jwtSecret,
+		}
+		var err error
+		minerV2Module, err = minerv2.NewModule(minerCfg)
+		if err != nil {
+			log.Printf("Warning: Failed to initialize miner v2 module: %v", err)
+			minerV2Module = nil
+		} else {
+			defer minerV2Module.Stop()
+			log.Printf("Miner v2 module initialized successfully")
+		}
+	}
+
+	// Initialize Hub module when DB is available
+	var hubModule *hub.Module
+	if db != nil {
+		hubModule = hub.NewModule(db, logger)
+		log.Printf("Hub module initialized successfully")
+	}
+
+	// Initialize VPhone module when DB is available
+	var vphoneModule *vphone.Module
+	if db != nil {
+		vphoneModule = vphone.NewModule(db, logger)
+		defer vphoneModule.Stop()
+		log.Printf("VPhone module initialized successfully")
 	}
 
 	// Setup router
@@ -293,13 +330,17 @@ func main() {
 		}
 
 		// Miner routes
-		miners := v1.Group("/miners")
-		{
-			miners.GET("", authHandler.ListMiners)
-			miners.GET("/:id", authHandler.GetMiner)
-			miners.POST("", jwt.Middleware(jwtValidator), authHandler.RegisterMiner)
-			miners.PUT("/:id", jwt.Middleware(jwtValidator), authHandler.UpdateMiner)
-			miners.DELETE("/:id", jwt.Middleware(jwtValidator), authHandler.UnregisterMiner)
+		if minerV2Module != nil {
+			minerV2Module.RegisterRoutes(v1)
+		} else {
+			miners := v1.Group("/miners")
+			{
+				miners.GET("", authHandler.ListMiners)
+				miners.GET("/:id", authHandler.GetMiner)
+				miners.POST("", jwt.Middleware(jwtValidator), authHandler.RegisterMiner)
+				miners.PUT("/:id", jwt.Middleware(jwtValidator), authHandler.UpdateMiner)
+				miners.DELETE("/:id", jwt.Middleware(jwtValidator), authHandler.UnregisterMiner)
+			}
 		}
 
 		// Token routes
@@ -360,25 +401,33 @@ func main() {
 		}
 
 		// VPhone routes
-		vphone := v1.Group("/vphone")
-		{
-			vphone.GET("", jwt.Middleware(jwtValidator), authHandler.ListVPhones)
-			vphone.GET("/:id", jwt.Middleware(jwtValidator), authHandler.GetVPhone)
-			vphone.POST("", jwt.Middleware(jwtValidator), authHandler.CreateVPhone)
-			vphone.POST("/:id/control", jwt.Middleware(jwtValidator), authHandler.ControlVPhone)
+		if vphoneModule != nil {
+			vphoneModule.RegisterRoutes(v1)
+		} else {
+			vphone := v1.Group("/vphone")
+			{
+				vphone.GET("", jwt.Middleware(jwtValidator), authHandler.ListVPhones)
+				vphone.GET("/:id", jwt.Middleware(jwtValidator), authHandler.GetVPhone)
+				vphone.POST("", jwt.Middleware(jwtValidator), authHandler.CreateVPhone)
+				vphone.POST("/:id/control", jwt.Middleware(jwtValidator), authHandler.ControlVPhone)
+			}
 		}
 
 		// Hub routes
-		hub := v1.Group("/hub")
-		{
-			hub.GET("/skills", authHandler.ListSkills)
-			hub.GET("/skills/:id", authHandler.GetSkill)
-			hub.POST("/skills", jwt.Middleware(jwtValidator), authHandler.CreateSkill)
-			hub.PUT("/skills/:id", jwt.Middleware(jwtValidator), authHandler.UpdateSkill)
-			hub.DELETE("/skills/:id", jwt.Middleware(jwtValidator), authHandler.DeleteSkill)
-			hub.GET("/mcp", authHandler.ListMCPs)
-			hub.GET("/workflows", authHandler.ListHubWorkflows)
-			hub.POST("/workflows", jwt.Middleware(jwtValidator), authHandler.CreateHubWorkflow)
+		if hubModule != nil {
+			hubModule.RegisterRoutes(v1)
+		} else {
+			hub := v1.Group("/hub")
+			{
+				hub.GET("/skills", authHandler.ListSkills)
+				hub.GET("/skills/:id", authHandler.GetSkill)
+				hub.POST("/skills", jwt.Middleware(jwtValidator), authHandler.CreateSkill)
+				hub.PUT("/skills/:id", jwt.Middleware(jwtValidator), authHandler.UpdateSkill)
+				hub.DELETE("/skills/:id", jwt.Middleware(jwtValidator), authHandler.DeleteSkill)
+				hub.GET("/mcp", authHandler.ListMCPs)
+				hub.GET("/workflows", authHandler.ListHubWorkflows)
+				hub.POST("/workflows", jwt.Middleware(jwtValidator), authHandler.CreateHubWorkflow)
+			}
 		}
 
 		// Agent Evolution routes
@@ -510,6 +559,22 @@ func main() {
 
 			// Complete API legacy (requires API Key)
 			apiV1.POST("/complete", gwModule.APIKeyMiddleware(), gwModule.RateLimitMiddleware(), gwModule.AnthropicCompleteHandler())
+		}
+	}
+
+	// Start background services for modules that need them
+	if minerV2Module != nil {
+		if err := minerV2Module.Start(); err != nil {
+			log.Printf("Warning: Failed to start miner v2 module: %v", err)
+		} else {
+			log.Printf("Miner v2 module started successfully")
+		}
+	}
+	if vphoneModule != nil {
+		if err := vphoneModule.Start(); err != nil {
+			log.Printf("Warning: Failed to start vphone module: %v", err)
+		} else {
+			log.Printf("VPhone module started successfully")
 		}
 	}
 
