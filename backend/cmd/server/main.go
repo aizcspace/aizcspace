@@ -18,6 +18,8 @@ import (
 	"gaas-platform/backend/internal/agent/evolution"
 	"gaas-platform/backend/internal/auth"
 	"gaas-platform/backend/internal/dex"
+	"gaas-platform/backend/internal/ecommerce"
+	ecomservice "gaas-platform/backend/internal/ecommerce/service"
 	"gaas-platform/backend/internal/financial"
 	"gaas-platform/backend/internal/forum"
 	"gaas-platform/backend/internal/gateway"
@@ -35,6 +37,8 @@ import (
 	ragrepository "gaas-platform/backend/internal/rag/repository"
 	ragservice "gaas-platform/backend/internal/rag/service"
 	"gaas-platform/backend/internal/token"
+	tokenrepo "gaas-platform/backend/internal/token/repository"
+	tokenservice "gaas-platform/backend/internal/token/service"
 	userrepo "gaas-platform/backend/internal/user/repository"
 	"gaas-platform/backend/internal/video"
 	"gaas-platform/backend/internal/vphone"
@@ -206,8 +210,12 @@ func main() {
 
 	// Initialize Token module when DB is available
 	var tokenModule *token.Module
+	var tokenSvc tokenservice.TokenService
 	if db != nil {
 		tokenModule = token.NewModule(db)
+		// Also create a token service instance for ecommerce adapter
+		tokenRepo := tokenrepo.NewGormTokenRepository(db)
+		tokenSvc = tokenservice.NewTokenService(tokenRepo, nil)
 		log.Printf("Token module initialized successfully")
 	}
 
@@ -272,6 +280,13 @@ func main() {
 	if db != nil {
 		forumModule = forum.NewModule(db)
 		log.Printf("Forum module initialized successfully")
+	}
+
+	// Initialize E-commerce module when DB and token service are available
+	var ecommerceModule *ecommerce.Module
+	if db != nil && tokenSvc != nil {
+		ecommerceModule = ecommerce.NewModule(db, ecomservice.NewTokenServiceAdapter(tokenSvc))
+		log.Printf("E-commerce module initialized successfully")
 	}
 
 	// Initialize OpenClaw module when DB is available
@@ -600,10 +615,14 @@ func main() {
 		}
 
 		// E-commerce routes
-		ecommerce := v1.Group("/ecommerce")
-		{
-			ecommerce.GET("/products", authHandler.ListProducts)
-			ecommerce.POST("/orders", jwt.Middleware(jwtValidator), authHandler.CreateEcommerceOrder)
+		if ecommerceModule != nil {
+			ecommerceModule.RegisterRoutes(v1)
+		} else {
+			ecommerce := v1.Group("/ecommerce")
+			{
+				ecommerce.GET("/products", authHandler.ListProducts)
+				ecommerce.POST("/orders", jwt.Middleware(jwtValidator), authHandler.CreateEcommerceOrder)
+			}
 		}
 
 		// AI Gateway routes (BIFROST integration)
