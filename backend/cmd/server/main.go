@@ -16,33 +16,45 @@ import (
 
 	"gaas-platform/backend/internal/admin"
 	"gaas-platform/backend/internal/agent/evolution"
+	"gaas-platform/backend/internal/aizc"
 	"gaas-platform/backend/internal/auth"
+	"gaas-platform/backend/internal/billing"
 	"gaas-platform/backend/internal/dex"
 	"gaas-platform/backend/internal/ecommerce"
 	ecomservice "gaas-platform/backend/internal/ecommerce/service"
+	"gaas-platform/backend/internal/federated"
 	"gaas-platform/backend/internal/financial"
+	"gaas-platform/backend/internal/flowengine"
 	"gaas-platform/backend/internal/forum"
 	"gaas-platform/backend/internal/gateway"
+	"gaas-platform/backend/internal/harvester"
 	"gaas-platform/backend/internal/auth/jwt"
 	"gaas-platform/backend/internal/auth/keycloak"
 	"gaas-platform/backend/internal/hub"
+	"gaas-platform/backend/internal/investment"
 	"gaas-platform/backend/internal/knowledge"
+	"gaas-platform/backend/internal/launchpad"
 	"gaas-platform/backend/internal/marketplace"
 	"gaas-platform/backend/internal/marketing"
+	"gaas-platform/backend/internal/modelmarket"
 	minerv2 "gaas-platform/backend/internal/miner/v2"
+	"gaas-platform/backend/internal/notifications"
 	"gaas-platform/backend/internal/openclaw"
 	"gaas-platform/backend/internal/projects"
 	ragapi "gaas-platform/backend/internal/rag/api"
 	raggeneration "gaas-platform/backend/internal/rag/generation"
 	ragrepository "gaas-platform/backend/internal/rag/repository"
 	ragservice "gaas-platform/backend/internal/rag/service"
+	"gaas-platform/backend/internal/talent"
 	"gaas-platform/backend/internal/token"
 	tokenrepo "gaas-platform/backend/internal/token/repository"
 	tokenservice "gaas-platform/backend/internal/token/service"
 	userrepo "gaas-platform/backend/internal/user/repository"
 	"gaas-platform/backend/internal/video"
 	"gaas-platform/backend/internal/vphone"
+	"gaas-platform/backend/internal/wallet"
 	"gaas-platform/backend/internal/workflow"
+	"gaas-platform/backend/internal/workspace"
 	walletchain "gaas-platform/backend/internal/wallet/chain"
 	walletcrypto "gaas-platform/backend/internal/wallet/crypto"
 	walletrepo "gaas-platform/backend/internal/wallet/repository"
@@ -303,6 +315,139 @@ func main() {
 		}
 	}
 
+	// Initialize Billing module when DB is available
+	var billingModule *billing.Module
+	if db != nil {
+		billingModule = billing.NewModule(db)
+		log.Printf("Billing module initialized successfully")
+	}
+
+	// Initialize Wallet module when DB is available
+	var walletModule *wallet.Module
+	if db != nil {
+		walletCfg := &wallet.Config{
+			PlatformFeePercent: 10,
+			AptosNodeURL:       getEnv("APTOS_NODE_URL", "https://fullnode.mainnet.aptoslabs.com/v1"),
+			MasterKey:          jwtSecret,
+		}
+		var err error
+		walletModule, err = wallet.NewModule(db, walletCfg)
+		if err != nil {
+			log.Printf("Warning: Failed to initialize wallet module: %v", err)
+			walletModule = nil
+		} else {
+			log.Printf("Wallet module initialized successfully")
+		}
+	}
+
+	// Initialize Notifications module when DB is available
+	var notificationsModule *notifications.Module
+	if db != nil {
+		notificationsModule = notifications.NewModule(db)
+		log.Printf("Notifications module initialized successfully")
+	}
+
+	// Initialize ModelMarket module when DB is available
+	var modelmarketModule *modelmarket.Module
+	if db != nil {
+		modelmarketModule = modelmarket.NewModule(db, logger)
+		log.Printf("ModelMarket module initialized successfully")
+	}
+
+	// Initialize Talent module when DB is available
+	var talentModule *talent.Module
+	if db != nil {
+		talentModule = talent.NewModule(db)
+		log.Printf("Talent module initialized successfully")
+	}
+
+	// Initialize Investment module when DB is available
+	var investmentModule *investment.Module
+	if db != nil {
+		investmentModule = investment.NewModule(db)
+		log.Printf("Investment module initialized successfully")
+	}
+
+	// Initialize Workspace module when DB is available
+	var workspaceModule *workspace.Module
+	if db != nil {
+		workspaceModule = workspace.NewModule(db)
+		log.Printf("Workspace module initialized successfully")
+	}
+
+	// Initialize AIZC module when DB is available
+	var aizcModule *aizc.Module
+	if db != nil {
+		var err error
+		aizcModule, err = aizc.NewModule(db, nil)
+		if err != nil {
+			log.Printf("Warning: Failed to initialize aizc module: %v", err)
+			aizcModule = nil
+		} else {
+			defer aizcModule.Stop()
+			log.Printf("AIZC module initialized successfully")
+		}
+	}
+
+	// Initialize Harvester module when DB is available
+	var harvesterModule *harvester.Module
+	if db != nil {
+		harvesterCfg := &harvester.Config{
+			DB:     db,
+			Logger: logger,
+		}
+		var err error
+		 harvesterModule, err = harvester.NewModule(harvesterCfg)
+		if err != nil {
+			log.Printf("Warning: Failed to initialize harvester module: %v", err)
+			harvesterModule = nil
+		} else {
+			defer harvesterModule.Close()
+			log.Printf("Harvester module initialized successfully")
+		}
+	}
+
+	// Initialize Federated module when DB is available
+	var federatedModule *federated.Module
+	if db != nil {
+		federatedCfg := &federated.ModuleConfig{
+			DB:            db,
+			Logger:        logger,
+			EncryptionKey: jwtSecret,
+		}
+		var err error
+		federatedModule, err = federated.NewModule(federatedCfg)
+		if err != nil {
+			log.Printf("Warning: Failed to initialize federated module: %v", err)
+			federatedModule = nil
+		} else {
+			defer federatedModule.Stop()
+			log.Printf("Federated module initialized successfully")
+		}
+	}
+
+	// Initialize Launchpad module when DB is available
+	var launchpadModule *launchpad.Module
+	if db != nil {
+		launchpadModule = launchpad.NewModule(db)
+		log.Printf("Launchpad module initialized successfully")
+	}
+
+	// Initialize FlowEngine module
+	var flowengineModule *flowengine.Module
+	{
+		flowCfg := flowengine.DefaultConfig()
+		var err error
+		flowengineModule, err = flowengine.NewModule(flowCfg)
+		if err != nil {
+			log.Printf("Warning: Failed to initialize flowengine module: %v", err)
+			flowengineModule = nil
+		} else {
+			defer flowengineModule.Stop()
+			log.Printf("FlowEngine module initialized successfully")
+		}
+	}
+
 	// Setup router
 	router := gin.Default()
 
@@ -372,9 +517,13 @@ func main() {
 		// Billing routes
 		billing := v1.Group("/billing")
 		{
-			billing.GET("/transactions", jwt.Middleware(jwtValidator), authHandler.ListTransactions)
-			billing.POST("/charge", jwt.Middleware(jwtValidator), authHandler.CreateCharge)
-			billing.GET("/balance", jwt.Middleware(jwtValidator), authHandler.GetBalance)
+			if billingModule != nil {
+				billingModule.RegisterRoutes(billing)
+			} else {
+				billing.GET("/transactions", jwt.Middleware(jwtValidator), authHandler.ListTransactions)
+				billing.POST("/charge", jwt.Middleware(jwtValidator), authHandler.CreateCharge)
+				billing.GET("/balance", jwt.Middleware(jwtValidator), authHandler.GetBalance)
+			}
 		}
 
 		// DEX routes
@@ -422,23 +571,17 @@ func main() {
 		}
 
 		// AI Model routes
-		aiModels := v1.Group("/ai-models")
-		{
-			aiModels.GET("", authHandler.ListAIModels)
-			aiModels.GET("/:id", authHandler.GetAIModel)
-			aiModels.POST("", jwt.Middleware(jwtValidator), authHandler.CreateAIModel)
-			aiModels.PUT("/:id", jwt.Middleware(jwtValidator), authHandler.UpdateAIModel)
-			aiModels.DELETE("/:id", jwt.Middleware(jwtValidator), authHandler.DeleteAIModel)
-		}
-
-		// Knowledge routes
-		knowledge := v1.Group("/knowledge")
-		{
-			knowledge.GET("", jwt.Middleware(jwtValidator), authHandler.ListKnowledge)
-			knowledge.GET("/:id", jwt.Middleware(jwtValidator), authHandler.GetKnowledge)
-			knowledge.POST("", jwt.Middleware(jwtValidator), authHandler.CreateKnowledge)
-			knowledge.POST("/:id/ingest", jwt.Middleware(jwtValidator), authHandler.IngestKnowledge)
-			knowledge.POST("/:id/query", jwt.Middleware(jwtValidator), authHandler.QueryKnowledge)
+		if modelmarketModule != nil {
+			modelmarketModule.RegisterRoutes(v1)
+		} else {
+			aiModels := v1.Group("/ai-models")
+			{
+				aiModels.GET("", authHandler.ListAIModels)
+				aiModels.GET("/:id", authHandler.GetAIModel)
+				aiModels.POST("", jwt.Middleware(jwtValidator), authHandler.CreateAIModel)
+				aiModels.PUT("/:id", jwt.Middleware(jwtValidator), authHandler.UpdateAIModel)
+				aiModels.DELETE("/:id", jwt.Middleware(jwtValidator), authHandler.DeleteAIModel)
+			}
 		}
 
 		// Miner routes
@@ -524,6 +667,56 @@ func main() {
 			knowledgeModule.RegisterRoutes(v1)
 		}
 
+		// Wallet routes
+		if walletModule != nil {
+			walletModule.Handler().RegisterRoutes(v1)
+		}
+
+		// Notifications routes
+		if notificationsModule != nil {
+			notificationsModule.RegisterRoutes(v1)
+		}
+
+		// Talent routes
+		if talentModule != nil {
+			talentModule.RegisterRoutes(v1.Group("/talent"))
+		}
+
+		// Investment routes
+		if investmentModule != nil {
+			investmentModule.RegisterRoutes(v1)
+		}
+
+		// Workspace routes
+		if workspaceModule != nil {
+			workspaceModule.RegisterRoutes(v1)
+		}
+
+		// AIZC routes
+		if aizcModule != nil {
+			aizcModule.RegisterRoutes(v1)
+		}
+
+		// Harvester routes
+		if harvesterModule != nil {
+			harvesterModule.RegisterRoutes(v1.Group("/harvester"))
+		}
+
+		// Federated routes
+		if federatedModule != nil {
+			federatedModule.RegisterRoutes(v1)
+		}
+
+		// Launchpad routes
+		if launchpadModule != nil {
+			launchpadModule.RegisterRoutes(v1)
+		}
+
+		// FlowEngine routes
+		if flowengineModule != nil {
+			flowengineModule.RegisterRoutes(v1.Group("/flowengine"))
+		}
+
 		// VPhone routes
 		if vphoneModule != nil {
 			vphoneModule.RegisterRoutes(v1)
@@ -557,14 +750,6 @@ func main() {
 		// Agent Evolution routes (real module at /agents/:agent_id/evolution)
 		if evolutionModule != nil {
 			evolutionModule.RegisterRoutes(v1)
-		}
-
-		// Agent Evolution stub fallback (legacy /agent/evolution paths)
-		agent := v1.Group("/agent")
-		{
-			agent.GET("/evolution/status", jwt.Middleware(jwtValidator), authHandler.GetEvolutionStatus)
-			agent.POST("/evolution/evolve", jwt.Middleware(jwtValidator), authHandler.TriggerEvolution)
-			agent.GET("/evolution/genes", jwt.Middleware(jwtValidator), authHandler.ListGenes)
 		}
 
 		// Video routes
