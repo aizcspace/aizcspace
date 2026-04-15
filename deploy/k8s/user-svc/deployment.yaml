@@ -102,6 +102,16 @@ spec:
           value: gaas-backend
         - name: KEYCLOAK_CLIENT_SECRET
           value: gaas-backend-secret
+        - name: KEYCLOAK_ADMIN_USERNAME
+          valueFrom:
+            secretKeyRef:
+              key: username
+              name: keycloak-admin-credentials
+        - name: KEYCLOAK_ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: password
+              name: keycloak-admin-credentials
         - name: GOOGLE_OAUTH_CLIENT_ID
           valueFrom:
             secretKeyRef:

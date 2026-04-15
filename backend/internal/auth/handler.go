@@ -466,10 +466,20 @@ func (h *Handler) SetupPassword(c *gin.Context) {
 			return
 		}
 	} else {
-		// Use user's token (extract from Authorization header)
-		adminToken = userToken
-		if len(adminToken) > 7 && adminToken[:7] == "Bearer " {
-			adminToken = adminToken[7:]
+		// Try configured admin credentials first
+		cfgAdminUser, cfgAdminPass := h.keycloakClient.GetAdminCredentials()
+		if cfgAdminUser != "" && cfgAdminPass != "" {
+			adminToken, err = h.keycloakClient.GetAdminToken(cfgAdminUser, cfgAdminPass)
+			if err != nil {
+				slog.Error("failed to get admin token from config", "error", err)
+			}
+		}
+		if adminToken == "" {
+			// Fall back to user's token (extract from Authorization header)
+			adminToken = userToken
+			if len(adminToken) > 7 && adminToken[:7] == "Bearer " {
+				adminToken = adminToken[7:]
+			}
 		}
 	}
 
@@ -604,10 +614,20 @@ func (h *Handler) CheckPasswordSetup(c *gin.Context) {
 			return
 		}
 	} else {
-		// Use user's token
-		adminToken = userToken
-		if len(adminToken) > 7 && adminToken[:7] == "Bearer " {
-			adminToken = adminToken[7:]
+		// Try configured admin credentials first
+		cfgAdminUser, cfgAdminPass := h.keycloakClient.GetAdminCredentials()
+		if cfgAdminUser != "" && cfgAdminPass != "" {
+			adminToken, err = h.keycloakClient.GetAdminToken(cfgAdminUser, cfgAdminPass)
+			if err != nil {
+				slog.Error("failed to get admin token from config", "error", err)
+			}
+		}
+		if adminToken == "" {
+			// Fall back to user's token
+			adminToken = userToken
+			if len(adminToken) > 7 && adminToken[:7] == "Bearer " {
+				adminToken = adminToken[7:]
+			}
 		}
 	}
 

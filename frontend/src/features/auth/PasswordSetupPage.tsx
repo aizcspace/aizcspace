@@ -9,7 +9,7 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { useLanguage } from '../../context/LanguageContext';
-import { apiClient } from '../../services/api-simple';
+import { apiClient, API_CONFIG } from '../../services/api-simple';
 
 interface PasswordSetupData {
   password: string;
@@ -105,7 +105,7 @@ export function PasswordSetupPage() {
     setIsLoading(true);
 
     try {
-      const response = await fetch(`${apiClient['baseUrl']}/api/v1/auth/setup-password`, {
+      const response = await fetch(`${API_CONFIG.BASE_URL}/api/v1/auth/setup-password`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -180,7 +180,7 @@ export function PasswordSetupPage() {
 
     // OAuth 用户可以直接跳过
     const authData = {
-      baseUrl: apiClient['baseUrl'],
+      baseUrl: API_CONFIG.BASE_URL,
       accessToken: state.accessToken,
       refreshToken: state.refreshToken,
       userId: userInfo.id,
