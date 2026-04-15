@@ -159,6 +159,7 @@ import { ForumPage } from './features/console/forum';
 import { MonitoringPage } from './features/console/monitoring';
 import SimpleMonitoringPage from './features/console/monitoring/SimpleMonitoringPage';
 import { AgentEvolutionPage } from './features/console/agent-evolution';
+import { SkillsEditorPage } from './features/console/skills';
 // AI Agents 页面
 import {
   AIAgentsPage,
@@ -439,6 +440,7 @@ function App() {
               <Route path="ai-agents/:id/compile" element={<AgentCompilePage />} />
               <Route path="agent-evolution" element={<AgentEvolutionPage />} />
               <Route path="agent-evolution/:agentId" element={<AgentEvolutionPage />} />
+              <Route path="skills" element={<SkillsEditorPage />} />
             </Route>
             
             {/* 管理员后台路由 */}
