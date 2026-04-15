@@ -169,7 +169,7 @@ func (m *Module) RegisterRoutes(router *gin.RouterGroup) {
 func (m *Module) Start() error {
 	// Start device monitoring
 	if m.DeviceManager != nil {
-		if err := m.DeviceManager.StartMonitoring(nil); err != nil {
+		if err := m.DeviceManager.StartMonitoring(context.Background()); err != nil {
 			return err
 		}
 	}

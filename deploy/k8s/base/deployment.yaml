@@ -20,7 +20,7 @@ spec:
       serviceAccountName: gaas-backend
       containers:
       - name: backend
-        image: https://registry.aizcspace.com/gaas/backend:latest
+        image: registry.aizcspace.com/gaas/backend:v1.2.8-20260415-modules
         ports:
         - containerPort: 8080
           name: http
@@ -42,10 +42,7 @@ spec:
               name: gaas-redis-credentials
               key: url
         - name: NATS_URL
-          valueFrom:
-            configMapKeyRef:
-              name: gaas-config
-              key: nats.url
+          value: "nats://nats:4222"
         resources:
           requests:
             memory: "512Mi"
