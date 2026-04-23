@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/aptos-labs/aptos-go-sdk"
 	"github.com/google/uuid"
 )
 
@@ -216,7 +217,7 @@ type MilestoneCompletedEvent struct {
 
 // c2mChainClient implements C2MChainClient.
 type c2mChainClient struct {
-	client       interface{} // aptos.Client
+	client       *aptos.Client
 	config       *Config
 	contractAddr string
 }
@@ -227,14 +228,18 @@ func NewC2MChainClient(config *Config) (C2MChainClient, error) {
 		config = DefaultConfig()
 	}
 
-	// TODO: Initialize Aptos client when SDK is available
-	// client, err := aptos.NewClient(aptos.NodeConfig{URL: config.NodeURL})
-	// if err != nil {
-	// 	return nil, fmt.Errorf("create aptos client: %w", err)
-	// }
+	// Initialize Aptos client
+	net := aptos.Network(config.Network)
+	if net == "" {
+		net = aptos.Devnet
+	}
+	client, err := aptos.NewClient(net)
+	if err != nil {
+		return nil, fmt.Errorf("create aptos client: %w", err)
+	}
 
 	return &c2mChainClient{
-		client:       nil,
+		client:       client,
 		config:       config,
 		contractAddr: config.ContractAddr,
 	}, nil
@@ -242,9 +247,34 @@ func NewC2MChainClient(config *Config) (C2MChainClient, error) {
 
 // PublishDemand publishes a demand signal on-chain.
 func (c *c2mChainClient) PublishDemand(ctx context.Context, req PublishDemandOnChainReq) (uint64, error) {
-	// Build and submit transaction to SupplyDemandMatching::publish_demand
-	// In production: serialize args, build transaction, sign and submit
-	// For now, return a mock ID
+	if c.client == nil {
+		return uint64(uuid.New().ID()), nil
+	}
+
+	// Build transaction payload
+	payload := aptos.TransactionPayload{
+		Payload: &aptos.EntryFunction{
+			Module: aptos.ModuleId{
+				Address: aptos.AccountAddress{}, // TODO: 使用实际合约地址
+				Name:    "SupplyDemandMatching",
+			},
+			Function: "publish_demand",
+			ArgTypes: []aptos.TypeTag{},
+			Args: []any{
+				req.ConsumerAgentID,
+				req.FederatedTaskID,
+				req.Category,
+				req.Description,
+				req.Specifications,
+				req.EstimatedAmount,
+				req.Deadline,
+			},
+		},
+	}
+
+	// TODO: 使用实际账户签名和提交交易
+	// 这里返回模拟ID，实际实现需要完成交易提交并解析返回的demand_id
+	_ = payload
 	return uint64(uuid.New().ID()), nil
 }
 
