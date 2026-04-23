@@ -8,7 +8,7 @@ import { Button } from '../../../components/ui/button';
 import { Badge } from '../../../components/ui/badge';
 import { useLanguage } from '../../../context/LanguageContext';
 import { fetchModelDetail, fetchAIModels, saveModelPreference, getModelPreference } from './api/modelApi';
-import { ModelDetail, ModelProvider } from './types';
+import { ModelDetail } from './types';
 import { useToast } from '@/hooks/use-toast';
 
 export function ModelDetailPage() {

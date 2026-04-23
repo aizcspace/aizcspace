@@ -4,21 +4,16 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Brain,
   Zap,
-  DollarSign,
   Activity,
   Server,
-  Cloud,
   BarChart3,
-  RefreshCw,
   CheckCircle,
-  Cpu,
   TrendingUp,
   Star,
   Users,
   Award,
   Clock,
   Globe,
-  Shield,
   Sparkles,
   Layers,
   MessageSquare,
@@ -28,17 +23,13 @@ import {
   Video,
   Search,
   Filter,
-  ChevronDown,
-  ArrowUpRight,
   Terminal,
   Database,
-  Gauge,
   Target
 } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { MinerSelector } from '@/features/console/ai-models/components/MinerSelector';
@@ -792,7 +783,7 @@ export function AIModelMarketPage() {
                   <Button
                     key={tab.id}
                     variant={activeTab === tab.id ? 'default' : 'ghost'}
-                    onClick={() => setActiveTab(tab.id as any)}
+                    onClick={() => setActiveTab(tab.id as string)}
                     className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-all ${
                       activeTab === tab.id
                         ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md'
@@ -870,7 +861,7 @@ export function AIModelMarketPage() {
                 <Filter className="w-4 h-4 text-slate-400" />
                 <select
                   value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as any)}
+                  onChange={(e) => setSortBy(e.target.value as string)}
                   className="bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
                   <option value="rating">按评分排序</option>
@@ -1034,7 +1025,7 @@ export function AIModelMarketPage() {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-4">
-                    {filteredModels.slice(0, 8).map((model, idx) => (
+                    {filteredModels.slice(0, 8).map((model) => (
                       <div key={model.id} className="flex items-center gap-4 p-4 bg-slate-50 rounded-xl">
                         <div className={`w-10 h-10 bg-gradient-to-r ${model.color} rounded-lg flex items-center justify-center text-lg`}>
                           {model.icon}
