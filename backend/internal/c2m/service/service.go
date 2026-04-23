@@ -28,6 +28,9 @@ type C2MService interface {
 	GetOrder(ctx context.Context, id uuid.UUID) (*types.C2MOrder, error)
 	ListDemands(ctx context.Context, filter repository.DemandFilter) ([]types.DemandSignal, error)
 	ListCapacities(ctx context.Context, filter repository.CapacityFilter) ([]types.CapacityOffer, error)
+	// Smart matching
+	FindMatches(ctx context.Context, demandID uuid.UUID, topN int) (*FindMatchesResponse, error)
+	AutoMatch(ctx context.Context, demandID uuid.UUID) (*AutoMatchResponse, error)
 }
 
 // MilestoneDef defines a milestone during order creation.

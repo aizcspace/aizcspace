@@ -3,6 +3,7 @@ package api
 import (
 	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -38,6 +39,8 @@ func (h *Handler) RegisterRoutes(rg *gin.RouterGroup) {
 
 		// Matches
 		c2m.POST("/matches", h.proposeMatch)
+		c2m.GET("/demands/:id/matches", h.findMatches)
+		c2m.POST("/demands/:id/auto-match", h.autoMatch)
 		c2m.PUT("/matches/:id/negotiate", h.negotiateMatch)
 		c2m.POST("/matches/:id/confirm", h.confirmMatch)
 
@@ -72,16 +75,25 @@ func (h *Handler) listDemands(c *gin.Context) {
 	var filter repository.DemandFilter
 	filter.Category = c.Query("category")
 	if id := c.Query("consumer_agent_id"); id != "" {
-		// parse omitted for brevity; use standard library strconv
+		if parsed, err := strconv.ParseUint(id, 10, 64); err == nil {
+			filter.ConsumerAgentID = parsed
+		}
 	}
 	if status := c.Query("status"); status != "" {
-		// parse omitted
+		if parsed, err := strconv.ParseUint(status, 10, 8); err == nil {
+			statusUint8 := uint8(parsed)
+			filter.Status = &statusUint8
+		}
 	}
 	if limit := c.Query("limit"); limit != "" {
-		// parse omitted
+		if parsed, err := strconv.Atoi(limit); err == nil {
+			filter.Limit = parsed
+		}
 	}
 	if offset := c.Query("offset"); offset != "" {
-		// parse omitted
+		if parsed, err := strconv.Atoi(offset); err == nil {
+			filter.Offset = parsed
+		}
 	}
 	demands, err := h.svc.ListDemands(c.Request.Context(), filter)
 	if err != nil {
@@ -129,10 +141,23 @@ func (h *Handler) listCapacities(c *gin.Context) {
 	var filter repository.CapacityFilter
 	filter.Category = c.Query("category")
 	if id := c.Query("factory_agent_id"); id != "" {
-		// parse omitted
+		if parsed, err := strconv.ParseUint(id, 10, 64); err == nil {
+			filter.FactoryAgentID = parsed
+		}
 	}
 	if active := c.Query("is_active"); active != "" {
-		// parse omitted
+		filter.IsActive = new(bool)
+		*filter.IsActive = active == "true"
+	}
+	if limit := c.Query("limit"); limit != "" {
+		if parsed, err := strconv.Atoi(limit); err == nil {
+			filter.Limit = parsed
+		}
+	}
+	if offset := c.Query("offset"); offset != "" {
+		if parsed, err := strconv.Atoi(offset); err == nil {
+			filter.Offset = parsed
+		}
 	}
 	capacities, err := h.svc.ListCapacities(c.Request.Context(), filter)
 	if err != nil {
@@ -336,4 +361,45 @@ func (h *Handler) completeOrder(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "order completed"})
+}
+
+// findMatches godoc
+// GET /api/v1/c2m/demands/:id/matches?top_n=5
+func (h *Handler) findMatches(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid id"})
+		return
+	}
+
+	topN := 5
+	if n := c.Query("top_n"); n != "" {
+		if parsed, err := strconv.Atoi(n); err == nil && parsed > 0 {
+			topN = parsed
+		}
+	}
+
+	resp, err := h.svc.FindMatches(c.Request.Context(), id, topN)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, resp)
+}
+
+// autoMatch godoc
+// POST /api/v1/c2m/demands/:id/auto-match
+func (h *Handler) autoMatch(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid id"})
+		return
+	}
+
+	resp, err := h.svc.AutoMatch(c.Request.Context(), id)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, resp)
 }
