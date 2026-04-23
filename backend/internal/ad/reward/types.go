@@ -32,9 +32,10 @@ type RewardSystem interface {
 }
 
 // RewardConfig holds configuration for the reward system.
+// Aligned with AdMatching.move smart contract: 90% user / 10% platform.
 type RewardConfig struct {
-	UserShare         float64       // User reward share (default 70%)
-	PlatformShare     float64       // Platform share (default 30%)
+	UserShare         float64       // User reward share (default 90%, aligned with on-chain contract)
+	PlatformShare     float64       // Platform share (default 10%, aligned with on-chain contract)
 	CPMRate           float64       // Reward per 1000 impressions
 	CPCRate           float64       // Reward per click
 	CPARate           float64       // Reward per conversion
@@ -43,6 +44,20 @@ type RewardConfig struct {
 	InstantReward     bool          // Enable instant reward distribution
 	TokenContract     string        // Token contract address
 	ChainID           int           // Blockchain chain ID
+}
+
+// DefaultRewardConfig returns the default reward configuration matching on-chain 90/10 split.
+func DefaultRewardConfig() *RewardConfig {
+	return &RewardConfig{
+		UserShare:     0.90, // 90% to user AI AGENT wallet
+		PlatformShare: 0.10, // 10% to platform
+		CPMRate:       0.01,
+		CPCRate:       0.05,
+		CPARate:       0.50,
+		MinWithdrawal: 1.0,
+		WithdrawalFee: 0.0,
+		InstantReward: true,
+	}
 }
 
 // ============================================================================

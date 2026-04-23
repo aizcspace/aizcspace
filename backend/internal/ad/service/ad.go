@@ -29,7 +29,10 @@ type AdService interface {
 	HandleBidRequest(ctx context.Context, req *types.BidRequest) (*types.BidResponse, error)
 	HandleWinNotice(ctx context.Context, auctionID string, price float64) error
 
-	// Reward operations
+	// Reward operations - aligned with AdMatching.move 90/10 split
+	ProcessImpression(ctx context.Context, adID, userID string, bidPrice float64) (*RewardDistribution, error)
+	ProcessClick(ctx context.Context, adID, userID string, bidPrice float64) (*RewardDistribution, error)
+	ProcessConversion(ctx context.Context, adID, userID string, bidPrice float64) (*RewardDistribution, error)
 	GetRewardBalance(ctx context.Context, userID string) (float64, error)
 	ListRewards(ctx context.Context, userID string, page, pageSize int) ([]*types.UserReward, int64, error)
 	WithdrawReward(ctx context.Context, userID string, amount float64) error
@@ -39,6 +42,19 @@ type AdService interface {
 	ListCampaigns(ctx context.Context, advertiserID string, page, pageSize int) ([]*types.Campaign, int64, error)
 	CreateAd(ctx context.Context, campaignID string, req *CreateAdRequest) (*types.Ad, error)
 	ListAds(ctx context.Context, status string, page, pageSize int) ([]*types.Ad, int64, error)
+}
+
+// RewardDistribution represents the result of an ad event revenue split.
+// Matches AdMatching.move: 90% to user AI AGENT, 10% to platform.
+type RewardDistribution struct {
+	EventID      string    `json:"event_id"`
+	AdID         string    `json:"ad_id"`
+	UserID       string    `json:"user_id"`
+	EventType    string    `json:"event_type"` // impression, click, conversion
+	GrossRevenue float64   `json:"gross_revenue"`
+	UserReward   float64   `json:"user_reward"`   // 90% of gross
+	PlatformFee  float64   `json:"platform_fee"`  // 10% of gross
+	CreatedAt    time.Time `json:"created_at"`
 }
 
 // CreateCampaignRequest represents create campaign request
