@@ -30,7 +30,7 @@ export function ModelDetailPage() {
   }, [searchParams]);
 
   // 获取模型详情
-  const { data: modelDetail, isLoading, error } = useQuery({
+  const { data: modelDetail, isLoading } = useQuery({
     queryKey: ['model-detail', modelId],
     queryFn: () => fetchModelDetail(modelId!),
     enabled: !!modelId,
@@ -69,7 +69,7 @@ export function ModelDetailPage() {
               source: 'Bifrost',
             },
           },
-          providers: found.miners?.map((m: any) => ({
+          providers: found.miners?.map((m: { id: string; name: string; latency: number; uptime: number; stability: number; maxConcurrency: number }) => ({
             id: m.id,
             type: 'community' as const,
             name: m.name,
@@ -187,6 +187,7 @@ export function ModelDetailPage() {
 
   // 矿工统计数据
   const minerStats = useMemo(() => {
+    if (!model) return { total: 0, official: 0, community: 0, avgLatency: 0, avgAvailability: 0 };
     const providers = model.providers || [];
     const communityProviders = providers.filter(p => p.type === 'community');
     const officialProviders = providers.filter(p => p.type === 'official');
@@ -205,7 +206,7 @@ export function ModelDetailPage() {
         ? (communityProviders.reduce((sum, p) => sum + p.performance.availability, 0) / communityProviders.length).toFixed(1)
         : '0',
     };
-  }, [model.providers]);
+  }, [model?.providers]);
 
   const formatStars = (score: number) => {
     const fullStars = Math.floor(score);
@@ -295,7 +296,7 @@ export function ModelDetailPage() {
               return (
                 <button
                   key={tab.id}
-                  onClick={() => setActiveTab(tab.id as any)}
+                  onClick={() => setActiveTab(tab.id as 'overview' | 'miners' | 'stats')}
                   className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors flex-1 ${
                     activeTab === tab.id
                       ? 'bg-blue-500 text-white'
