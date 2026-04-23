@@ -951,7 +951,10 @@ export function AIModelsListPage() {
                             </TableCell>
                             <TableCell>
                               {(() => {
-                                const official = getOfficialPricing(selectedModelDetail.id);
+                                const [official, setOfficial] = useState<{ input: number; output: number; currency: string } | null>(null);
+                                useEffect(() => {
+                                  getOfficialPricing(selectedModelDetail.id).then(setOfficial);
+                                }, [selectedModelDetail.id]);
                                 if (!official) return '-';
                                 const avgPrice = (official.input + official.output) / 2;
                                 const platformPrice = (avgPrice * miner.discount).toFixed(2);
