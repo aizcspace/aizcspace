@@ -23,6 +23,9 @@ type Ad struct {
 	Status       string    `json:"status"` // active, paused, deleted
 	Targeting    JSONB     `json:"targeting" gorm:"type:jsonb"`
 	Embedding    JSONB     `json:"embedding" gorm:"type:jsonb"`
+	Impressions  int64     `json:"impressions"`
+	Clicks       int64     `json:"clicks"`
+	Conversions  int64     `json:"conversions"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
 }
