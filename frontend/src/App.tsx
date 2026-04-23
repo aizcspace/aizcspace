@@ -459,7 +459,7 @@ function App() {
               <Route path="projects/:id/review" element={<ProjectReviewDetailPage />} />
               <Route path="tenants" element={<AdminTenantsPage />} />
               <Route path="models" element={<AdminModelsPage />} />
-              <Route path="ai-models" element={<SimpleAIModelsPage />} />
+              <Route path="ai-models" element={<AdminAIModelsPage />} />
               <Route path="organization" element={<AdminOrgsPage />} />
               <Route path="talent" element={<AdminTalentPage />} />
               <Route path="community" element={<AdminCommunityPage />} />
