@@ -269,6 +269,31 @@ func (h *Handler) RegisterV2Stubs(router *gin.RouterGroup) {
 
 	// Debug
 	router.GET("/debug", requireAuth, hStubDebug)
+
+	// C2M Management - Real Data
+	c2m := router.Group("/c2m", requireAuth)
+	{
+		c2m.GET("/demands", h.AdminListDemands)
+		c2m.GET("/capacities", h.AdminListCapacities)
+		c2m.GET("/matches", h.AdminListMatches)
+		c2m.GET("/orders", h.AdminListOrders)
+		c2m.GET("/orders/:id", h.AdminGetC2MOrderDetail)
+		c2m.PUT("/demands/:id/audit", h.AdminAuditDemand)
+		c2m.PUT("/orders/:id/arbitrate", h.AdminArbitrateOrder)
+		c2m.GET("/stats", h.AdminGetC2MStats)
+	}
+
+	// Ad Engine Management - Real Data
+	ad := router.Group("/ad", requireAuth)
+	{
+		ad.GET("/ads", h.AdminListAds)
+		ad.GET("/ads/:id", h.AdminGetAdDetail)
+		ad.PUT("/ads/:id/audit", h.AdminAuditAd)
+		ad.PUT("/ads/:id/budget", h.AdminUpdateAdBudget)
+		ad.GET("/rewards", h.AdminListRewards)
+		ad.GET("/stats", h.AdminGetAdStats)
+		ad.GET("/distribution", h.AdminGetRewardDistribution)
+	}
 }
 
 // ===== User extras =====
