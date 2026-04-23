@@ -783,7 +783,7 @@ export function AIModelMarketPage() {
                   <Button
                     key={tab.id}
                     variant={activeTab === tab.id ? 'default' : 'ghost'}
-                    onClick={() => setActiveTab(tab.id as string)}
+                    onClick={() => setActiveTab(tab.id as 'models' | 'comparison' | 'trending')}
                     className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-all ${
                       activeTab === tab.id
                         ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md'
@@ -861,7 +861,7 @@ export function AIModelMarketPage() {
                 <Filter className="w-4 h-4 text-slate-400" />
                 <select
                   value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as string)}
+                  onChange={(e) => setSortBy(e.target.value as 'rating' | 'price' | 'latency' | 'usage')}
                   className="bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
                   <option value="rating">按评分排序</option>

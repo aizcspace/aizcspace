@@ -69,7 +69,7 @@ export function ModelDetailPage() {
               source: 'Bifrost',
             },
           },
-          providers: found.miners?.map((m: { id: string; name: string; latency: number; uptime: number; stability: number; maxConcurrency: number }) => ({
+          providers: found.miners?.map((m) => ({
             id: m.id,
             type: 'community' as const,
             name: m.name,
@@ -81,10 +81,10 @@ export function ModelDetailPage() {
             performance: {
               latency: m.latency,
               availability: m.uptime,
-              successRate: m.stability,
+              successRate: m.stability ?? 95,
             },
             reputation: {
-              score: m.reputation,
+              score: m.reputation ?? 0,
               reviews: 0,
             },
           })) || [],
