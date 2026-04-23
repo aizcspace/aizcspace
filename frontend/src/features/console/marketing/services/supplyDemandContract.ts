@@ -9,20 +9,13 @@
  * - Federated.move
  */
 
-import { Aptos, AptosConfig, Network } from '@aptos-labs/ts-sdk';
+import { aptosClient, AIZC_ADMIN_ADDRESS } from '@/lib/aptos-contracts';
 
 // 合约地址配置
-const CONTRACT_ADDRESS = import.meta.env.VITE_CONTRACT_ADDRESS || '0x1';
+const CONTRACT_ADDRESS = import.meta.env.VITE_SUPPLY_DEMAND_ADDRESS || AIZC_ADMIN_ADDRESS;
 const MODULE_SUPPLY_DEMAND = 'SupplyDemandMatching';
 const MODULE_C2M_ESCROW = 'C2MEscrow';
 const MODULE_AGENT_IDENTITY = 'x402_agent_identity';
-const MODULE_FEDERATED = 'Federated';
-
-// Aptos客户端配置
-const config = new AptosConfig({
-  network: (import.meta.env.VITE_APTOS_NETWORK as Network) || Network.TESTNET,
-});
-export const aptos = new Aptos(config);
 
 // ========== 类型定义 ==========
 
@@ -205,12 +198,23 @@ export enum TokenType {
   AIT = 2,
 }
 
-// ========== 合约交互函数 ==========
+// ========== 辅助函数 ==========
+
+function isContractAvailable(): boolean {
+  return CONTRACT_ADDRESS && CONTRACT_ADDRESS !== '0x1' && CONTRACT_ADDRESS.startsWith('0x');
+}
+
+function getFunctionPath(module: string, func: string): `${string}::${string}::${string}` {
+  return `${CONTRACT_ADDRESS}::${module}::${func}` as `${string}::${string}::${string}`;
+}
+
+// ========== 写操作 (构建交易) ==========
 
 /**
  * 发布需求信号
  */
 export async function publishDemand(
+  account: { address: string },
   consumerAgentId: number,
   federatedTaskId: number,
   category: string,
@@ -218,32 +222,33 @@ export async function publishDemand(
   specifications: Uint8Array,
   estimatedAmount: number,
   deadline: number
-): Promise<{ hash: string; demandId: number }> {
-  const payload = {
-    function: `${CONTRACT_ADDRESS}::${MODULE_SUPPLY_DEMAND}::publish_demand`,
-    typeArguments: [],
-    functionArguments: [
-      consumerAgentId,
-      federatedTaskId,
-      category,
-      description,
-      Array.from(specifications),
-      estimatedAmount,
-      deadline,
-    ],
-  };
+) {
+  if (!isContractAvailable()) {
+    throw new Error('SupplyDemandMatching contract address not configured');
+  }
 
-  // 返回模拟数据，实际使用时需要连接钱包签名
-  return {
-    hash: '0x' + Math.random().toString(16).substring(2),
-    demandId: Date.now(),
-  };
+  return await aptosClient.transaction.build.simple({
+    sender: account.address,
+    data: {
+      function: getFunctionPath(MODULE_SUPPLY_DEMAND, 'publish_demand'),
+      functionArguments: [
+        consumerAgentId,
+        federatedTaskId,
+        category,
+        description,
+        Array.from(specifications),
+        Math.floor(estimatedAmount),
+        deadline,
+      ],
+    },
+  });
 }
 
 /**
  * 发布产能供给
  */
 export async function publishCapacity(
+  account: { address: string },
   factoryAgentId: number,
   category: string,
   capabilities: string[],
@@ -251,76 +256,115 @@ export async function publishCapacity(
   maxOrderAmount: number,
   leadTimeDays: number,
   reputationThreshold: number
-): Promise<{ hash: string; capacityId: number }> {
-  const payload = {
-    function: `${CONTRACT_ADDRESS}::${MODULE_SUPPLY_DEMAND}::publish_capacity`,
-    typeArguments: [],
-    functionArguments: [
-      factoryAgentId,
-      category,
-      capabilities,
-      minOrderAmount,
-      maxOrderAmount,
-      leadTimeDays,
-      reputationThreshold,
-    ],
-  };
+) {
+  if (!isContractAvailable()) {
+    throw new Error('SupplyDemandMatching contract address not configured');
+  }
 
-  return {
-    hash: '0x' + Math.random().toString(16).substring(2),
-    capacityId: Date.now(),
-  };
+  return await aptosClient.transaction.build.simple({
+    sender: account.address,
+    data: {
+      function: getFunctionPath(MODULE_SUPPLY_DEMAND, 'publish_capacity'),
+      functionArguments: [
+        factoryAgentId,
+        category,
+        capabilities,
+        Math.floor(minOrderAmount),
+        Math.floor(maxOrderAmount),
+        leadTimeDays,
+        reputationThreshold,
+      ],
+    },
+  });
 }
 
 /**
  * 提出匹配意向
  */
 export async function proposeMatch(
+  account: { address: string },
   demandId: number,
   factoryAgentId: number,
   proposedPrice: number,
   proposedDeliveryDate: number,
   validityDays: number
-): Promise<{ hash: string; matchId: number }> {
-  return {
-    hash: '0x' + Math.random().toString(16).substring(2),
-    matchId: Date.now(),
-  };
+) {
+  if (!isContractAvailable()) {
+    throw new Error('SupplyDemandMatching contract address not configured');
+  }
+
+  return await aptosClient.transaction.build.simple({
+    sender: account.address,
+    data: {
+      function: getFunctionPath(MODULE_SUPPLY_DEMAND, 'propose_match'),
+      functionArguments: [
+        demandId,
+        factoryAgentId,
+        Math.floor(proposedPrice),
+        proposedDeliveryDate,
+        validityDays,
+      ],
+    },
+  });
 }
 
 /**
  * 协商匹配
  */
 export async function negotiateMatch(
+  account: { address: string },
   matchId: number,
   newPrice: number,
   newDeliveryDate: number
-): Promise<{ hash: string }> {
-  return {
-    hash: '0x' + Math.random().toString(16).substring(2),
-  };
+) {
+  if (!isContractAvailable()) {
+    throw new Error('SupplyDemandMatching contract address not configured');
+  }
+
+  return await aptosClient.transaction.build.simple({
+    sender: account.address,
+    data: {
+      function: getFunctionPath(MODULE_SUPPLY_DEMAND, 'negotiate_match'),
+      functionArguments: [matchId, Math.floor(newPrice), newDeliveryDate],
+    },
+  });
 }
 
 /**
  * 确认匹配并创建订单
  */
 export async function confirmMatchAndCreateOrder(
+  account: { address: string },
   matchId: number,
   milestoneNames: string[],
   milestoneDescriptions: string[],
   milestonePercentages: number[],
   milestoneDueDates: number[]
-): Promise<{ hash: string; orderId: number }> {
-  return {
-    hash: '0x' + Math.random().toString(16).substring(2),
-    orderId: Date.now(),
-  };
+) {
+  if (!isContractAvailable()) {
+    throw new Error('SupplyDemandMatching contract address not configured');
+  }
+
+  return await aptosClient.transaction.build.simple({
+    sender: account.address,
+    data: {
+      function: getFunctionPath(MODULE_SUPPLY_DEMAND, 'confirm_match'),
+      functionArguments: [
+        matchId,
+        milestoneNames,
+        milestoneDescriptions,
+        milestonePercentages,
+        milestoneDueDates,
+      ],
+    },
+  });
 }
 
 /**
  * 创建C2M担保交易
  */
 export async function createC2MEscrow(
+  account: { address: string },
   seller: string,
   totalAmount: number,
   tokenType: TokenType,
@@ -329,104 +373,192 @@ export async function createC2MEscrow(
   milestoneDescriptions: string[],
   milestonePercentages: number[],
   milestoneDueDates: number[]
-): Promise<{ hash: string; escrowId: number }> {
-  const payload = {
-    function: `${CONTRACT_ADDRESS}::${MODULE_C2M_ESCROW}::create_c2m_escrow`,
-    typeArguments: [],
-    functionArguments: [
-      seller,
-      totalAmount,
-      tokenType,
-      orderDetails,
-      milestoneNames,
-      milestoneDescriptions,
-      milestonePercentages,
-      milestoneDueDates,
-    ],
-  };
+) {
+  if (!isContractAvailable()) {
+    throw new Error('C2MEscrow contract address not configured');
+  }
 
-  return {
-    hash: '0x' + Math.random().toString(16).substring(2),
-    escrowId: Date.now(),
-  };
+  return await aptosClient.transaction.build.simple({
+    sender: account.address,
+    data: {
+      function: getFunctionPath(MODULE_C2M_ESCROW, 'create_c2m_escrow'),
+      functionArguments: [
+        seller,
+        Math.floor(totalAmount),
+        tokenType,
+        orderDetails,
+        milestoneNames,
+        milestoneDescriptions,
+        milestonePercentages,
+        milestoneDueDates,
+      ],
+    },
+  });
 }
 
 /**
  * 充值C2M托管资金
  */
-export async function fundC2MEscrow(escrowId: number): Promise<{ hash: string }> {
-  return {
-    hash: '0x' + Math.random().toString(16).substring(2),
-  };
+export async function fundC2MEscrow(account: { address: string }, escrowId: number) {
+  if (!isContractAvailable()) {
+    throw new Error('C2MEscrow contract address not configured');
+  }
+
+  return await aptosClient.transaction.build.simple({
+    sender: account.address,
+    data: {
+      function: getFunctionPath(MODULE_C2M_ESCROW, 'fund_order'),
+      functionArguments: [escrowId],
+    },
+  });
 }
 
 /**
  * 完成里程碑
  */
 export async function completeMilestone(
+  account: { address: string },
   escrowId: number,
   milestoneId: number,
   proofHash: Uint8Array
-): Promise<{ hash: string }> {
-  return {
-    hash: '0x' + Math.random().toString(16).substring(2),
-  };
+) {
+  if (!isContractAvailable()) {
+    throw new Error('C2MEscrow contract address not configured');
+  }
+
+  return await aptosClient.transaction.build.simple({
+    sender: account.address,
+    data: {
+      function: getFunctionPath(MODULE_C2M_ESCROW, 'complete_milestone'),
+      functionArguments: [escrowId, milestoneId, Array.from(proofHash)],
+    },
+  });
 }
 
 /**
  * 确认里程碑并释放支付
  */
 export async function confirmMilestoneAndRelease(
+  account: { address: string },
   escrowId: number,
   milestoneId: number
-): Promise<{ hash: string; releasedAmount: number }> {
-  return {
-    hash: '0x' + Math.random().toString(16).substring(2),
-    releasedAmount: 0,
-  };
+) {
+  if (!isContractAvailable()) {
+    throw new Error('C2MEscrow contract address not configured');
+  }
+
+  return await aptosClient.transaction.build.simple({
+    sender: account.address,
+    data: {
+      function: getFunctionPath(MODULE_C2M_ESCROW, 'confirm_milestone_release'),
+      functionArguments: [escrowId, milestoneId],
+    },
+  });
 }
 
 /**
  * 标记发货
  */
 export async function markShipped(
+  account: { address: string },
   escrowId: number,
   shippingInfoHash: Uint8Array
-): Promise<{ hash: string }> {
-  return {
-    hash: '0x' + Math.random().toString(16).substring(2),
-  };
+) {
+  if (!isContractAvailable()) {
+    throw new Error('C2MEscrow contract address not configured');
+  }
+
+  return await aptosClient.transaction.build.simple({
+    sender: account.address,
+    data: {
+      function: getFunctionPath(MODULE_C2M_ESCROW, 'mark_shipped'),
+      functionArguments: [escrowId, Array.from(shippingInfoHash)],
+    },
+  });
 }
 
 /**
  * 标记送达
  */
-export async function markDelivered(escrowId: number): Promise<{ hash: string }> {
-  return {
-    hash: '0x' + Math.random().toString(16).substring(2),
-  };
+export async function markDelivered(account: { address: string }, escrowId: number) {
+  if (!isContractAvailable()) {
+    throw new Error('C2MEscrow contract address not configured');
+  }
+
+  return await aptosClient.transaction.build.simple({
+    sender: account.address,
+    data: {
+      function: getFunctionPath(MODULE_C2M_ESCROW, 'mark_delivered'),
+      functionArguments: [escrowId],
+    },
+  });
 }
 
 /**
  * 确认收货并完成订单
  */
 export async function confirmReceiptAndComplete(
+  account: { address: string },
   escrowId: number
-): Promise<{ hash: string }> {
-  return {
-    hash: '0x' + Math.random().toString(16).substring(2),
-  };
+) {
+  if (!isContractAvailable()) {
+    throw new Error('C2MEscrow contract address not configured');
+  }
+
+  return await aptosClient.transaction.build.simple({
+    sender: account.address,
+    data: {
+      function: getFunctionPath(MODULE_C2M_ESCROW, 'confirm_receipt'),
+      functionArguments: [escrowId],
+    },
+  });
 }
 
-// ========== 查询函数 ==========
+// ========== 读操作 (View 函数) ==========
 
 /**
  * 获取需求信号
  */
 export async function getDemand(demandId: number): Promise<DemandSignal | null> {
+  if (!isContractAvailable()) return null;
+
   try {
-    // 实际实现应调用合约view函数
-    return null;
+    const [
+      id,
+      consumerAgentId,
+      consumerAddr,
+      federatedTaskId,
+      category,
+      description,
+      specifications,
+      estimatedAmount,
+      deadline,
+      status,
+      createdAt,
+      matchedFactoryAgentId,
+      escrowId,
+    ] = await aptosClient.view({
+      payload: {
+        function: getFunctionPath(MODULE_SUPPLY_DEMAND, 'get_demand'),
+        functionArguments: [demandId],
+      },
+    });
+
+    return {
+      id: Number(id),
+      consumerAgentId: Number(consumerAgentId),
+      consumerAddr: String(consumerAddr),
+      federatedTaskId: Number(federatedTaskId),
+      category: String(category),
+      description: String(description),
+      specifications: new Uint8Array(specifications as number[]),
+      estimatedAmount: Number(estimatedAmount),
+      deadline: Number(deadline),
+      status: Number(status) as DemandStatus,
+      createdAt: Number(createdAt),
+      matchedFactoryAgentId: Number(matchedFactoryAgentId),
+      escrowId: Number(escrowId),
+    };
   } catch (error) {
     console.error('Failed to get demand:', error);
     return null;
@@ -437,8 +569,43 @@ export async function getDemand(demandId: number): Promise<DemandSignal | null> 
  * 获取产能供给
  */
 export async function getCapacity(capacityId: number): Promise<CapacityOffer | null> {
+  if (!isContractAvailable()) return null;
+
   try {
-    return null;
+    const [
+      id,
+      factoryAgentId,
+      factoryAddr,
+      category,
+      capabilities,
+      minOrderAmount,
+      maxOrderAmount,
+      leadTimeDays,
+      reputationThreshold,
+      isActive,
+      createdAt,
+      updatedAt,
+    ] = await aptosClient.view({
+      payload: {
+        function: getFunctionPath(MODULE_SUPPLY_DEMAND, 'get_capacity'),
+        functionArguments: [capacityId],
+      },
+    });
+
+    return {
+      id: Number(id),
+      factoryAgentId: Number(factoryAgentId),
+      factoryAddr: String(factoryAddr),
+      category: String(category),
+      capabilities: capabilities as string[],
+      minOrderAmount: Number(minOrderAmount),
+      maxOrderAmount: Number(maxOrderAmount),
+      leadTimeDays: Number(leadTimeDays),
+      reputationThreshold: Number(reputationThreshold),
+      isActive: Boolean(isActive),
+      createdAt: Number(createdAt),
+      updatedAt: Number(updatedAt),
+    };
   } catch (error) {
     console.error('Failed to get capacity:', error);
     return null;
@@ -449,8 +616,47 @@ export async function getCapacity(capacityId: number): Promise<CapacityOffer | n
  * 获取匹配记录
  */
 export async function getMatch(matchId: number): Promise<SupplyDemandMatch | null> {
+  if (!isContractAvailable()) return null;
+
   try {
-    return null;
+    const [
+      id,
+      demandId,
+      capacityId,
+      consumerAgentId,
+      factoryAgentId,
+      proposedPrice,
+      proposedDeliveryDate,
+      negotiatedPrice,
+      negotiatedDeliveryDate,
+      status,
+      createdAt,
+      negotiatedAt,
+      confirmedAt,
+      expiresAt,
+    ] = await aptosClient.view({
+      payload: {
+        function: getFunctionPath(MODULE_SUPPLY_DEMAND, 'get_match'),
+        functionArguments: [matchId],
+      },
+    });
+
+    return {
+      id: Number(id),
+      demandId: Number(demandId),
+      capacityId: Number(capacityId),
+      consumerAgentId: Number(consumerAgentId),
+      factoryAgentId: Number(factoryAgentId),
+      proposedPrice: Number(proposedPrice),
+      proposedDeliveryDate: Number(proposedDeliveryDate),
+      negotiatedPrice: Number(negotiatedPrice),
+      negotiatedDeliveryDate: Number(negotiatedDeliveryDate),
+      status: Number(status) as MatchStatus,
+      createdAt: Number(createdAt),
+      negotiatedAt: Number(negotiatedAt),
+      confirmedAt: Number(confirmedAt),
+      expiresAt: Number(expiresAt),
+    };
   } catch (error) {
     console.error('Failed to get match:', error);
     return null;
@@ -461,8 +667,52 @@ export async function getMatch(matchId: number): Promise<SupplyDemandMatch | nul
  * 获取订单
  */
 export async function getOrder(orderId: number): Promise<C2MOrder | null> {
+  if (!isContractAvailable()) return null;
+
   try {
-    return null;
+    const [
+      id,
+      demandId,
+      matchId,
+      consumerAgentId,
+      factoryAgentId,
+      consumerAddr,
+      factoryAddr,
+      totalAmount,
+      escrowId,
+      status,
+      currentMilestoneIndex,
+      createdAt,
+      productionStartedAt,
+      completedAt,
+      rating,
+      review,
+    ] = await aptosClient.view({
+      payload: {
+        function: getFunctionPath(MODULE_SUPPLY_DEMAND, 'get_order'),
+        functionArguments: [orderId],
+      },
+    });
+
+    return {
+      id: Number(id),
+      demandId: Number(demandId),
+      matchId: Number(matchId),
+      consumerAgentId: Number(consumerAgentId),
+      factoryAgentId: Number(factoryAgentId),
+      consumerAddr: String(consumerAddr),
+      factoryAddr: String(factoryAddr),
+      totalAmount: Number(totalAmount),
+      escrowId: Number(escrowId),
+      status: Number(status) as OrderStatus,
+      milestones: [], // View functions may not return nested arrays; fetch separately if needed
+      currentMilestoneIndex: Number(currentMilestoneIndex),
+      createdAt: Number(createdAt),
+      productionStartedAt: Number(productionStartedAt),
+      completedAt: Number(completedAt),
+      rating: Number(rating),
+      review: String(review),
+    };
   } catch (error) {
     console.error('Failed to get order:', error);
     return null;
@@ -473,8 +723,50 @@ export async function getOrder(orderId: number): Promise<C2MOrder | null> {
  * 获取C2M托管交易
  */
 export async function getC2MEscrow(escrowId: number): Promise<C2MEscrowTransaction | null> {
+  if (!isContractAvailable()) return null;
+
   try {
-    return null;
+    const [
+      id,
+      baseEscrowId,
+      buyer,
+      seller,
+      totalAmount,
+      tokenType,
+      status,
+      currentMilestoneIndex,
+      releasedAmount,
+      createdAt,
+      shippedAt,
+      deliveredAt,
+      completedAt,
+      orderDetails,
+      shippingInfoHash,
+    ] = await aptosClient.view({
+      payload: {
+        function: getFunctionPath(MODULE_C2M_ESCROW, 'get_escrow'),
+        functionArguments: [escrowId],
+      },
+    });
+
+    return {
+      id: Number(id),
+      baseEscrowId: Number(baseEscrowId),
+      buyer: String(buyer),
+      seller: String(seller),
+      totalAmount: Number(totalAmount),
+      tokenType: Number(tokenType) as TokenType,
+      status: Number(status) as EscrowStatus,
+      milestones: [],
+      currentMilestoneIndex: Number(currentMilestoneIndex),
+      releasedAmount: Number(releasedAmount),
+      createdAt: Number(createdAt),
+      shippedAt: Number(shippedAt),
+      deliveredAt: Number(deliveredAt),
+      completedAt: Number(completedAt),
+      orderDetails: String(orderDetails),
+      shippingInfoHash: new Uint8Array(shippingInfoHash as number[]),
+    };
   } catch (error) {
     console.error('Failed to get C2M escrow:', error);
     return null;
@@ -485,8 +777,17 @@ export async function getC2MEscrow(escrowId: number): Promise<C2MEscrowTransacti
  * 获取分类下的需求列表
  */
 export async function getDemandsByCategory(category: string): Promise<number[]> {
+  if (!isContractAvailable()) return [];
+
   try {
-    return [];
+    const [demandIds] = await aptosClient.view({
+      payload: {
+        function: getFunctionPath(MODULE_SUPPLY_DEMAND, 'get_demands_by_category'),
+        functionArguments: [category],
+      },
+    });
+
+    return (demandIds as any[]).map((id) => Number(id));
   } catch (error) {
     console.error('Failed to get demands by category:', error);
     return [];
@@ -502,12 +803,42 @@ export async function getOrderProgress(orderId: number): Promise<{
   totalMilestones: number;
   releasedAmount: number;
 }> {
-  try {
+  if (!isContractAvailable()) {
     return {
       currentMilestone: 0,
       completedMilestones: 0,
       totalMilestones: 0,
       releasedAmount: 0,
+    };
+  }
+
+  try {
+    const [currentMilestone, completedMilestones, totalMilestones] = await aptosClient.view({
+      payload: {
+        function: getFunctionPath(MODULE_SUPPLY_DEMAND, 'get_order_progress'),
+        functionArguments: [orderId],
+      },
+    });
+
+    // Also try to get released amount from escrow
+    let releasedAmount = 0;
+    try {
+      const order = await getOrder(orderId);
+      if (order) {
+        const escrow = await getC2MEscrow(order.escrowId);
+        if (escrow) {
+          releasedAmount = escrow.releasedAmount;
+        }
+      }
+    } catch {
+      // Ignore escrow fetch errors
+    }
+
+    return {
+      currentMilestone: Number(currentMilestone),
+      completedMilestones: Number(completedMilestones),
+      totalMilestones: Number(totalMilestones),
+      releasedAmount,
     };
   } catch (error) {
     console.error('Failed to get order progress:', error);
@@ -524,8 +855,17 @@ export async function getOrderProgress(orderId: number): Promise<{
  * 获取锁定余额
  */
 export async function getLockedBalance(escrowId: number): Promise<number> {
+  if (!isContractAvailable()) return 0;
+
   try {
-    return 0;
+    const [locked] = await aptosClient.view({
+      payload: {
+        function: getFunctionPath(MODULE_C2M_ESCROW, 'get_locked_balance'),
+        functionArguments: [escrowId],
+      },
+    });
+
+    return Number(locked);
   } catch (error) {
     console.error('Failed to get locked balance:', error);
     return 0;
@@ -536,15 +876,48 @@ export async function getLockedBalance(escrowId: number): Promise<number> {
  * 获取Factory AGENT信息
  */
 export async function getFactoryAgent(agentId: number): Promise<FactoryAgent | null> {
+  if (!isContractAvailable()) return null;
+
   try {
-    return null;
+    const [
+      agentId_,
+      owner,
+      agentHash,
+      name,
+      description,
+      endpoint,
+      capabilities,
+      reputationScore,
+      trustScore,
+      transactionCount,
+      isActive,
+    ] = await aptosClient.view({
+      payload: {
+        function: getFunctionPath(MODULE_AGENT_IDENTITY, 'get_agent'),
+        functionArguments: [agentId],
+      },
+    });
+
+    return {
+      agentId: Number(agentId_),
+      owner: String(owner),
+      agentHash: new Uint8Array(agentHash as number[]),
+      name: String(name),
+      description: String(description),
+      endpoint: String(endpoint),
+      capabilities: capabilities as string[],
+      reputationScore: Number(reputationScore),
+      trustScore: Number(trustScore),
+      transactionCount: Number(transactionCount),
+      isActive: Boolean(isActive),
+    };
   } catch (error) {
     console.error('Failed to get factory agent:', error);
     return null;
   }
 }
 
-// ========== 模拟数据生成器 ==========
+// ========== 模拟数据生成器 (用于开发和测试) ==========
 
 export function generateMockDemandSignal(): DemandSignal {
   return {
@@ -626,10 +999,7 @@ export function formatStatus(status: number, type: 'demand' | 'match' | 'order' 
   return statusMap[type]?.[status] || '未知';
 }
 
-export function calculateMilestonePayment(
-  totalAmount: number,
-  percentage: number
-): number {
+export function calculateMilestonePayment(totalAmount: number, percentage: number): number {
   return Math.floor((totalAmount * percentage) / 10000);
 }
 

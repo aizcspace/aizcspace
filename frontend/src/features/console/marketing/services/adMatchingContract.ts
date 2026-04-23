@@ -14,17 +14,11 @@
  * 4. 收益分配: 90%用户 / 10%平台
  */
 
-import { Aptos, AptosConfig, Network } from '@aptos-labs/ts-sdk';
+import { aptosClient, AIZC_ADMIN_ADDRESS } from '@/lib/aptos-contracts';
 
 // 合约地址配置
-const CONTRACT_ADDRESS = import.meta.env.VITE_CONTRACT_ADDRESS || '0x1';
+const CONTRACT_ADDRESS = import.meta.env.VITE_AD_MATCHING_ADDRESS || AIZC_ADMIN_ADDRESS;
 const MODULE_AD_MATCHING = 'AdMatching';
-
-// Aptos客户端配置
-const config = new AptosConfig({
-  network: (import.meta.env.VITE_APTOS_NETWORK as Network) || Network.TESTNET,
-});
-export const aptos = new Aptos(config);
 
 // ========== 类型定义 ==========
 
@@ -137,31 +131,45 @@ export const USER_REWARD_RATE = 9000; // 90%
 export const PLATFORM_FEE_RATE = 1000; // 10%
 export const FEE_DENOMINATOR = 10000;
 
-// ========== 合约交互函数 ==========
+// ========== 辅助函数 ==========
+
+function isContractAvailable(): boolean {
+  return CONTRACT_ADDRESS && CONTRACT_ADDRESS !== '0x1' && CONTRACT_ADDRESS.startsWith('0x');
+}
+
+function getFunctionPath(func: string): `${string}::${string}::${string}` {
+  return `${CONTRACT_ADDRESS}::${MODULE_AD_MATCHING}::${func}` as `${string}::${string}::${string}`;
+}
+
+// ========== 写操作 (构建交易) ==========
 
 /**
  * 广告主充值预算
  */
 export async function advertiserDeposit(
+  account: { address: string },
   advertiserAgentId: number,
   amount: number,
   tokenType: TokenType
-): Promise<{ hash: string }> {
-  const payload = {
-    function: `${CONTRACT_ADDRESS}::${MODULE_AD_MATCHING}::advertiser_deposit`,
-    typeArguments: [],
-    functionArguments: [advertiserAgentId, amount, tokenType],
-  };
+) {
+  if (!isContractAvailable()) {
+    throw new Error('AdMatching contract address not configured');
+  }
 
-  return {
-    hash: '0x' + Math.random().toString(16).substring(2),
-  };
+  return await aptosClient.transaction.build.simple({
+    sender: account.address,
+    data: {
+      function: getFunctionPath('advertiser_deposit'),
+      functionArguments: [advertiserAgentId, Math.floor(amount), tokenType],
+    },
+  });
 }
 
 /**
  * 创建广告活动
  */
 export async function createCampaign(
+  account: { address: string },
   advertiserAgentId: number,
   name: string,
   totalBudget: number,
@@ -170,32 +178,34 @@ export async function createCampaign(
   startTime: number,
   endTime: number,
   goal: CampaignGoal
-): Promise<{ hash: string; campaignId: number }> {
-  const payload = {
-    function: `${CONTRACT_ADDRESS}::${MODULE_AD_MATCHING}::create_campaign`,
-    typeArguments: [],
-    functionArguments: [
-      advertiserAgentId,
-      name,
-      totalBudget,
-      dailyBudget,
-      tokenType,
-      startTime,
-      endTime,
-      goal,
-    ],
-  };
+) {
+  if (!isContractAvailable()) {
+    throw new Error('AdMatching contract address not configured');
+  }
 
-  return {
-    hash: '0x' + Math.random().toString(16).substring(2),
-    campaignId: Date.now(),
-  };
+  return await aptosClient.transaction.build.simple({
+    sender: account.address,
+    data: {
+      function: getFunctionPath('create_campaign'),
+      functionArguments: [
+        advertiserAgentId,
+        name,
+        Math.floor(totalBudget),
+        Math.floor(dailyBudget),
+        tokenType,
+        startTime,
+        endTime,
+        goal,
+      ],
+    },
+  });
 }
 
 /**
  * 创建广告
  */
 export async function createAd(
+  account: { address: string },
   campaignId: number,
   advertiserAgentId: number,
   title: string,
@@ -205,112 +215,165 @@ export async function createAd(
   bidType: BidType,
   bidPrice: number,
   targetingHash: Uint8Array
-): Promise<{ hash: string; adId: number }> {
-  const payload = {
-    function: `${CONTRACT_ADDRESS}::${MODULE_AD_MATCHING}::create_ad`,
-    typeArguments: [],
-    functionArguments: [
-      campaignId,
-      advertiserAgentId,
-      title,
-      description,
-      Array.from(creativeHash),
-      Array.from(landingUrlHash),
-      bidType,
-      bidPrice,
-      Array.from(targetingHash),
-    ],
-  };
+) {
+  if (!isContractAvailable()) {
+    throw new Error('AdMatching contract address not configured');
+  }
 
-  return {
-    hash: '0x' + Math.random().toString(16).substring(2),
-    adId: Date.now(),
-  };
+  return await aptosClient.transaction.build.simple({
+    sender: account.address,
+    data: {
+      function: getFunctionPath('create_ad'),
+      functionArguments: [
+        campaignId,
+        advertiserAgentId,
+        title,
+        description,
+        Array.from(creativeHash),
+        Array.from(landingUrlHash),
+        bidType,
+        Math.floor(bidPrice),
+        Array.from(targetingHash),
+      ],
+    },
+  });
 }
 
 /**
  * 记录广告展示 (平台调用)
  */
 export async function recordImpression(
+  account: { address: string },
   adId: number,
   userAgentId: number,
   userAddr: string
-): Promise<{ hash: string; impressionId: number; userReward: number }> {
-  const payload = {
-    function: `${CONTRACT_ADDRESS}::${MODULE_AD_MATCHING}::record_impression`,
-    typeArguments: [],
-    functionArguments: [adId, userAgentId, userAddr],
-  };
+) {
+  if (!isContractAvailable()) {
+    throw new Error('AdMatching contract address not configured');
+  }
 
-  return {
-    hash: '0x' + Math.random().toString(16).substring(2),
-    impressionId: Date.now(),
-    userReward: 0,
-  };
+  return await aptosClient.transaction.build.simple({
+    sender: account.address,
+    data: {
+      function: getFunctionPath('record_impression'),
+      functionArguments: [adId, userAgentId, userAddr],
+    },
+  });
 }
 
 /**
  * 记录广告点击
  */
 export async function recordClick(
+  account: { address: string },
   impressionId: number
-): Promise<{ hash: string }> {
-  const payload = {
-    function: `${CONTRACT_ADDRESS}::${MODULE_AD_MATCHING}::record_click`,
-    typeArguments: [],
-    functionArguments: [impressionId],
-  };
+) {
+  if (!isContractAvailable()) {
+    throw new Error('AdMatching contract address not configured');
+  }
 
-  return {
-    hash: '0x' + Math.random().toString(16).substring(2),
-  };
+  return await aptosClient.transaction.build.simple({
+    sender: account.address,
+    data: {
+      function: getFunctionPath('record_click'),
+      functionArguments: [impressionId],
+    },
+  });
 }
 
 /**
  * 记录广告转化
  */
 export async function recordConversion(
+  account: { address: string },
   impressionId: number
-): Promise<{ hash: string }> {
-  const payload = {
-    function: `${CONTRACT_ADDRESS}::${MODULE_AD_MATCHING}::record_conversion`,
-    typeArguments: [],
-    functionArguments: [impressionId],
-  };
+) {
+  if (!isContractAvailable()) {
+    throw new Error('AdMatching contract address not configured');
+  }
 
-  return {
-    hash: '0x' + Math.random().toString(16).substring(2),
-  };
+  return await aptosClient.transaction.build.simple({
+    sender: account.address,
+    data: {
+      function: getFunctionPath('record_conversion'),
+      functionArguments: [impressionId],
+    },
+  });
 }
 
 /**
  * 用户领取奖励
  */
 export async function claimReward(
+  account: { address: string },
   userAgentId: number
-): Promise<{ hash: string; amount: number }> {
-  const payload = {
-    function: `${CONTRACT_ADDRESS}::${MODULE_AD_MATCHING}::claim_reward`,
-    typeArguments: [],
-    functionArguments: [userAgentId],
-  };
+) {
+  if (!isContractAvailable()) {
+    throw new Error('AdMatching contract address not configured');
+  }
 
-  return {
-    hash: '0x' + Math.random().toString(16).substring(2),
-    amount: 0,
-  };
+  return await aptosClient.transaction.build.simple({
+    sender: account.address,
+    data: {
+      function: getFunctionPath('claim_reward'),
+      functionArguments: [userAgentId],
+    },
+  });
 }
 
-// ========== 查询函数 ==========
+// ========== 读操作 (View 函数) ==========
 
 /**
  * 获取广告活动
  */
-export async function getCampaign(
-  campaignId: number
-): Promise<AdCampaign | null> {
+export async function getCampaign(campaignId: number): Promise<AdCampaign | null> {
+  if (!isContractAvailable()) return null;
+
   try {
-    return null;
+    const [
+      id,
+      advertiserAgentId,
+      advertiserAddr,
+      name,
+      totalBudget,
+      dailyBudget,
+      spent,
+      tokenType,
+      startTime,
+      endTime,
+      goal,
+      status,
+      impressions,
+      clicks,
+      conversions,
+      createdAt,
+      updatedAt,
+    ] = await aptosClient.view({
+      payload: {
+        function: getFunctionPath('get_campaign'),
+        functionArguments: [campaignId],
+      },
+    });
+
+    return {
+      id: Number(id),
+      advertiserAgentId: Number(advertiserAgentId),
+      advertiserAddr: String(advertiserAddr),
+      name: String(name),
+      totalBudget: Number(totalBudget),
+      dailyBudget: Number(dailyBudget),
+      spent: Number(spent),
+      tokenType: Number(tokenType) as TokenType,
+      startTime: Number(startTime),
+      endTime: Number(endTime),
+      goal: Number(goal) as CampaignGoal,
+      status: Number(status) as CampaignStatus,
+      impressions: Number(impressions),
+      clicks: Number(clicks),
+      conversions: Number(conversions),
+      createdAt: Number(createdAt),
+      updatedAt: Number(updatedAt),
+    };
   } catch (error) {
     console.error('Failed to get campaign:', error);
     return null;
@@ -321,8 +384,45 @@ export async function getCampaign(
  * 获取广告
  */
 export async function getAd(adId: number): Promise<Advertisement | null> {
+  if (!isContractAvailable()) return null;
+
   try {
-    return null;
+    const [
+      id,
+      campaignId,
+      advertiserAgentId,
+      title,
+      description,
+      creativeHash,
+      landingUrlHash,
+      bidType,
+      bidPrice,
+      status,
+      targetingHash,
+      createdAt,
+      updatedAt,
+    ] = await aptosClient.view({
+      payload: {
+        function: getFunctionPath('get_ad'),
+        functionArguments: [adId],
+      },
+    });
+
+    return {
+      id: Number(id),
+      campaignId: Number(campaignId),
+      advertiserAgentId: Number(advertiserAgentId),
+      title: String(title),
+      description: String(description),
+      creativeHash: new Uint8Array(creativeHash as number[]),
+      landingUrlHash: new Uint8Array(landingUrlHash as number[]),
+      bidType: Number(bidType) as BidType,
+      bidPrice: Number(bidPrice),
+      status: Number(status) as AdStatus,
+      targetingHash: new Uint8Array(targetingHash as number[]),
+      createdAt: Number(createdAt),
+      updatedAt: Number(updatedAt),
+    };
   } catch (error) {
     console.error('Failed to get ad:', error);
     return null;
@@ -332,11 +432,38 @@ export async function getAd(adId: number): Promise<Advertisement | null> {
 /**
  * 获取用户奖励账户
  */
-export async function getUserReward(
-  userAgentId: number
-): Promise<UserRewardAccount | null> {
+export async function getUserReward(userAgentId: number): Promise<UserRewardAccount | null> {
+  if (!isContractAvailable()) return null;
+
   try {
-    return null;
+    const [
+      userAgentId_,
+      userAddr,
+      totalEarned,
+      totalClaimed,
+      pendingClaim,
+      impressionCount,
+      clickCount,
+      conversionCount,
+      lastClaimTime,
+    ] = await aptosClient.view({
+      payload: {
+        function: getFunctionPath('get_user_reward'),
+        functionArguments: [userAgentId],
+      },
+    });
+
+    return {
+      userAgentId: Number(userAgentId_),
+      userAddr: String(userAddr),
+      totalEarned: Number(totalEarned),
+      totalClaimed: Number(totalClaimed),
+      pendingClaim: Number(pendingClaim),
+      impressionCount: Number(impressionCount),
+      clickCount: Number(clickCount),
+      conversionCount: Number(conversionCount),
+      lastClaimTime: Number(lastClaimTime),
+    };
   } catch (error) {
     console.error('Failed to get user reward:', error);
     return null;
@@ -349,8 +476,21 @@ export async function getUserReward(
 export async function getAdvertiserBalance(
   advertiserAgentId: number
 ): Promise<AdvertiserBalance | null> {
+  if (!isContractAvailable()) return null;
+
   try {
-    return null;
+    const [advertiserAgentId_, balance, lockedBudget] = await aptosClient.view({
+      payload: {
+        function: getFunctionPath('get_advertiser_balance'),
+        functionArguments: [advertiserAgentId],
+      },
+    });
+
+    return {
+      advertiserAgentId: Number(advertiserAgentId_),
+      balance: Number(balance),
+      lockedBudget: Number(lockedBudget),
+    };
   } catch (error) {
     console.error('Failed to get advertiser balance:', error);
     return null;
@@ -364,19 +504,36 @@ export async function calculateReward(
   bidPrice: number,
   bidType: BidType
 ): Promise<{ userReward: number; platformFee: number }> {
-  try {
+  if (!isContractAvailable()) {
+    // 前端降级计算
     const cost = bidType === BidType.CPM ? bidPrice / 1000 : bidPrice;
     const userReward = Math.floor((cost * USER_REWARD_RATE) / FEE_DENOMINATOR);
-    const platformFee = cost - userReward;
-
+    const platformFee = Math.floor(cost - userReward);
     return { userReward, platformFee };
+  }
+
+  try {
+    const [userReward, platformFee] = await aptosClient.view({
+      payload: {
+        function: getFunctionPath('calculate_reward'),
+        functionArguments: [Math.floor(bidPrice), bidType],
+      },
+    });
+
+    return {
+      userReward: Number(userReward),
+      platformFee: Number(platformFee),
+    };
   } catch (error) {
     console.error('Failed to calculate reward:', error);
-    return { userReward: 0, platformFee: 0 };
+    const cost = bidType === BidType.CPM ? bidPrice / 1000 : bidPrice;
+    const userReward = Math.floor((cost * USER_REWARD_RATE) / FEE_DENOMINATOR);
+    const platformFee = Math.floor(cost - userReward);
+    return { userReward, platformFee };
   }
 }
 
-// ========== 模拟数据生成器 ==========
+// ========== 模拟数据生成器 (用于开发和测试) ==========
 
 export function generateMockCampaign(): AdCampaign {
   const goals = [CampaignGoal.BRAND, CampaignGoal.TRAFFIC, CampaignGoal.CONVERSION];
@@ -410,13 +567,13 @@ export function generateMockAd(campaignId?: number): Advertisement {
   let bidPrice = 0;
   switch (bidType) {
     case BidType.CPM:
-      bidPrice = Math.floor(Math.random() * 100) + 10; // 10-110 CPM
+      bidPrice = Math.floor(Math.random() * 100) + 10;
       break;
     case BidType.CPC:
-      bidPrice = Math.floor(Math.random() * 10) + 1; // 1-11 CPC
+      bidPrice = Math.floor(Math.random() * 10) + 1;
       break;
     case BidType.CPA:
-      bidPrice = Math.floor(Math.random() * 100) + 50; // 50-150 CPA
+      bidPrice = Math.floor(Math.random() * 100) + 50;
       break;
   }
 
@@ -437,9 +594,7 @@ export function generateMockAd(campaignId?: number): Advertisement {
   };
 }
 
-export function generateMockUserRewardAccount(
-  userAgentId?: number
-): UserRewardAccount {
+export function generateMockUserRewardAccount(userAgentId?: number): UserRewardAccount {
   const totalEarned = Math.floor(Math.random() * 10000) + 1000;
   const totalClaimed = Math.floor(totalEarned * 0.6);
 
@@ -487,10 +642,7 @@ export function formatCampaignStatus(status: CampaignStatus): string {
   return map[status] || '未知';
 }
 
-export function calculateUserReward(
-  bidPrice: number,
-  bidType: BidType
-): number {
+export function calculateUserReward(bidPrice: number, bidType: BidType): number {
   const cost = bidType === BidType.CPM ? bidPrice / 1000 : bidPrice;
   return Math.floor((cost * USER_REWARD_RATE) / FEE_DENOMINATOR);
 }
