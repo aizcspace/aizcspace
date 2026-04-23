@@ -206,7 +206,7 @@ export function ModelDetailPage() {
         ? (communityProviders.reduce((sum, p) => sum + p.performance.availability, 0) / communityProviders.length).toFixed(1)
         : '0',
     };
-  }, [model?.providers]);
+  }, [model]);
 
   const formatStars = (score: number) => {
     const fullStars = Math.floor(score);
