@@ -45,6 +45,8 @@ import AdminAuditPage from './features/admin/AdminAuditPage';
 import AdminSettingsPage from './features/admin/AdminSettingsPage';
 import AdminTalentPage from './features/admin/AdminTalentPage';
 import AdminCommunityPage from './features/admin/AdminCommunityPage';
+import AdminC2MPage from './features/admin/AdminC2MPage';
+import AdminAdEnginePage from './features/admin/AdminAdEnginePage';
 import { AuthGuard } from './components/AuthGuard';
 import { ProjectDashboardPreview } from './pages/ProjectDashboardPreview';
 import { TalentMarketPreview } from './pages/TalentMarketPreview';
@@ -480,6 +482,8 @@ function App() {
               <Route path="marketplace" element={<AdminMcpMarketPage />} />
               <Route path="miner" element={<AdminMonitoringPage />} />
               <Route path="system" element={<AdminSettingsPage />} />
+              <Route path="c2m" element={<AdminC2MPage />} />
+              <Route path="ad-engine" element={<AdminAdEnginePage />} />
             </Route>
 
             {/* 矿工端路由 - 已废弃，功能整合到控制台 */}

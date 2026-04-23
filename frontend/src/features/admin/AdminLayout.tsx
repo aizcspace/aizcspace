@@ -27,6 +27,8 @@ import {
   UserCog,
   Building,
   Users,
+  ShoppingCart,
+  Megaphone,
 } from 'lucide-react';
 
 import { Button } from '../../components/ui/button';
@@ -55,6 +57,8 @@ const adminNavigation = [
   { id: 'gateway-integrations', name: '网关与外部集成', nameEn: 'Gateway & Integrations', href: '/admin/gateway', icon: Shield },
   { id: 'r2r-governance', name: 'R2R/知识治理', nameEn: 'R2R & Knowledge', href: '/admin/r2r', icon: Database },
   { id: 'openhands-ops', name: 'AI工作空间', nameEn: 'AI Workspace', href: '/admin/workflows', icon: Workflow },
+  { id: 'c2m', name: 'C2M撮合管理', nameEn: 'C2M Management', href: '/admin/c2m', icon: ShoppingCart },
+  { id: 'ad-engine', name: '广告引擎', nameEn: 'Ad Engine', href: '/admin/ad-engine', icon: Megaphone },
   { id: 'launchpad-governance', name: '发行治理', nameEn: 'Launchpad Governance', href: '/admin/launchpad', icon: ShieldCheck },
   { id: 'talent-governance', name: '人才市场治理', nameEn: 'Talent Governance', href: '/admin/talent', icon: Users },
   { id: 'community-moderation', name: '社区治理', nameEn: 'Community Moderation', href: '/admin/community', icon: FileText },
