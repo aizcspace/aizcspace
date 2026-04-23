@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/aptos-labs/aptos-go-sdk"
 	"github.com/google/uuid"
 )
 
@@ -208,7 +207,7 @@ type UserRewardClaimedEvent struct {
 
 // adChainClient implements AdChainClient.
 type adChainClient struct {
-	client       *aptos.Client
+	client       interface{} // aptos.Client
 	config       *Config
 	contractAddr string
 }
@@ -219,13 +218,14 @@ func NewAdChainClient(config *Config) (AdChainClient, error) {
 		config = DefaultConfig()
 	}
 
-	client, err := aptos.NewClient(aptos.NodeConfig{URL: config.NodeURL})
-	if err != nil {
-		return nil, fmt.Errorf("create aptos client: %w", err)
-	}
+	// TODO: Initialize Aptos client when SDK is available
+	// client, err := aptos.NewClient(aptos.NodeConfig{URL: config.NodeURL})
+	// if err != nil {
+	// 	return nil, fmt.Errorf("create aptos client: %w", err)
+	// }
 
 	return &adChainClient{
-		client:       client,
+		client:       nil,
 		config:       config,
 		contractAddr: config.ContractAddr,
 	}, nil

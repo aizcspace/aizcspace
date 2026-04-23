@@ -64,11 +64,17 @@ type AgentNegotiator interface {
 }
 
 type agentNegotiator struct {
-	repo C2MRepository
+	repo interface {
+		GetMatchByID(ctx context.Context, matchID uuid.UUID) (*types.SupplyDemandMatch, error)
+		UpdateMatchStatus(ctx context.Context, matchID uuid.UUID, status uint8, negotiatedPrice uint64, negotiatedDeadline time.Time) error
+	}
 }
 
 // NewAgentNegotiator creates a new AgentNegotiator.
-func NewAgentNegotiator(repo C2MRepository) AgentNegotiator {
+func NewAgentNegotiator(repo interface {
+	GetMatchByID(ctx context.Context, matchID uuid.UUID) (*types.SupplyDemandMatch, error)
+	UpdateMatchStatus(ctx context.Context, matchID uuid.UUID, status uint8, negotiatedPrice uint64, negotiatedDeadline time.Time) error
+}) AgentNegotiator {
 	return &agentNegotiator{repo: repo}
 }
 
@@ -234,7 +240,7 @@ func (n *agentNegotiator) AutoNegotiate(ctx context.Context, matchID uuid.UUID, 
 		}
 
 		// Check convergence: if price difference < 2%, auto-accept
-		match, err := n.repo.GetMatchByID(ctx, matchID)
+		_, err := n.repo.GetMatchByID(ctx, matchID)
 		if err != nil {
 			return results, err
 		}

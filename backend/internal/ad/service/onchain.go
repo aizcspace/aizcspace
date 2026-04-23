@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"gaas-platform/backend/internal/ad/chain"
-	"gaas-platform/backend/internal/ad/types"
 )
 
 // OnChainService provides on-chain integration for the Ad module.
@@ -22,16 +21,16 @@ func NewOnChainService(chainClient chain.AdChainClient) *OnChainService {
 }
 
 // CreateCampaignOnChain creates an ad campaign on-chain.
-func (s *OnChainService) CreateCampaignOnChain(ctx context.Context, campaign *types.AdCampaign) (uint64, error) {
+func (s *OnChainService) CreateCampaignOnChain(ctx context.Context, advertiserAgentID uint64, name string, totalBudget, dailyBudget float64, tokenType uint8, startTime, endTime time.Time, goal uint8) (uint64, error) {
 	req := chain.CreateCampaignOnChainReq{
-		AdvertiserAgentID: campaign.AdvertiserAgentID,
-		Name:              campaign.Name,
-		TotalBudget:       uint64(campaign.TotalBudget),
-		DailyBudget:       uint64(campaign.DailyBudget),
-		TokenType:         campaign.TokenType,
-		StartTime:         uint64(campaign.StartTime.Unix()),
-		EndTime:           uint64(campaign.EndTime.Unix()),
-		Goal:              campaign.Goal,
+		AdvertiserAgentID: advertiserAgentID,
+		Name:              name,
+		TotalBudget:       uint64(totalBudget * 1e8),
+		DailyBudget:       uint64(dailyBudget * 1e8),
+		TokenType:         tokenType,
+		StartTime:         uint64(startTime.Unix()),
+		EndTime:           uint64(endTime.Unix()),
+		Goal:              goal,
 	}
 
 	campaignID, err := s.chainClient.CreateCampaign(ctx, req)
@@ -43,17 +42,14 @@ func (s *OnChainService) CreateCampaignOnChain(ctx context.Context, campaign *ty
 }
 
 // CreateAdOnChain creates an ad on-chain.
-func (s *OnChainService) CreateAdOnChain(ctx context.Context, ad *types.Ad) (uint64, error) {
+func (s *OnChainService) CreateAdOnChain(ctx context.Context, campaignID, advertiserAgentID uint64, title, description string, bidType uint8, bidPrice float64) (uint64, error) {
 	req := chain.CreateAdOnChainReq{
-		CampaignID:        ad.CampaignID,
-		AdvertiserAgentID: ad.AdvertiserAgentID,
-		Title:             ad.Title,
-		Description:       ad.Description,
-		CreativeHash:      []byte(ad.CreativeURL), // Simplified
-		LandingURLHash:    []byte(ad.LandingURL),
-		BidType:           ad.BidType,
-		BidPrice:          uint64(ad.BidPrice),
-		TargetingHash:     []byte(fmt.Sprintf("%v", ad.Targeting)),
+		CampaignID:        campaignID,
+		AdvertiserAgentID: advertiserAgentID,
+		Title:             title,
+		Description:       description,
+		BidType:           bidType,
+		BidPrice:          uint64(bidPrice * 1e8),
 	}
 
 	adID, err := s.chainClient.CreateAd(ctx, req)
@@ -68,7 +64,7 @@ func (s *OnChainService) CreateAdOnChain(ctx context.Context, ad *types.Ad) (uin
 func (s *OnChainService) DepositAdvertiserBudget(ctx context.Context, advertiserAgentID uint64, amount float64, tokenType uint8) error {
 	req := chain.AdvertiserDepositOnChainReq{
 		AdvertiserAgentID: advertiserAgentID,
-		Amount:            uint64(amount * 1e8), // Convert to smallest unit
+		Amount:            uint64(amount * 1e8),
 		TokenType:         tokenType,
 	}
 
@@ -80,11 +76,11 @@ func (s *OnChainService) DepositAdvertiserBudget(ctx context.Context, advertiser
 }
 
 // RecordImpressionOnChain records an ad impression on-chain.
-func (s *OnChainService) RecordImpressionOnChain(ctx context.Context, impression *types.AdImpression) (uint64, error) {
+func (s *OnChainService) RecordImpressionOnChain(ctx context.Context, adID, userAgentID uint64, userAddr string) (uint64, error) {
 	req := chain.RecordImpressionOnChainReq{
-		AdID:        impression.AdID,
-		UserAgentID: impression.UserAgentID,
-		UserAddr:    impression.UserAddr,
+		AdID:        adID,
+		UserAgentID: userAgentID,
+		UserAddr:    userAddr,
 	}
 
 	impressionID, err := s.chainClient.RecordImpression(ctx, req)
@@ -123,26 +119,24 @@ func (s *OnChainService) ClaimUserReward(ctx context.Context, userAgentID uint64
 }
 
 // GetUserRewardInfo retrieves user reward info from chain.
-func (s *OnChainService) GetUserRewardInfo(ctx context.Context, userAgentID uint64) (*types.UserReward, error) {
+func (s *OnChainService) GetUserRewardInfo(ctx context.Context, userAgentID uint64) (totalEarned, totalClaimed, pendingClaim float64, impressionCount, clickCount, conversionCount uint64, lastClaimTime time.Time, err error) {
 	info, err := s.chainClient.GetUserReward(ctx, userAgentID)
 	if err != nil {
-		return nil, fmt.Errorf("get user reward: %w", err)
+		return 0, 0, 0, 0, 0, 0, time.Time{}, fmt.Errorf("get user reward: %w", err)
 	}
 
-	return &types.UserReward{
-		UserAgentID:     info.UserAgentID,
-		TotalEarned:     float64(info.TotalEarned) / 1e8,
-		TotalClaimed:    float64(info.TotalClaimed) / 1e8,
-		PendingClaim:    float64(info.PendingClaim) / 1e8,
-		ImpressionCount: info.ImpressionCount,
-		ClickCount:      info.ClickCount,
-		ConversionCount: info.ConversionCount,
-		LastClaimTime:   time.Unix(int64(info.LastClaimTime), 0),
-	}, nil
+	return float64(info.TotalEarned) / 1e8,
+		float64(info.TotalClaimed) / 1e8,
+		float64(info.PendingClaim) / 1e8,
+		info.ImpressionCount,
+		info.ClickCount,
+		info.ConversionCount,
+		time.Unix(int64(info.LastClaimTime), 0),
+		nil
 }
 
 // GetAdvertiserBalance retrieves advertiser balance from chain.
-func (s *OnChainService) GetAdvertiserBalance(ctx context.Context, advertiserAgentID uint64) (balance float64, lockedBudget float64, error error) {
+func (s *OnChainService) GetAdvertiserBalance(ctx context.Context, advertiserAgentID uint64) (balance float64, lockedBudget float64, err error) {
 	info, err := s.chainClient.GetAdvertiserBalance(ctx, advertiserAgentID)
 	if err != nil {
 		return 0, 0, fmt.Errorf("get advertiser balance: %w", err)
@@ -163,46 +157,33 @@ func (s *OnChainService) CalculateRewardDistribution(ctx context.Context, bidPri
 
 // StartEventListeners starts listening for on-chain events.
 func (s *OnChainService) StartEventListeners(ctx context.Context) error {
-	// Subscribe to CampaignCreated events
 	if err := s.chainClient.SubscribeCampaignCreated(ctx, s.handleCampaignCreated); err != nil {
 		return fmt.Errorf("subscribe campaign created: %w", err)
 	}
-
-	// Subscribe to AdDisplayed events
 	if err := s.chainClient.SubscribeAdDisplayed(ctx, s.handleAdDisplayed); err != nil {
 		return fmt.Errorf("subscribe ad displayed: %w", err)
 	}
-
-	// Subscribe to UserRewardEarned events
 	if err := s.chainClient.SubscribeUserRewardEarned(ctx, s.handleUserRewardEarned); err != nil {
 		return fmt.Errorf("subscribe user reward earned: %w", err)
 	}
-
-	// Subscribe to UserRewardClaimed events
 	if err := s.chainClient.SubscribeUserRewardClaimed(ctx, s.handleUserRewardClaimed); err != nil {
 		return fmt.Errorf("subscribe user reward claimed: %w", err)
 	}
-
 	return nil
 }
 
-// handleCampaignCreated handles CampaignCreated events.
 func (s *OnChainService) handleCampaignCreated(event chain.CampaignCreatedEvent) {
-	// TODO: Update local database with campaign info
-	// This would typically involve calling a repository method
+	// TODO: Sync campaign to local database
 }
 
-// handleAdDisplayed handles AdDisplayed events.
 func (s *OnChainService) handleAdDisplayed(event chain.AdDisplayedEvent) {
-	// TODO: Update impression status and user rewards in local database
+	// TODO: Sync impression to local database
 }
 
-// handleUserRewardEarned handles UserRewardEarned events.
 func (s *OnChainService) handleUserRewardEarned(event chain.UserRewardEarnedEvent) {
 	// TODO: Update user reward balance in local database
 }
 
-// handleUserRewardClaimed handles UserRewardClaimed events.
 func (s *OnChainService) handleUserRewardClaimed(event chain.UserRewardClaimedEvent) {
 	// TODO: Update user reward claim status in local database
 }

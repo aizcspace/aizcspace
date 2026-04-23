@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/aptos-labs/aptos-go-sdk"
 	"github.com/google/uuid"
 )
 
@@ -217,9 +216,9 @@ type MilestoneCompletedEvent struct {
 
 // c2mChainClient implements C2MChainClient.
 type c2mChainClient struct {
-	client         *aptos.Client
-	config         *Config
-	contractAddr   string
+	client       interface{} // aptos.Client
+	config       *Config
+	contractAddr string
 }
 
 // NewC2MChainClient creates a new C2MChainClient.
@@ -228,13 +227,14 @@ func NewC2MChainClient(config *Config) (C2MChainClient, error) {
 		config = DefaultConfig()
 	}
 
-	client, err := aptos.NewClient(aptos.NodeConfig{URL: config.NodeURL})
-	if err != nil {
-		return nil, fmt.Errorf("create aptos client: %w", err)
-	}
+	// TODO: Initialize Aptos client when SDK is available
+	// client, err := aptos.NewClient(aptos.NodeConfig{URL: config.NodeURL})
+	// if err != nil {
+	// 	return nil, fmt.Errorf("create aptos client: %w", err)
+	// }
 
 	return &c2mChainClient{
-		client:       client,
+		client:       nil,
 		config:       config,
 		contractAddr: config.ContractAddr,
 	}, nil

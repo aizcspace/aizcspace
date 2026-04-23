@@ -91,7 +91,7 @@ func (b *realTimeBidder) ProcessBidRequest(ctx context.Context, req *BidRequest)
 	}
 
 	// 3. Select winner
-	winner, clearingPrice, err := b.SelectWinner(bids)
+	winner, _, err := b.SelectWinner(bids)
 	if err != nil {
 		return nil, err
 	}

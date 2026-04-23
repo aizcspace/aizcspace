@@ -90,6 +90,37 @@ type FLClient struct {
 	UpdatedAt      time.Time `json:"updated_at"`
 }
 
+// AdCampaign represents an ad campaign for on-chain operations
+type AdCampaign struct {
+	ID                string    `json:"id"`
+	AdvertiserAgentID uint64    `json:"advertiser_agent_id"`
+	Name              string    `json:"name"`
+	TotalBudget       float64   `json:"total_budget"`
+	DailyBudget       float64   `json:"daily_budget"`
+	TokenType         uint8     `json:"token_type"` // 1=AIZC, 2=AIT
+	StartTime         time.Time `json:"start_time"`
+	EndTime           time.Time `json:"end_time"`
+	Goal              uint8     `json:"goal"` // 1=brand, 2=traffic, 3=conversion
+	Status            uint8     `json:"status"`
+}
+
+// AdImpression represents an ad impression for on-chain operations
+type AdImpression struct {
+	ID              uint64    `json:"id"`
+	AdID            uint64    `json:"ad_id"`
+	CampaignID      uint64    `json:"campaign_id"`
+	UserAgentID     uint64    `json:"user_agent_id"`
+	UserAddr        string    `json:"user_addr"`
+	AdvertiserAgentID uint64  `json:"advertiser_agent_id"`
+	BidPrice        float64   `json:"bid_price"`
+	TokenType       uint8     `json:"token_type"`
+	UserReward      float64   `json:"user_reward"`
+	PlatformFee     float64   `json:"platform_fee"`
+	Timestamp       time.Time `json:"timestamp"`
+	IsClicked       bool      `json:"is_clicked"`
+	IsConverted     bool      `json:"is_converted"`
+}
+
 // FLRound represents a federated learning round
 type FLRound struct {
 	ID            string    `json:"id" gorm:"primaryKey"`
