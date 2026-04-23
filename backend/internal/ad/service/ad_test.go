@@ -167,6 +167,18 @@ func (s *testAdService) WithdrawReward(ctx context.Context, userID string, amoun
 	return nil
 }
 
+func (s *testAdService) ProcessImpression(ctx context.Context, adID, userID string, bidPrice float64) (*RewardDistribution, error) {
+	return nil, nil
+}
+
+func (s *testAdService) ProcessClick(ctx context.Context, adID, userID string, bidPrice float64) (*RewardDistribution, error) {
+	return nil, nil
+}
+
+func (s *testAdService) ProcessConversion(ctx context.Context, adID, userID string, bidPrice float64) (*RewardDistribution, error) {
+	return nil, nil
+}
+
 func (s *testAdService) CreateCampaign(ctx context.Context, advertiserID string, req *CreateCampaignRequest) (*types.Campaign, error) {
 	if advertiserID == "" || req == nil {
 		return nil, assert.AnError

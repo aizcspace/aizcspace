@@ -240,7 +240,7 @@ func (n *agentNegotiator) AutoNegotiate(ctx context.Context, matchID uuid.UUID, 
 		}
 
 		// Check convergence: if price difference < 2%, auto-accept
-		_, err := n.repo.GetMatchByID(ctx, matchID)
+		_, err = n.repo.GetMatchByID(ctx, matchID)
 		if err != nil {
 			return results, err
 		}
