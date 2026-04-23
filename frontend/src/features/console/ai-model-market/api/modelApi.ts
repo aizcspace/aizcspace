@@ -220,12 +220,50 @@ export async function fetchAIModels(params?: {
 
 /**
  * 获取模型官方价格（每1M tokens）
- * 从后端定价配置获取真实数据
+ * 从后端模型详情 API 获取真实定价数据
  */
-export function getOfficialPricing(modelId: string): { input: number; output: number; currency: string } | null {
-  // TODO: 从后端 API 获取真实定价数据
-  // 临时返回 null，让调用方使用默认值
-  return null;
+export async function getOfficialPricing(modelId: string): Promise<{ input: number; output: number; currency: string } | null> {
+  try {
+    const base = API_CONFIG.BASE_URL;
+    const url = `${base}/api/v1/models/${encodeURIComponent(modelId)}`;
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+    });
+
+    if (!response.ok) {
+      console.warn('[AI Models] Failed to fetch model pricing:', response.statusText);
+      return null;
+    }
+
+    const result = await response.json();
+    const model = result.data;
+
+    if (!model) {
+      return null;
+    }
+
+    // 从 shared_config 中提取定价信息
+    const sharedConfig = model.shared_config || {};
+    const priceInput = sharedConfig.price_input || model.price_per_token || 0;
+    const priceOutput = sharedConfig.price_output || model.price_per_token || 0;
+
+    // 如果定价信息存在，返回（价格已经是每1M tokens）
+    if (priceInput > 0 || priceOutput > 0) {
+      return {
+        input: priceInput,
+        output: priceOutput,
+        currency: 'AIT',
+      };
+    }
+
+    return null;
+  } catch (error) {
+    console.error('[AI Models] Error fetching model pricing:', error);
+    return null;
+  }
 }
 
 /**
