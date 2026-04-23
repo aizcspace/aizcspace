@@ -263,9 +263,12 @@ func (f *FacilitatorService) callCreatePayment(
 	nonce uint64,
 	expiresAt int64,
 ) (uint64, error) {
-	// 实际实现调用 Aptos 合约
-	// x402_payment_registry::create_payment
-	// 这里返回模拟值
+	// 检查客户端是否支持链上调用
+	if aptosExt, ok := f.aptosClient.(AptosClientExt); ok {
+		return aptosExt.CallCreatePayment(ctx, req, nonce, expiresAt)
+	}
+
+	// 降级到模拟实现（用于测试环境）
 	return uint64(time.Now().UnixNano() % 1000000), nil
 }
 
@@ -274,8 +277,12 @@ func (f *FacilitatorService) callSettlePayment(
 	paymentID uint64,
 	signature string,
 ) (string, error) {
-	// 实际实现调用 Aptos 合约
-	// x402_payment_registry::settle_payment
+	// 检查客户端是否支持链上调用
+	if aptosExt, ok := f.aptosClient.(AptosClientExt); ok {
+		return aptosExt.CallSettlePayment(ctx, paymentID, signature)
+	}
+
+	// 降级到模拟实现
 	return fmt.Sprintf("0x%x", time.Now().UnixNano()), nil
 }
 
@@ -284,14 +291,32 @@ func (f *FacilitatorService) callRefundPayment(
 	paymentID uint64,
 	reason string,
 ) error {
-	// 实际实现调用 Aptos 合约
-	// x402_payment_registry::refund_payment
+	// 检查客户端是否支持链上调用
+	if aptosExt, ok := f.aptosClient.(AptosClientExt); ok {
+		return aptosExt.CallRefundPayment(ctx, paymentID, reason)
+	}
+
+	// 降级到模拟实现
 	return nil
 }
 
 func (f *FacilitatorService) verifyOnChain(ctx context.Context, proof *X402PaymentProof) error {
-	// 查询链上支付状态
-	// x402_payment_registry::get_payment
+	// 检查客户端是否支持链上调用
+	if aptosExt, ok := f.aptosClient.(AptosClientExt); ok {
+		// 查询链上支付状态
+		status, err := aptosExt.QueryPaymentStatus(ctx, proof.PaymentID)
+		if err != nil {
+			return fmt.Errorf("query payment status: %w", err)
+		}
+
+		if status != "completed" {
+			return fmt.Errorf("payment not completed, status: %s", status)
+		}
+
+		return nil
+	}
+
+	// 降级到模拟实现
 	return nil
 }
 
@@ -309,7 +334,35 @@ type paymentInfo struct {
 }
 
 func (f *FacilitatorService) getPaymentInfo(ctx context.Context, paymentID uint64) (*paymentInfo, error) {
-	// 从缓存或链上获取支付信息
+	// 先检查缓存
+	cacheKey := fmt.Sprintf("facilitator:payment:%d", paymentID)
+	cached, err := f.redis.Get(ctx, cacheKey).Result()
+	if err == nil {
+		var paymentData map[string]interface{}
+		if err := json.Unmarshal([]byte(cached), &paymentData); err == nil {
+			info := &paymentInfo{PaymentID: paymentID}
+			if amount, ok := paymentData["amount"].(string); ok {
+				a, _ := new(big.Int).SetString(amount, 10)
+				if a != nil {
+					info.Amount = a.Uint64()
+				}
+			}
+			if expiresAt, ok := paymentData["expires_at"].(float64); ok {
+				info.ExpiresAt = int64(expiresAt)
+			}
+			if status, ok := paymentData["status"].(string); ok {
+				info.Status = status
+			}
+			return info, nil
+		}
+	}
+
+	// 检查客户端是否支持链上查询
+	if aptosExt, ok := f.aptosClient.(AptosClientExt); ok {
+		return aptosExt.GetPaymentInfo(ctx, paymentID)
+	}
+
+	// 降级到模拟实现
 	return &paymentInfo{
 		PaymentID: paymentID,
 		Amount:    100000000,
@@ -319,7 +372,12 @@ func (f *FacilitatorService) getPaymentInfo(ctx context.Context, paymentID uint6
 }
 
 func (f *FacilitatorService) queryPaymentStatus(ctx context.Context, paymentID uint64) (string, error) {
-	// 链上查询支付状态
+	// 检查客户端是否支持链上查询
+	if aptosExt, ok := f.aptosClient.(AptosClientExt); ok {
+		return aptosExt.QueryPaymentStatus(ctx, paymentID)
+	}
+
+	// 降级到模拟实现
 	return "pending", nil
 }
 
