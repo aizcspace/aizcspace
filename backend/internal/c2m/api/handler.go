@@ -42,6 +42,9 @@ func (h *Handler) RegisterRoutes(rg *gin.RouterGroup) {
 		c2m.GET("/demands/:id/matches", h.findMatches)
 		c2m.POST("/demands/:id/auto-match", h.autoMatch)
 		c2m.PUT("/matches/:id/negotiate", h.negotiateMatch)
+		c2m.POST("/matches/:id/negotiate/auto", h.autoNegotiate)
+		c2m.POST("/matches/:id/negotiate/consumer", h.consumerNegotiate)
+		c2m.POST("/matches/:id/negotiate/factory", h.factoryNegotiate)
 		c2m.POST("/matches/:id/confirm", h.confirmMatch)
 
 		// Orders
@@ -402,4 +405,78 @@ func (h *Handler) autoMatch(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, resp)
+}
+
+// consumerNegotiate godoc
+// POST /api/v1/c2m/matches/:id/negotiate/consumer
+func (h *Handler) consumerNegotiate(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid id"})
+		return
+	}
+
+	var config service.NegotiationConfig
+	if err := c.ShouldBindJSON(&config); err != nil {
+		// Use default config if not provided
+		config = service.DefaultNegotiationConfig()
+	}
+
+	result, err := h.svc.ConsumerNegotiate(c.Request.Context(), id, config)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, result)
+}
+
+// factoryNegotiate godoc
+// POST /api/v1/c2m/matches/:id/negotiate/factory
+func (h *Handler) factoryNegotiate(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid id"})
+		return
+	}
+
+	var config service.NegotiationConfig
+	if err := c.ShouldBindJSON(&config); err != nil {
+		config = service.DefaultNegotiationConfig()
+	}
+
+	result, err := h.svc.FactoryNegotiate(c.Request.Context(), id, config)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, result)
+}
+
+// autoNegotiate godoc
+// POST /api/v1/c2m/matches/:id/negotiate/auto
+func (h *Handler) autoNegotiate(c *gin.Context) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid id"})
+		return
+	}
+
+	type autoNegotiateRequest struct {
+		ConsumerConfig service.NegotiationConfig `json:"consumer_config"`
+		FactoryConfig  service.NegotiationConfig `json:"factory_config"`
+	}
+
+	var req autoNegotiateRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		// Use default configs
+		req.ConsumerConfig = service.DefaultNegotiationConfig()
+		req.FactoryConfig = service.DefaultNegotiationConfig()
+	}
+
+	results, err := h.svc.AutoNegotiate(c.Request.Context(), id, req.ConsumerConfig, req.FactoryConfig)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"results": results})
 }

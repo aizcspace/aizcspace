@@ -31,6 +31,10 @@ type C2MService interface {
 	// Smart matching
 	FindMatches(ctx context.Context, demandID uuid.UUID, topN int) (*FindMatchesResponse, error)
 	AutoMatch(ctx context.Context, demandID uuid.UUID) (*AutoMatchResponse, error)
+	// AGENT negotiation
+	ConsumerNegotiate(ctx context.Context, matchID uuid.UUID, config NegotiationConfig) (*NegotiationResult, error)
+	FactoryNegotiate(ctx context.Context, matchID uuid.UUID, config NegotiationConfig) (*NegotiationResult, error)
+	AutoNegotiate(ctx context.Context, matchID uuid.UUID, consumerConfig, factoryConfig NegotiationConfig) ([]NegotiationResult, error)
 }
 
 // MilestoneDef defines a milestone during order creation.
