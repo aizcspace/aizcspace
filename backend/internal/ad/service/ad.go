@@ -79,18 +79,34 @@ type CreateAdRequest struct {
 
 // adService implements AdService
 type adService struct {
-	repo   repository.AdRepository
-	logger *slog.Logger
+	repo         repository.AdRepository
+	rewardConfig *RewardConfig
+	logger       *slog.Logger
 }
 
-// NewAdService creates a new ad service
+// RewardConfig holds the 90/10 revenue split configuration aligned with on-chain contract.
+type RewardConfig struct {
+	UserShare     float64 // 90% to user AI AGENT
+	PlatformShare float64 // 10% to platform
+}
+
+// defaultRewardConfig returns the on-chain aligned 90/10 split.
+func defaultRewardConfig() *RewardConfig {
+	return &RewardConfig{
+		UserShare:     0.90,
+		PlatformShare: 0.10,
+	}
+}
+
+// NewAdService creates a new ad service with 90/10 revenue split.
 func NewAdService(repo repository.AdRepository, logger *slog.Logger) AdService {
 	if logger == nil {
 		logger = slog.Default()
 	}
 	return &adService{
-		repo:   repo,
-		logger: logger,
+		repo:         repo,
+		rewardConfig: defaultRewardConfig(),
+		logger:       logger,
 	}
 }
 
@@ -314,10 +330,136 @@ func (s *adService) HandleBidRequest(ctx context.Context, req *types.BidRequest)
 	}, nil
 }
 
-// HandleWinNotice handles auction win notice
+// HandleWinNotice handles auction win notice and triggers reward distribution.
 func (s *adService) HandleWinNotice(ctx context.Context, auctionID string, price float64) error {
 	s.logger.Info("auction won", "auction_id", auctionID, "price", price)
+	// In a real system, this would look up the auction details and distribute rewards.
+	// For now, we log the win notice; actual reward distribution happens on impression/click/conversion.
 	return nil
+}
+
+// distributeReward calculates and records the 90/10 revenue split.
+// Aligned with AdMatching.move: USER_REWARD_RATE=9000, PLATFORM_FEE_RATE=1000.
+func (s *adService) distributeReward(ctx context.Context, adID, userID, eventType string, grossRevenue float64) (*RewardDistribution, error) {
+	if grossRevenue <= 0 {
+		return nil, errors.New("gross revenue must be positive")
+	}
+
+	userReward := grossRevenue * s.rewardConfig.UserShare   // 90%
+	platformFee := grossRevenue * s.rewardConfig.PlatformShare // 10%
+
+	distribution := &RewardDistribution{
+		EventID:      uuid.New().String(),
+		AdID:         adID,
+		UserID:       userID,
+		EventType:    eventType,
+		GrossRevenue: grossRevenue,
+		UserReward:   userReward,
+		PlatformFee:  platformFee,
+		CreatedAt:    time.Now(),
+	}
+
+	// Record user reward
+	reward := &types.UserReward{
+		ID:        distribution.EventID,
+		UserID:    userID,
+		EventID:   adID,
+		EventType: eventType,
+		Amount:    userReward,
+		Status:    "confirmed",
+		CreatedAt: time.Now(),
+	}
+
+	if err := s.repo.CreateReward(ctx, reward); err != nil {
+		s.logger.Error("failed to create reward record", "error", err, "user_id", userID)
+		return nil, fmt.Errorf("failed to record reward: %w", err)
+	}
+
+	s.logger.Info("reward distributed",
+		"event_type", eventType,
+		"ad_id", adID,
+		"user_id", userID,
+		"gross_revenue", grossRevenue,
+		"user_reward", userReward,
+		"platform_fee", platformFee,
+		"split", "90/10",
+	)
+
+	return distribution, nil
+}
+
+// ProcessImpression handles ad impression and distributes 90% to user, 10% to platform.
+func (s *adService) ProcessImpression(ctx context.Context, adID, userID string, bidPrice float64) (*RewardDistribution, error) {
+	// CPM: cost per 1000 impressions, so single impression cost = bidPrice / 1000
+	grossRevenue := bidPrice / 1000.0
+	if grossRevenue <= 0 {
+		return nil, errors.New("invalid bid price for impression")
+	}
+
+	dist, err := s.distributeReward(ctx, adID, userID, "impression", grossRevenue)
+	if err != nil {
+		return nil, err
+	}
+
+	// Update ad impression count (in production, would also update campaign spent)
+	_ = s.updateAdMetrics(ctx, adID, "impression")
+
+	return dist, nil
+}
+
+// ProcessClick handles ad click and distributes 90% to user, 10% to platform.
+func (s *adService) ProcessClick(ctx context.Context, adID, userID string, bidPrice float64) (*RewardDistribution, error) {
+	// CPC: cost per click
+	grossRevenue := bidPrice
+	if grossRevenue <= 0 {
+		return nil, errors.New("invalid bid price for click")
+	}
+
+	dist, err := s.distributeReward(ctx, adID, userID, "click", grossRevenue)
+	if err != nil {
+		return nil, err
+	}
+
+	_ = s.updateAdMetrics(ctx, adID, "click")
+
+	return dist, nil
+}
+
+// ProcessConversion handles ad conversion and distributes 90% to user, 10% to platform.
+func (s *adService) ProcessConversion(ctx context.Context, adID, userID string, bidPrice float64) (*RewardDistribution, error) {
+	// CPA: cost per conversion
+	grossRevenue := bidPrice
+	if grossRevenue <= 0 {
+		return nil, errors.New("invalid bid price for conversion")
+	}
+
+	dist, err := s.distributeReward(ctx, adID, userID, "conversion", grossRevenue)
+	if err != nil {
+		return nil, err
+	}
+
+	_ = s.updateAdMetrics(ctx, adID, "conversion")
+
+	return dist, nil
+}
+
+// updateAdMetrics updates ad metrics (impression/click/conversion count).
+func (s *adService) updateAdMetrics(ctx context.Context, adID, metricType string) error {
+	ad, err := s.repo.GetAdByID(ctx, adID)
+	if err != nil || ad == nil {
+		return err
+	}
+
+	switch metricType {
+	case "impression":
+		// In production, update impression count in database
+	case "click":
+		ad.Clicks++
+	case "conversion":
+		ad.Conversions++
+	}
+
+	return s.repo.UpdateAd(ctx, ad)
 }
 
 // GetRewardBalance gets user's reward balance

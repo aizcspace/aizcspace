@@ -46,12 +46,20 @@ func (h *Handler) RegisterRoutes(router *gin.RouterGroup) {
 		bidding.POST("/win", h.HandleWinNotice)
 	}
 
-	// Reward routes
+	// Reward routes - 90/10 split aligned with AdMatching.move
 	reward := router.Group("/ad/reward")
 	{
 		reward.GET("/balance", h.GetRewardBalance)
 		reward.GET("/history", h.ListRewards)
 		reward.POST("/withdraw", h.WithdrawReward)
+	}
+
+	// Ad event tracking routes (impression/click/conversion)
+	tracking := router.Group("/ad/track")
+	{
+		tracking.POST("/impression", h.TrackImpression)
+		tracking.POST("/click", h.TrackClick)
+		tracking.POST("/conversion", h.TrackConversion)
 	}
 
 	// Advertiser routes
@@ -390,6 +398,99 @@ func (h *Handler) ListAds(c *gin.Context) {
 			"page_size":   pageSize,
 			"total":       total,
 			"total_pages": (int(total) + pageSize - 1) / pageSize,
+		},
+	})
+}
+
+// TrackImpression handles ad impression tracking with 90/10 reward split.
+func (h *Handler) TrackImpression(c *gin.Context) {
+	var req struct {
+		AdID     string  `json:"ad_id" binding:"required"`
+		UserID   string  `json:"user_id" binding:"required"`
+		BidPrice float64 `json:"bid_price" binding:"required,gt=0"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
+	dist, err := h.service.ProcessImpression(c.Request.Context(), req.AdID, req.UserID, req.BidPrice)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"code": 0,
+		"data": gin.H{
+			"event_id":      dist.EventID,
+			"event_type":    dist.EventType,
+			"gross_revenue": dist.GrossRevenue,
+			"user_reward":   dist.UserReward,
+			"platform_fee":  dist.PlatformFee,
+			"split":         "90/10",
+		},
+	})
+}
+
+// TrackClick handles ad click tracking with 90/10 reward split.
+func (h *Handler) TrackClick(c *gin.Context) {
+	var req struct {
+		AdID     string  `json:"ad_id" binding:"required"`
+		UserID   string  `json:"user_id" binding:"required"`
+		BidPrice float64 `json:"bid_price" binding:"required,gt=0"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
+	dist, err := h.service.ProcessClick(c.Request.Context(), req.AdID, req.UserID, req.BidPrice)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"code": 0,
+		"data": gin.H{
+			"event_id":      dist.EventID,
+			"event_type":    dist.EventType,
+			"gross_revenue": dist.GrossRevenue,
+			"user_reward":   dist.UserReward,
+			"platform_fee":  dist.PlatformFee,
+			"split":         "90/10",
+		},
+	})
+}
+
+// TrackConversion handles ad conversion tracking with 90/10 reward split.
+func (h *Handler) TrackConversion(c *gin.Context) {
+	var req struct {
+		AdID     string  `json:"ad_id" binding:"required"`
+		UserID   string  `json:"user_id" binding:"required"`
+		BidPrice float64 `json:"bid_price" binding:"required,gt=0"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"code": 400, "message": err.Error()})
+		return
+	}
+
+	dist, err := h.service.ProcessConversion(c.Request.Context(), req.AdID, req.UserID, req.BidPrice)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"code": 0,
+		"data": gin.H{
+			"event_id":      dist.EventID,
+			"event_type":    dist.EventType,
+			"gross_revenue": dist.GrossRevenue,
+			"user_reward":   dist.UserReward,
+			"platform_fee":  dist.PlatformFee,
+			"split":         "90/10",
 		},
 	})
 }
