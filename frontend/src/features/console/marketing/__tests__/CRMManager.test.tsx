@@ -18,20 +18,18 @@ vi.mock('@/context/LanguageContext', () => ({
 vi.mock('../hooks/useMarketing', () => ({
   useListContacts: () => ({
     data: {
-      data: {
-        data: [
-          {
-            id: '1',
-            email: 'john@example.com',
-            first_name: 'John',
-            last_name: 'Doe',
-            company: 'Tech Corp',
-            status: 'lead',
-            score: 75,
-            tags: ['tech', 'enterprise'],
-          },
-        ],
-      },
+      data: [
+        {
+          id: '1',
+          email: 'john@example.com',
+          first_name: 'John',
+          last_name: 'Doe',
+          company: 'Tech Corp',
+          status: 'lead',
+          score: 75,
+          tags: ['tech', 'enterprise'],
+        },
+      ],
     },
     isLoading: false,
   }),

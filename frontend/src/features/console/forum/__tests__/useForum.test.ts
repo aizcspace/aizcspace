@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import React from 'react';
 import { usePosts, usePost, useCategories, useTags, useComments } from '../hooks/useForum';
 
 // Mock fetch
@@ -14,9 +15,8 @@ const queryClient = new QueryClient({
   },
 });
 
-const Wrapper = ({ children }: { children: React.ReactNode }) => (
-  <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-);
+const Wrapper = ({ children }: { children: React.ReactNode }) =>
+  React.createElement(QueryClientProvider, { client: queryClient }, children);
 
 describe('useForum hooks', () => {
   beforeEach(() => {
