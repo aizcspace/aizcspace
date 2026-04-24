@@ -351,8 +351,8 @@ export const useStoreThemes = () => {
 // 拖拽编辑器 hook
 export const useDragEditor = () => {
   const [sections, setSections] = useState<PageSection[]>([]);
-  const [history, setHistory] = useState<PageSection[][]>([]);
-  const [historyIndex, setHistoryIndex] = useState(-1);
+  const [history, setHistory] = useState<PageSection[][]>([[]]);
+  const [historyIndex, setHistoryIndex] = useState(0);
   const [editorState, setEditorState] = useState({ selectedSectionId: null as string | null, isPreview: false });
 
   const dragItems: Array<{ id: string; type: SectionType; name: string; icon: string }> = [
@@ -426,15 +426,17 @@ export const useDragEditor = () => {
 
   const undo = useCallback(() => {
     if (historyIndex > 0) {
-      setHistoryIndex((i) => i - 1);
-      setSections(history[historyIndex - 1]);
+      const newIndex = historyIndex - 1;
+      setHistoryIndex(newIndex);
+      setSections(history[newIndex]);
     }
   }, [history, historyIndex]);
 
   const redo = useCallback(() => {
     if (historyIndex < history.length - 1) {
-      setHistoryIndex((i) => i + 1);
-      setSections(history[historyIndex + 1]);
+      const newIndex = historyIndex + 1;
+      setHistoryIndex(newIndex);
+      setSections(history[newIndex]);
     }
   }, [history, historyIndex]);
 

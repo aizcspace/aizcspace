@@ -36,8 +36,11 @@ const wrapper = ({ children }: { children: React.ReactNode }) =>
   React.createElement(QueryClientProvider, { client: queryClient }, children);
 
 describe('useStoreThemes', () => {
-  it('should initialize with default themes', () => {
+  it('should initialize with default themes', async () => {
     const { result } = renderHook(() => useStoreThemes(), { wrapper });
+
+    // Wait for the query to resolve
+    await new Promise(resolve => setTimeout(resolve, 100));
 
     expect(result.current.data).toHaveLength(2);
     expect(result.current.isLoading).toBe(false);
