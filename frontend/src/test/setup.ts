@@ -84,3 +84,13 @@ vi.mock('@/context/LanguageContext', () => ({
     t: (key: string) => key,
   }),
 }));
+
+// Mock NavigationProvider
+vi.mock('@/packages/core/platform', () => ({
+  NavigationProvider: ({ children }: { children: React.ReactNode }) => children,
+  useNavigationAdapter: () => ({
+    push: vi.fn(),
+    replace: vi.fn(),
+    back: vi.fn(),
+  }),
+}));
