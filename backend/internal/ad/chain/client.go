@@ -220,11 +220,13 @@ func NewAdChainClient(config *Config) (AdChainClient, error) {
 	}
 
 	// Initialize Aptos client
-	net := aptos.Network(config.Network)
-	if net == "" {
-		net = aptos.Devnet
+	var client *aptos.Client
+	var err error
+	if config.Network == "" {
+		client, err = aptos.NewClient(aptos.DevnetConfig)
+	} else {
+		client, err = aptos.NewClient(aptos.MainnetConfig)
 	}
-	client, err := aptos.NewClient(net)
 	if err != nil {
 		return nil, fmt.Errorf("create aptos client: %w", err)
 	}
