@@ -311,37 +311,122 @@ func (c *c2mChainClient) PublishCapacity(ctx context.Context, req PublishCapacit
 
 // ProposeMatch proposes a match on-chain.
 func (c *c2mChainClient) ProposeMatch(ctx context.Context, req ProposeMatchOnChainReq) (uint64, error) {
-	return uint64(uuid.New().ID()), nil
+	if c.client == nil {
+		return uint64(uuid.New().ID()), nil
+	}
+
+	args := []any{
+		req.DemandID,
+		req.FactoryAgentID,
+		req.ProposedPrice,
+		req.ProposedDeliveryDate,
+		req.ValidityDays,
+	}
+
+	result, err := c.buildAndSubmitTransaction(ctx, "propose_match", args, req.SenderPrivateKey)
+	if err != nil {
+		return 0, fmt.Errorf("propose match: %w", err)
+	}
+
+	eventData, err := extractEventData[struct {
+		MatchID uint64 `json:"match_id"`
+	}](result, fmt.Sprintf("%s::SupplyDemandMatching::MatchProposed", c.contractAddr))
+	if err != nil {
+		return result.Version, nil
+	}
+
+	return eventData.MatchID, nil
 }
 
 // NegotiateMatch updates negotiated price on-chain.
 func (c *c2mChainClient) NegotiateMatch(ctx context.Context, matchID uint64, newPrice uint64, newDeliveryDate uint64) error {
-	return nil
+	if c.client == nil {
+		return nil
+	}
+
+	// 注意：实际实现需要 sender private key，这里简化处理
+	// 实际应该从 context 或配置中获取
+	return fmt.Errorf("negotiate match requires sender private key")
 }
 
 // ConfirmMatch confirms a match and creates an order on-chain.
 func (c *c2mChainClient) ConfirmMatch(ctx context.Context, req ConfirmMatchOnChainReq) (uint64, error) {
-	return uint64(uuid.New().ID()), nil
+	if c.client == nil {
+		return uint64(uuid.New().ID()), nil
+	}
+
+	args := []any{
+		req.MatchID,
+		req.MilestoneNames,
+		req.MilestoneDescriptions,
+		req.MilestonePercentages,
+	}
+
+	result, err := c.buildAndSubmitTransaction(ctx, "confirm_match_and_create_order", args, req.SenderPrivateKey)
+	if err != nil {
+		return 0, fmt.Errorf("confirm match: %w", err)
+	}
+
+	eventData, err := extractEventData[struct {
+		OrderID uint64 `json:"order_id"`
+	}](result, fmt.Sprintf("%s::SupplyDemandMatching::MatchConfirmed", c.contractAddr))
+	if err != nil {
+		return result.Version, nil
+	}
+
+	return eventData.OrderID, nil
 }
 
 // FundOrder funds an order on-chain.
 func (c *c2mChainClient) FundOrder(ctx context.Context, req FundOrderOnChainReq) error {
+	if c.client == nil {
+		return nil
+	}
+
+	args := []any{
+		req.OrderID,
+		req.MilestoneNames,
+		req.MilestoneDescriptions,
+		req.MilestonePercentages,
+		req.MilestoneDueDates,
+	}
+
+	_, err := c.buildAndSubmitTransaction(ctx, "fund_c2m_escrow", args, req.SenderPrivateKey)
+	if err != nil {
+		return fmt.Errorf("fund order: %w", err)
+	}
+
 	return nil
 }
 
 // CompleteMilestone marks a milestone as completed on-chain.
 func (c *c2mChainClient) CompleteMilestone(ctx context.Context, orderID, milestoneID uint64, proofHash []byte) error {
-	return nil
+	if c.client == nil {
+		return nil
+	}
+
+	// 需要 sender private key
+	return fmt.Errorf("complete milestone requires sender private key")
 }
 
 // ConfirmMilestoneRelease confirms milestone and releases payment on-chain.
 func (c *c2mChainClient) ConfirmMilestoneRelease(ctx context.Context, orderID, milestoneID uint64) error {
-	return nil
+	if c.client == nil {
+		return nil
+	}
+
+	// 需要 sender private key
+	return fmt.Errorf("confirm milestone release requires sender private key")
 }
 
 // ConfirmReceipt confirms receipt and completes order on-chain.
 func (c *c2mChainClient) ConfirmReceipt(ctx context.Context, orderID uint64, rating uint8, review string) error {
-	return nil
+	if c.client == nil {
+		return nil
+	}
+
+	// 需要 sender private key
+	return fmt.Errorf("confirm receipt requires sender private key")
 }
 
 // GetDemand retrieves demand from chain.
