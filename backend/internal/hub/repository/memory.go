@@ -19,9 +19,9 @@ type IMemoryRepository interface {
 	Delete(ctx context.Context, id string) error
 	AutoMigrate() error
 	// QueryByTypes queries memories by types
-	QueryByTypes(ctx context.Context, userID string, types []string) ([]*types.Memory, error)
+	QueryByTypes(ctx context.Context, userID string, memoryTypes []string) ([]*types.Memory, error)
 	// QueryByTimeRangeAndTypes queries memories by time range and types
-	QueryByTimeRangeAndTypes(ctx context.Context, userID string, start, end int64, types []string) ([]*types.Memory, error)
+	QueryByTimeRangeAndTypes(ctx context.Context, userID string, start, end int64, memoryTypes []string) ([]*types.Memory, error)
 }
 
 // MemoryRepository provides memory data access
@@ -79,20 +79,20 @@ func (r *MemoryRepository) AutoMigrate() error {
 }
 
 // QueryByTypes queries memories by types
-func (r *MemoryRepository) QueryByTypes(ctx context.Context, userID string, types []string) ([]*types.Memory, error) {
+func (r *MemoryRepository) QueryByTypes(ctx context.Context, userID string, memoryTypes []string) ([]*types.Memory, error) {
 	var memories []*types.Memory
 	err := r.db.WithContext(ctx).
-		Where("user_id = ? AND type IN ?", userID, types).
+		Where("user_id = ? AND type IN ?", userID, memoryTypes).
 		Order("created_at DESC").
 		Find(&memories).Error
 	return memories, err
 }
 
 // QueryByTimeRangeAndTypes queries memories by time range and types
-func (r *MemoryRepository) QueryByTimeRangeAndTypes(ctx context.Context, userID string, start, end int64, types []string) ([]*types.Memory, error) {
+func (r *MemoryRepository) QueryByTimeRangeAndTypes(ctx context.Context, userID string, start, end int64, memoryTypes []string) ([]*types.Memory, error) {
 	var memories []*types.Memory
 	err := r.db.WithContext(ctx).
-		Where("user_id = ? AND created_at >= ? AND created_at <= ? AND type IN ?", userID, start, end, types).
+		Where("user_id = ? AND created_at >= ? AND created_at <= ? AND type IN ?", userID, start, end, memoryTypes).
 		Order("created_at DESC").
 		Find(&memories).Error
 	return memories, err
