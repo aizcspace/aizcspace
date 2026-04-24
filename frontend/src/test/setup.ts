@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom'
 import { cleanup } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
+import React from 'react'
 
 // Cleanup after each test
 afterEach(() => {
@@ -72,3 +73,14 @@ vi.mock('react', async () => {
     use: actual.useState,
   };
 });
+
+// Mock LanguageContext
+vi.mock('@/context/LanguageContext', () => ({
+  LanguageProvider: ({ children }: { children: React.ReactNode }) => children,
+  useLanguage: () => ({
+    language: 'zh',
+    isZh: true,
+    setLanguage: vi.fn(),
+    t: (key: string) => key,
+  }),
+}));
