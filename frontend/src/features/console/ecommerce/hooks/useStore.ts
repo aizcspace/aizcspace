@@ -287,7 +287,7 @@ export const useStoreThemes = () => {
   const [currentThemeId, setCurrentThemeId] = useState('default');
   const [customThemes, setCustomThemes] = useState<StoreTheme[]>([]);
 
-  const { data: themes = [], isLoading } = useQuery<StoreTheme[]>({
+  const { data: themes, isLoading } = useQuery<StoreTheme[]>({
     queryKey: ['storeThemes'],
     queryFn: async () => {
       return [
@@ -317,8 +317,8 @@ export const useStoreThemes = () => {
     },
   });
 
-  const allThemes = [...themes, ...customThemes];
-  const currentTheme = allThemes.find((t) => t.id === currentThemeId) || allThemes[0] || themes[0];
+  const allThemes = [...(themes || []), ...customThemes];
+  const currentTheme = allThemes.find((t) => t.id === currentThemeId) || allThemes[0] || (themes && themes[0]);
 
   const applyTheme = (theme: StoreTheme) => {
     setCurrentThemeId(theme.id);
@@ -340,8 +340,8 @@ export const useStoreThemes = () => {
   };
 
   return {
-    themes: allThemes.map((t) => ({ ...t, description: t.description, isCustom: customThemes.some((ct) => ct.id === t.id) })),
-    currentTheme: currentTheme ? { ...currentTheme, description: currentTheme.description, isCustom: customThemes.some((ct) => ct.id === currentTheme.id) } : undefined,
+    data: allThemes.map((t) => ({ ...t, description: t.description || '', isCustom: customThemes.some((ct) => ct.id === t.id) })),
+    currentTheme: currentTheme ? { ...currentTheme, description: currentTheme.description || '', isCustom: customThemes.some((ct) => ct.id === currentTheme.id) } : undefined,
     isLoading,
     applyTheme,
     createCustomTheme,
