@@ -163,17 +163,27 @@ func (s *MemorySyncService) QueryForFederated(
 	req *synctypes.FederatedDataRequest,
 ) ([]types.Memory, error) {
 	// 查询特定类型的记忆
-	memories, err := s.repo.QueryByTypes(ctx, req.UserID, convertMemoryTypes(req.TaskType), req.BatchSize)
+	memories, err := s.repo.QueryByTypes(ctx, req.UserID, convertMemoryTypes(req.TaskType))
 	if err != nil {
 		return nil, fmt.Errorf("query memories: %w", err)
 	}
 
-	// 应用隐私保护
-	if req.PrivacyConfig != nil {
-		memories = s.applyPrivacyToQueryResult(memories, req.PrivacyConfig)
+	// 限制批次大小
+	if len(memories) > req.BatchSize {
+		memories = memories[:req.BatchSize]
 	}
 
-	return memories, nil
+	// 应用隐私保护
+	result := make([]types.Memory, 0, len(memories))
+	for _, m := range memories {
+		result = append(result, *m)
+	}
+
+	if req.PrivacyConfig != nil {
+		result = s.applyPrivacyToQueryResult(result, req.PrivacyConfig)
+	}
+
+	return result, nil
 }
 
 // QueryForAdDemand 查询广告需求提取
@@ -188,20 +198,29 @@ func (s *MemorySyncService) QueryForAdDemand(
 	memories, err := s.repo.QueryByTimeRangeAndTypes(
 		ctx,
 		req.UserID,
+		startTime.Unix(),
+		endTime.Unix(),
 		[]string{
 			string(synctypes.MemoryTypeBehaviorPattern),
 			string(synctypes.MemoryTypeSkillUsage),
 			string(synctypes.MemoryTypeAdInteraction),
 		},
-		startTime,
-		endTime,
-		req.MaxDemands*10, // 多查询一些用于筛选
 	)
 	if err != nil {
 		return nil, fmt.Errorf("query memories: %w", err)
 	}
 
-	return memories, nil
+	// 限制数量
+	if len(memories) > req.MaxDemands*10 {
+		memories = memories[:req.MaxDemands*10]
+	}
+
+	result := make([]types.Memory, 0, len(memories))
+	for _, m := range memories {
+		result = append(result, *m)
+	}
+
+	return result, nil
 }
 
 // convertMemoryTypes 转换记忆类型

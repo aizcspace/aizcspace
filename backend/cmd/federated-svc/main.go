@@ -19,6 +19,7 @@ import (
 	"gorm.io/gorm"
 
 	"gaas-platform/backend/internal/federated"
+	"gaas-platform/backend/internal/federated/tracker"
 )
 
 func main() {
@@ -75,23 +76,22 @@ func main() {
 		Logger:        logger,
 		EncryptionKey: []byte(getEnv("FEDERATED_ENCRYPTION_KEY", "gaas-federated-encryption-key-2024")),
 		CoordinatorConfig: &federated.CoordinatorConfig{
-			TaskID:          getEnv("FEDERATED_TASK_ID", "default-task"),
-			MinClients:      3,
-			TargetClients:   10,
-			AggregationAlg:  "FedAvg",
-			TimeoutMinutes:  30,
-		},
-		PrivacyConfig: &federated.PrivacyConfig{
-			Enabled:           true,
-			Epsilon:           1.0,
-			Delta:             1e-5,
-			NoiseType:         "gaussian",
-			MaxGradientNorm:   1.0,
+			TaskID:         getEnv("FEDERATED_TASK_ID", "default-task"),
+			MinClients:     3,
+			TargetClients:  10,
+			AggregationAlg: "FedAvg",
+			PrivacyConfig: &tracker.PrivacyConfig{
+				Epsilon:         1.0,
+				Delta:           1e-5,
+				NoiseType:       tracker.GaussianNoise,
+				MaxGradientNorm: 1.0,
+				ClipGradients:   true,
+				LocalNoise:      true,
+			},
 		},
 		ClientConfig: &federated.ClientManagerConfig{
-			HeartbeatInterval:    30,
-			OfflineThreshold:     120,
-			CleanupInterval:      300,
+			HeartbeatTimeout: 2 * time.Minute,
+			CleanupInterval:  5 * time.Minute,
 		},
 	}
 
