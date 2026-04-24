@@ -18,6 +18,10 @@ type IMemoryRepository interface {
 	ListByWorkbench(ctx context.Context, userID, workbenchID string) ([]*types.Memory, error)
 	Delete(ctx context.Context, id string) error
 	AutoMigrate() error
+	// QueryByTypes queries memories by types
+	QueryByTypes(ctx context.Context, userID string, types []string) ([]*types.Memory, error)
+	// QueryByTimeRangeAndTypes queries memories by time range and types
+	QueryByTimeRangeAndTypes(ctx context.Context, userID string, start, end int64, types []string) ([]*types.Memory, error)
 }
 
 // MemoryRepository provides memory data access
@@ -72,4 +76,24 @@ func (r *MemoryRepository) Delete(ctx context.Context, id string) error {
 
 func (r *MemoryRepository) AutoMigrate() error {
 	return r.db.AutoMigrate(&types.Memory{})
+}
+
+// QueryByTypes queries memories by types
+func (r *MemoryRepository) QueryByTypes(ctx context.Context, userID string, types []string) ([]*types.Memory, error) {
+	var memories []*types.Memory
+	err := r.db.WithContext(ctx).
+		Where("user_id = ? AND type IN ?", userID, types).
+		Order("created_at DESC").
+		Find(&memories).Error
+	return memories, err
+}
+
+// QueryByTimeRangeAndTypes queries memories by time range and types
+func (r *MemoryRepository) QueryByTimeRangeAndTypes(ctx context.Context, userID string, start, end int64, types []string) ([]*types.Memory, error) {
+	var memories []*types.Memory
+	err := r.db.WithContext(ctx).
+		Where("user_id = ? AND created_at >= ? AND created_at <= ? AND type IN ?", userID, start, end, types).
+		Order("created_at DESC").
+		Find(&memories).Error
+	return memories, err
 }

@@ -141,7 +141,11 @@ func (s *PrivacyService) addNoiseToMetadata(metadata map[string]interface{}) map
 func (s *PrivacyService) generateLaplaceNoise(scale float64) float64 {
 	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
 	u := rng.Float64() - 0.5
-	return -scale * math.Signbit(u) * math.Log(1-2*math.Abs(u))
+	sign := 1.0
+	if u < 0 {
+		sign = -1.0
+	}
+	return -scale * sign * math.Log(1-2*math.Abs(u))
 }
 
 // ClipGradients clips gradient values
