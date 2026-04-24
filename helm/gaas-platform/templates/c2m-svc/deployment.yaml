@@ -1,0 +1,126 @@
+{{/* C2M Service Deployment */}}
+{{- if .Values.c2m.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "gaas.fullname" . }}-c2m-svc
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "gaas.labels" . | nindent 4 }}
+    app.kubernetes.io/component: c2m-svc
+spec:
+  replicas: {{ .Values.c2m.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "gaas.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: c2m-svc
+  template:
+    metadata:
+      labels:
+        {{- include "gaas.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: c2m-svc
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: {{ include "gaas.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: c2m-svc
+          image: "{{ .Values.c2m.image.repository }}:{{ .Values.c2m.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.c2m.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: grpc
+              containerPort: 9090
+              protocol: TCP
+          env:
+            - name: SERVICE_NAME
+              value: c2m-svc
+            - name: SERVICE_VERSION
+              value: {{ .Chart.AppVersion | quote }}
+            - name: LOG_LEVEL
+              value: {{ .Values.c2m.logLevel | default "info" }}
+            - name: ENVIRONMENT
+              value: {{ .Values.global.environment | default "production" }}
+            - name: PORT
+              value: "8080"
+            - name: GRPC_PORT
+              value: "9090"
+            - name: GIN_MODE
+              value: {{ if eq .Values.global.environment "production" }}"release"{{ else }}"debug"{{ end }}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gaas.fullname" . }}-db-credentials
+                  key: url
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gaas.fullname" . }}-redis-credentials
+                  key: url
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gaas.fullname" . }}-jwt-secret
+                  key: secret
+            - name: APTOS_NODE_URL
+              value: {{ .Values.c2m.aptosNodeUrl | default "https://fullnode.mainnet.aptoslabs.com/v1" | quote }}
+            - name: C2M_CONTRACT_ADDRESS
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "gaas.fullname" . }}-contracts-config
+                  key: c2m-contract-address
+                  optional: true
+          resources:
+            {{- toYaml .Values.c2m.resources | nindent 12 }}
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            initialDelaySeconds: {{ .Values.c2m.livenessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.c2m.livenessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.c2m.livenessProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.c2m.livenessProbe.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            initialDelaySeconds: {{ .Values.c2m.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.c2m.readinessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.c2m.readinessProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.c2m.readinessProbe.failureThreshold }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "gaas.fullname" . }}-c2m-svc
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "gaas.labels" . | nindent 4 }}
+    app.kubernetes.io/component: c2m-svc
+spec:
+  type: {{ .Values.c2m.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.c2m.service.port }}
+      targetPort: 8080
+      protocol: TCP
+    - name: grpc
+      port: 9090
+      targetPort: 9090
+      protocol: TCP
+  selector:
+    {{- include "gaas.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: c2m-svc
+{{- end }}

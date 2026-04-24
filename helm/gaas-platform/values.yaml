@@ -400,6 +400,157 @@ logging:
         cpu: 2000m
         memory: 4Gi
 
+## Hub 集中管理服务
+hub:
+  enabled: true
+  replicaCount: 2
+
+  image:
+    repository: aizcspace/gaas-hub-svc
+    tag: "v1.2.7-20260414-1225"
+    pullPolicy: IfNotPresent
+
+  service:
+    type: ClusterIP
+    port: 8080
+
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  logLevel: info
+
+  livenessProbe:
+    initialDelaySeconds: 10
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+
+  readinessProbe:
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 3
+
+## 联邦学习服务
+federated:
+  enabled: true
+  replicaCount: 2
+
+  image:
+    repository: aizcspace/gaas-federated-svc
+    tag: "v1.2.7-20260414-1225"
+    pullPolicy: IfNotPresent
+
+  service:
+    type: ClusterIP
+    port: 8080
+
+  resources:
+    requests:
+      cpu: 500m
+      memory: 512Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+
+  logLevel: info
+
+  livenessProbe:
+    initialDelaySeconds: 10
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+
+  readinessProbe:
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 3
+
+## C2M供需撮合服务
+c2m:
+  enabled: true
+  replicaCount: 2
+
+  image:
+    repository: aizcspace/gaas-c2m-svc
+    tag: "v1.2.7-20260414-1225"
+    pullPolicy: IfNotPresent
+
+  service:
+    type: ClusterIP
+    port: 8080
+
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  logLevel: info
+
+  aptosNodeUrl: "https://fullnode.mainnet.aptoslabs.com/v1"
+
+  livenessProbe:
+    initialDelaySeconds: 10
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+
+  readinessProbe:
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 3
+
+## 广告引擎服务
+ad:
+  enabled: true
+  replicaCount: 2
+
+  image:
+    repository: aizcspace/gaas-ad-svc
+    tag: "v1.2.7-20260414-1225"
+    pullPolicy: IfNotPresent
+
+  service:
+    type: ClusterIP
+    port: 8080
+
+  resources:
+    requests:
+      cpu: 500m
+      memory: 512Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+
+  logLevel: info
+
+  rewardRateCPM: "0.01"
+  rewardRateCPC: "0.05"
+  rewardRateCPA: "0.50"
+  userSharePercentage: "70"
+
+  livenessProbe:
+    initialDelaySeconds: 10
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+
+  readinessProbe:
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 3
+
 ## 备份配置
 backup:
   enabled: true

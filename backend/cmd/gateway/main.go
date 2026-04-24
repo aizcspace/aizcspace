@@ -139,7 +139,7 @@ func keycloakProxy(keycloakURL string) gin.HandlerFunc {
 
 // registerV1Routes 注册 v1 路由到指定的 RouterGroup
 // 用于同时挂载到 /api/v1（内部直接调用）和 /v1（外部通过 gateway domain 调用）
-func registerV1Routes(g *gin.RouterGroup, userSvcURL, tokenSvcURL, minerSvcURL, marketplaceSvcURL, modelmarketSvcURL, workflowSvcURL, vphoneSvcURL, keycloakURL string) {
+func registerV1Routes(g *gin.RouterGroup, userSvcURL, tokenSvcURL, minerSvcURL, marketplaceSvcURL, modelmarketSvcURL, workflowSvcURL, vphoneSvcURL, keycloakURL, hubSvcURL, federatedSvcURL, c2mSvcURL, adSvcURL string) {
 	// ── 认证路由 (/auth/*) → user-svc ─────────────────────────────────────
 	auth := g.Group("/auth")
 	{
@@ -257,11 +257,61 @@ func registerV1Routes(g *gin.RouterGroup, userSvcURL, tokenSvcURL, minerSvcURL, 
 	g.Any("/vphone/tasks/*path",    serviceProxy(vphoneSvcURL))
 	g.Any("/vphone/sessions",       serviceProxy(vphoneSvcURL))
 	g.Any("/vphone/sessions/*path", serviceProxy(vphoneSvcURL))
+
+	// ── Hub 集中管理服务路由 → hub-svc ────────────────────────────────────
+	g.Any("/hub",              serviceProxy(hubSvcURL))
+	g.Any("/hub/*path",        serviceProxy(hubSvcURL))
+	g.Any("/skills",           serviceProxy(hubSvcURL))
+	g.Any("/skills/*path",     serviceProxy(hubSvcURL))
+	g.Any("/memories",         serviceProxy(hubSvcURL))
+	g.Any("/memories/*path",   serviceProxy(hubSvcURL))
+	g.Any("/mcp-servers",      serviceProxy(hubSvcURL))
+	g.Any("/mcp-servers/*path", serviceProxy(hubSvcURL))
+	g.Any("/workflows",        serviceProxy(hubSvcURL))
+	g.Any("/workflows/*path",  serviceProxy(hubSvcURL))
+
+	// ── 联邦学习服务路由 → federated-svc ───────────────────────────────────
+	g.Any("/federated",              serviceProxy(federatedSvcURL))
+	g.Any("/federated/*path",        serviceProxy(federatedSvcURL))
+	g.Any("/fl",                     serviceProxy(federatedSvcURL))
+	g.Any("/fl/*path",               serviceProxy(federatedSvcURL))
+	g.Any("/fl-tasks",               serviceProxy(federatedSvcURL))
+	g.Any("/fl-tasks/*path",         serviceProxy(federatedSvcURL))
+	g.Any("/fl-clients",             serviceProxy(federatedSvcURL))
+	g.Any("/fl-clients/*path",       serviceProxy(federatedSvcURL))
+	g.Any("/fl-models",              serviceProxy(federatedSvcURL))
+	g.Any("/fl-models/*path",        serviceProxy(federatedSvcURL))
+
+	// ── C2M 供需撮合服务路由 → c2m-svc ────────────────────────────────────
+	g.Any("/c2m",              serviceProxy(c2mSvcURL))
+	g.Any("/c2m/*path",        serviceProxy(c2mSvcURL))
+	g.Any("/demands",          serviceProxy(c2mSvcURL))
+	g.Any("/demands/*path",    serviceProxy(c2mSvcURL))
+	g.Any("/offers",           serviceProxy(c2mSvcURL))
+	g.Any("/offers/*path",     serviceProxy(c2mSvcURL))
+	g.Any("/matches",          serviceProxy(c2mSvcURL))
+	g.Any("/matches/*path",    serviceProxy(c2mSvcURL))
+	g.Any("/c2m-orders",       serviceProxy(c2mSvcURL))
+	g.Any("/c2m-orders/*path", serviceProxy(c2mSvcURL))
+
+	// ── 广告引擎服务路由 → ad-svc ───────────────────────────────────────────
+	g.Any("/ad",               serviceProxy(adSvcURL))
+	g.Any("/ad/*path",         serviceProxy(adSvcURL))
+	g.Any("/ads",              serviceProxy(adSvcURL))
+	g.Any("/ads/*path",        serviceProxy(adSvcURL))
+	g.Any("/campaigns",        serviceProxy(adSvcURL))
+	g.Any("/campaigns/*path",  serviceProxy(adSvcURL))
+	g.Any("/rtb",              serviceProxy(adSvcURL))
+	g.Any("/rtb/*path",        serviceProxy(adSvcURL))
+	g.Any("/ad-rewards",       serviceProxy(adSvcURL))
+	g.Any("/ad-rewards/*path", serviceProxy(adSvcURL))
+	g.Any("/ad-targeting",     serviceProxy(adSvcURL))
+	g.Any("/ad-targeting/*path", serviceProxy(adSvcURL))
 }
 
 // registerV2Routes 注册 v2 路由到指定的 RouterGroup
 // 用于同时挂载到 /api/v2（内部直接调用）和 /v2（外部通过 gateway domain 调用）
-func registerV2Routes(g *gin.RouterGroup, userSvcURL, workflowSvcURL, marketplaceSvcURL, minerSvcURL string) {
+func registerV2Routes(g *gin.RouterGroup, userSvcURL, workflowSvcURL, marketplaceSvcURL, minerSvcURL, hubSvcURL, federatedSvcURL, c2mSvcURL, adSvcURL string) {
 	// ── 用户/个人设置相关 → user-svc ──────────────────────────────────────
 	g.Any("/user",            serviceProxy(userSvcURL))
 	g.Any("/user/*path",      serviceProxy(userSvcURL))
@@ -327,6 +377,28 @@ func registerV2Routes(g *gin.RouterGroup, userSvcURL, workflowSvcURL, marketplac
 	g.Any("/notifications/*path", serviceProxy(userSvcURL))
 	g.Any("/runtime",         serviceProxy(userSvcURL))
 	g.Any("/runtime/*path",   serviceProxy(userSvcURL))
+
+	// ── Hub 集中管理服务路由 → hub-svc ────────────────────────────────────
+	g.Any("/hub",              serviceProxy(hubSvcURL))
+	g.Any("/hub/*path",        serviceProxy(hubSvcURL))
+
+	// ── 联邦学习服务路由 → federated-svc ───────────────────────────────────
+	g.Any("/federated",              serviceProxy(federatedSvcURL))
+	g.Any("/federated/*path",        serviceProxy(federatedSvcURL))
+	g.Any("/fl",                     serviceProxy(federatedSvcURL))
+	g.Any("/fl/*path",               serviceProxy(federatedSvcURL))
+
+	// ── C2M 供需撮合服务路由 → c2m-svc ────────────────────────────────────
+	g.Any("/c2m",              serviceProxy(c2mSvcURL))
+	g.Any("/c2m/*path",        serviceProxy(c2mSvcURL))
+
+	// ── 广告引擎服务路由 → ad-svc ───────────────────────────────────────────
+	g.Any("/ad",               serviceProxy(adSvcURL))
+	g.Any("/ad/*path",         serviceProxy(adSvcURL))
+	g.Any("/ads",              serviceProxy(adSvcURL))
+	g.Any("/ads/*path",        serviceProxy(adSvcURL))
+	g.Any("/campaigns",        serviceProxy(adSvcURL))
+	g.Any("/campaigns/*path",  serviceProxy(adSvcURL))
 }
 
 func main() {
@@ -344,6 +416,10 @@ func main() {
 	modelmarketSvcURL := getEnv("MODELMARKET_SERVICE_URL", "http://gaas-modelmarket-svc:8080")
 	workflowSvcURL    := getEnv("WORKFLOW_SERVICE_URL",    "http://gaas-workflow-svc:8080")
 	vphoneSvcURL      := getEnv("VPHONE_SERVICE_URL",      "http://gaas-vphone-svc:8080")
+	hubSvcURL         := getEnv("HUB_SERVICE_URL",         "http://gaas-hub-svc:8080")
+	federatedSvcURL   := getEnv("FEDERATED_SERVICE_URL",   "http://gaas-federated-svc:8080")
+	c2mSvcURL         := getEnv("C2M_SERVICE_URL",         "http://gaas-c2m-svc:8080")
+	adSvcURL          := getEnv("AD_SERVICE_URL",          "http://gaas-ad-svc:8080")
 	keycloakURL       := getEnv("KEYCLOAK_URL",            "http://keycloak.gaas-platform.svc.cluster.local:8080")
 
 	router := gin.New()
@@ -404,7 +480,7 @@ func main() {
 		c.Request.URL.Path = "/api" + c.Request.URL.Path
 		c.Next()
 	})
-	registerV1Routes(v1ext, userSvcURL, tokenSvcURL, minerSvcURL, marketplaceSvcURL, modelmarketSvcURL, workflowSvcURL, vphoneSvcURL, keycloakURL)
+	registerV1Routes(v1ext, userSvcURL, tokenSvcURL, minerSvcURL, marketplaceSvcURL, modelmarketSvcURL, workflowSvcURL, vphoneSvcURL, keycloakURL, hubSvcURL, federatedSvcURL, c2mSvcURL, adSvcURL)
 
 	// /v2/* → 重写为 /api/v2/* → 代理
 	v2ext := router.Group("/v2")
@@ -412,7 +488,7 @@ func main() {
 		c.Request.URL.Path = "/api" + c.Request.URL.Path
 		c.Next()
 	})
-	registerV2Routes(v2ext, userSvcURL, workflowSvcURL, marketplaceSvcURL, minerSvcURL)
+	registerV2Routes(v2ext, userSvcURL, workflowSvcURL, marketplaceSvcURL, minerSvcURL, hubSvcURL, federatedSvcURL, c2mSvcURL, adSvcURL)
 
 	// ══════════════════════════════════════════════════════════════════════
 	// 内部路由：/api/v1/* 和 /api/v2/*
@@ -421,11 +497,11 @@ func main() {
 
 	// /api/v1/*
 	apiv1 := router.Group("/api/v1")
-	registerV1Routes(apiv1, userSvcURL, tokenSvcURL, minerSvcURL, marketplaceSvcURL, modelmarketSvcURL, workflowSvcURL, vphoneSvcURL, keycloakURL)
+	registerV1Routes(apiv1, userSvcURL, tokenSvcURL, minerSvcURL, marketplaceSvcURL, modelmarketSvcURL, workflowSvcURL, vphoneSvcURL, keycloakURL, hubSvcURL, federatedSvcURL, c2mSvcURL, adSvcURL)
 
 	// /api/v2/*
 	apiv2 := router.Group("/api/v2")
-	registerV2Routes(apiv2, userSvcURL, workflowSvcURL, marketplaceSvcURL, minerSvcURL)
+	registerV2Routes(apiv2, userSvcURL, workflowSvcURL, marketplaceSvcURL, minerSvcURL, hubSvcURL, federatedSvcURL, c2mSvcURL, adSvcURL)
 
 	// ── CLI Proxy stub（供边缘节点调用）──────────────────────────────────
 	cliproxy := router.Group("/api/cliproxy")
@@ -454,6 +530,10 @@ func main() {
 		"modelmarket_svc",  modelmarketSvcURL,
 		"workflow_svc",     workflowSvcURL,
 		"vphone_svc",       vphoneSvcURL,
+		"hub_svc",          hubSvcURL,
+		"federated_svc",    federatedSvcURL,
+		"c2m_svc",          c2mSvcURL,
+		"ad_svc",           adSvcURL,
 	)
 
 	// 启动 HTTP 服务器

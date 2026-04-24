@@ -1,0 +1,118 @@
+{{/* Hub Service Deployment */}}
+{{- if .Values.hub.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "gaas.fullname" . }}-hub-svc
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "gaas.labels" . | nindent 4 }}
+    app.kubernetes.io/component: hub-svc
+spec:
+  replicas: {{ .Values.hub.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "gaas.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: hub-svc
+  template:
+    metadata:
+      labels:
+        {{- include "gaas.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: hub-svc
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: {{ include "gaas.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: hub-svc
+          image: "{{ .Values.hub.image.repository }}:{{ .Values.hub.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.hub.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: grpc
+              containerPort: 9090
+              protocol: TCP
+          env:
+            - name: SERVICE_NAME
+              value: hub-svc
+            - name: SERVICE_VERSION
+              value: {{ .Chart.AppVersion | quote }}
+            - name: LOG_LEVEL
+              value: {{ .Values.hub.logLevel | default "info" }}
+            - name: ENVIRONMENT
+              value: {{ .Values.global.environment | default "production" }}
+            - name: PORT
+              value: "8080"
+            - name: GRPC_PORT
+              value: "9090"
+            - name: GIN_MODE
+              value: {{ if eq .Values.global.environment "production" }}"release"{{ else }}"debug"{{ end }}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gaas.fullname" . }}-db-credentials
+                  key: url
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gaas.fullname" . }}-redis-credentials
+                  key: url
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gaas.fullname" . }}-jwt-secret
+                  key: secret
+          resources:
+            {{- toYaml .Values.hub.resources | nindent 12 }}
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            initialDelaySeconds: {{ .Values.hub.livenessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.hub.livenessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.hub.livenessProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.hub.livenessProbe.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            initialDelaySeconds: {{ .Values.hub.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.hub.readinessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.hub.readinessProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.hub.readinessProbe.failureThreshold }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "gaas.fullname" . }}-hub-svc
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "gaas.labels" . | nindent 4 }}
+    app.kubernetes.io/component: hub-svc
+spec:
+  type: {{ .Values.hub.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.hub.service.port }}
+      targetPort: 8080
+      protocol: TCP
+    - name: grpc
+      port: 9090
+      targetPort: 9090
+      protocol: TCP
+  selector:
+    {{- include "gaas.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: hub-svc
+{{- end }}

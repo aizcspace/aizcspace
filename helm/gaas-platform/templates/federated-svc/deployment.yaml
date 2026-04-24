@@ -1,0 +1,126 @@
+{{/* Federated Learning Service Deployment */}}
+{{- if .Values.federated.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "gaas.fullname" . }}-federated-svc
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "gaas.labels" . | nindent 4 }}
+    app.kubernetes.io/component: federated-svc
+spec:
+  replicas: {{ .Values.federated.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "gaas.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: federated-svc
+  template:
+    metadata:
+      labels:
+        {{- include "gaas.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: federated-svc
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: {{ include "gaas.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: federated-svc
+          image: "{{ .Values.federated.image.repository }}:{{ .Values.federated.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.federated.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: grpc
+              containerPort: 9090
+              protocol: TCP
+          env:
+            - name: SERVICE_NAME
+              value: federated-svc
+            - name: SERVICE_VERSION
+              value: {{ .Chart.AppVersion | quote }}
+            - name: LOG_LEVEL
+              value: {{ .Values.federated.logLevel | default "info" }}
+            - name: ENVIRONMENT
+              value: {{ .Values.global.environment | default "production" }}
+            - name: PORT
+              value: "8080"
+            - name: GRPC_PORT
+              value: "9090"
+            - name: GIN_MODE
+              value: {{ if eq .Values.global.environment "production" }}"release"{{ else }}"debug"{{ end }}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gaas.fullname" . }}-db-credentials
+                  key: url
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gaas.fullname" . }}-redis-credentials
+                  key: url
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gaas.fullname" . }}-jwt-secret
+                  key: secret
+            - name: FEDERATED_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gaas.fullname" . }}-federated-secrets
+                  key: encryption-key
+                  optional: true
+            - name: FEDERATED_TASK_ID
+              value: {{ .Values.federated.taskId | default "gaas-default-task" | quote }}
+          resources:
+            {{- toYaml .Values.federated.resources | nindent 12 }}
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            initialDelaySeconds: {{ .Values.federated.livenessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.federated.livenessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.federated.livenessProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.federated.livenessProbe.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            initialDelaySeconds: {{ .Values.federated.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.federated.readinessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.federated.readinessProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.federated.readinessProbe.failureThreshold }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "gaas.fullname" . }}-federated-svc
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "gaas.labels" . | nindent 4 }}
+    app.kubernetes.io/component: federated-svc
+spec:
+  type: {{ .Values.federated.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.federated.service.port }}
+      targetPort: 8080
+      protocol: TCP
+    - name: grpc
+      port: 9090
+      targetPort: 9090
+      protocol: TCP
+  selector:
+    {{- include "gaas.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: federated-svc
+{{- end }}

@@ -1,0 +1,132 @@
+{{/* Ad Service Deployment */}}
+{{- if .Values.ad.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "gaas.fullname" . }}-ad-svc
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "gaas.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ad-svc
+spec:
+  replicas: {{ .Values.ad.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "gaas.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: ad-svc
+  template:
+    metadata:
+      labels:
+        {{- include "gaas.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: ad-svc
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: {{ include "gaas.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: ad-svc
+          image: "{{ .Values.ad.image.repository }}:{{ .Values.ad.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.ad.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: grpc
+              containerPort: 9090
+              protocol: TCP
+          env:
+            - name: SERVICE_NAME
+              value: ad-svc
+            - name: SERVICE_VERSION
+              value: {{ .Chart.AppVersion | quote }}
+            - name: LOG_LEVEL
+              value: {{ .Values.ad.logLevel | default "info" }}
+            - name: ENVIRONMENT
+              value: {{ .Values.global.environment | default "production" }}
+            - name: PORT
+              value: "8080"
+            - name: GRPC_PORT
+              value: "9090"
+            - name: GIN_MODE
+              value: {{ if eq .Values.global.environment "production" }}"release"{{ else }}"debug"{{ end }}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gaas.fullname" . }}-db-credentials
+                  key: url
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gaas.fullname" . }}-redis-credentials
+                  key: url
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gaas.fullname" . }}-jwt-secret
+                  key: secret
+            - name: FEDERATED_SERVICE_URL
+              value: {{ .Values.ad.federatedServiceUrl | default (printf "http://%s-federated-svc:8080" (include "gaas.fullname" .)) | quote }}
+            - name: HUB_SERVICE_URL
+              value: {{ .Values.ad.hubServiceUrl | default (printf "http://%s-hub-svc:8080" (include "gaas.fullname" .)) | quote }}
+            - name: C2M_SERVICE_URL
+              value: {{ .Values.ad.c2mServiceUrl | default (printf "http://%s-c2m-svc:8080" (include "gaas.fullname" .)) | quote }}
+            - name: AD_REWARD_RATE_CPM
+              value: {{ .Values.ad.rewardRateCPM | default "0.01" | quote }}
+            - name: AD_REWARD_RATE_CPC
+              value: {{ .Values.ad.rewardRateCPC | default "0.05" | quote }}
+            - name: AD_REWARD_RATE_CPA
+              value: {{ .Values.ad.rewardRateCPA | default "0.50" | quote }}
+            - name: AD_USER_SHARE_PERCENTAGE
+              value: {{ .Values.ad.userSharePercentage | default "70" | quote }}
+          resources:
+            {{- toYaml .Values.ad.resources | nindent 12 }}
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            initialDelaySeconds: {{ .Values.ad.livenessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.ad.livenessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.ad.livenessProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.ad.livenessProbe.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            initialDelaySeconds: {{ .Values.ad.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.ad.readinessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.ad.readinessProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.ad.readinessProbe.failureThreshold }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "gaas.fullname" . }}-ad-svc
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "gaas.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ad-svc
+spec:
+  type: {{ .Values.ad.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.ad.service.port }}
+      targetPort: 8080
+      protocol: TCP
+    - name: grpc
+      port: 9090
+      targetPort: 9090
+      protocol: TCP
+  selector:
+    {{- include "gaas.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: ad-svc
+{{- end }}

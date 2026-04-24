@@ -1,0 +1,183 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gaas-ad-svc
+  namespace: gaas-platform
+  labels:
+    app: gaas-ad-svc
+    component: ad
+    version: v1.0.0
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: gaas-ad-svc
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: gaas-ad-svc
+        component: ad
+        version: v1.0.0
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: gaas-ad-svc
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values:
+                        - gaas-ad-svc
+                topologyKey: kubernetes.io/hostname
+      containers:
+        - name: ad-svc
+          image: registry.aizcspace.com/gaas/ad-svc:latest
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: grpc
+              containerPort: 9090
+              protocol: TCP
+          env:
+            - name: SERVICE_NAME
+              value: ad-svc
+            - name: SERVICE_VERSION
+              value: v1.0.0
+            - name: LOG_LEVEL
+              value: info
+            - name: ENVIRONMENT
+              value: production
+            - name: PORT
+              value: "8080"
+            - name: GRPC_PORT
+              value: "9090"
+            - name: GIN_MODE
+              value: release
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: gaas-db-credentials
+                  key: url
+            - name: DB_HOST
+              value: postgresql.gaas-platform.svc.cluster.local
+            - name: DB_PORT
+              value: "5432"
+            - name: DB_USER
+              value: gaas
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: gaas-db-credentials
+                  key: password
+            - name: DB_NAME
+              value: gaas
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: gaas-redis-credentials
+                  key: url
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: gaas-jwt-secret
+                  key: secret
+            - name: FEDERATED_SERVICE_URL
+              value: http://gaas-federated-svc:8080
+            - name: HUB_SERVICE_URL
+              value: http://gaas-hub-svc:8080
+            - name: C2M_SERVICE_URL
+              value: http://gaas-c2m-svc:8080
+            - name: AD_REWARD_RATE_CPM
+              value: "0.01"
+            - name: AD_REWARD_RATE_CPC
+              value: "0.05"
+            - name: AD_REWARD_RATE_CPA
+              value: "0.50"
+            - name: AD_USER_SHARE_PERCENTAGE
+              value: "70"
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "500m"
+            limits:
+              memory: "1Gi"
+              cpu: "1000m"
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          startupProbe:
+            httpGet:
+              path: /health/startup
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 30
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gaas-ad-svc
+  namespace: gaas-platform
+  labels:
+    app: gaas-ad-svc
+    component: ad
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+      protocol: TCP
+    - name: grpc
+      port: 9090
+      targetPort: 9090
+      protocol: TCP
+  selector:
+    app: gaas-ad-svc
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: gaas-ad-svc
+  namespace: gaas-platform
+  labels:
+    app: gaas-ad-svc
+    component: ad
