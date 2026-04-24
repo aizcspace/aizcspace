@@ -251,36 +251,62 @@ func (c *c2mChainClient) PublishDemand(ctx context.Context, req PublishDemandOnC
 		return uint64(uuid.New().ID()), nil
 	}
 
-	// Build transaction payload
-	payload := aptos.TransactionPayload{
-		Payload: &aptos.EntryFunction{
-			Module: aptos.ModuleId{
-				Address: aptos.AccountAddress{}, // TODO: 使用实际合约地址
-				Name:    "SupplyDemandMatching",
-			},
-			Function: "publish_demand",
-			ArgTypes: []aptos.TypeTag{},
-			Args: []any{
-				req.ConsumerAgentID,
-				req.FederatedTaskID,
-				req.Category,
-				req.Description,
-				req.Specifications,
-				req.EstimatedAmount,
-				req.Deadline,
-			},
-		},
+	args := []any{
+		req.ConsumerAgentID,
+		req.FederatedTaskID,
+		req.Category,
+		req.Description,
+		req.Specifications,
+		req.EstimatedAmount,
+		req.Deadline,
 	}
 
-	// TODO: 使用实际账户签名和提交交易
-	// 这里返回模拟ID，实际实现需要完成交易提交并解析返回的demand_id
-	_ = payload
-	return uint64(uuid.New().ID()), nil
+	result, err := c.buildAndSubmitTransaction(ctx, "publish_demand", args, req.SenderPrivateKey)
+	if err != nil {
+		return 0, fmt.Errorf("publish demand: %w", err)
+	}
+
+	// 从事件数据中提取 demand_id
+	eventData, err := extractEventData[struct {
+		DemandID uint64 `json:"demand_id"`
+	}](result, fmt.Sprintf("%s::SupplyDemandMatching::DemandCreated", c.contractAddr))
+	if err != nil {
+		// 如果无法解析事件，返回交易版本号作为标识
+		return result.Version, nil
+	}
+
+	return eventData.DemandID, nil
 }
 
 // PublishCapacity publishes a capacity offer on-chain.
 func (c *c2mChainClient) PublishCapacity(ctx context.Context, req PublishCapacityOnChainReq) (uint64, error) {
-	return uint64(uuid.New().ID()), nil
+	if c.client == nil {
+		return uint64(uuid.New().ID()), nil
+	}
+
+	args := []any{
+		req.FactoryAgentID,
+		req.Category,
+		req.Capabilities,
+		req.MinOrderAmount,
+		req.MaxOrderAmount,
+		req.LeadTimeDays,
+		req.ReputationThreshold,
+	}
+
+	result, err := c.buildAndSubmitTransaction(ctx, "publish_capacity", args, req.SenderPrivateKey)
+	if err != nil {
+		return 0, fmt.Errorf("publish capacity: %w", err)
+	}
+
+	eventData, err := extractEventData[struct {
+		CapacityID uint64 `json:"capacity_id"`
+	}](result, fmt.Sprintf("%s::SupplyDemandMatching::CapacityPublished", c.contractAddr))
+	if err != nil {
+		return result.Version, nil
+	}
+
+	return eventData.CapacityID, nil
 }
 
 // ProposeMatch proposes a match on-chain.
