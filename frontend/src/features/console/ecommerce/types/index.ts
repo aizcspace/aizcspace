@@ -641,6 +641,7 @@ export type EcommerceView =
   | 'marketing'
   | 'analytics'
   | 'payment'
+  | 'federated'
   | 'settings';
 
 export interface ProductFilters {
@@ -700,3 +701,6 @@ export type {
   CartError,
   StockCheckResult,
 } from './cart';
+
+// Re-export federated learning + C2M types
+export * from './federated';

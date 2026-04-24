@@ -39,3 +39,19 @@ export {
   useInvoices,
   useCreateInvoice,
 } from './usePayment';
+export {
+  useFederatedModels,
+  useFederatedTrainingJobs,
+  useTriggerFederatedTraining,
+  useAdRecommendations,
+  useDemandSignals,
+  useC2MMatches,
+  useAdCampaigns,
+  useCreateAdCampaign,
+  useSyncMemories,
+  useMemorySyncStatus,
+  useMemorySyncHistory,
+  useMemorySyncStats,
+  useFederatedAdWorkbench,
+  federatedKeys,
+} from './useFederated';

@@ -7,6 +7,7 @@ import { AnalyticsDashboard } from './analytics/AnalyticsDashboard';
 import { MarketingDashboard } from './marketing/MarketingDashboard';
 import { PaymentDashboard } from './payment/PaymentDashboard';
 import { StoreManagement } from './store/StoreManagement';
+import { FederatedAdWorkbench } from './federated/FederatedAdWorkbench';
 import type { Product, Order, EcommerceView } from '../types';
 import {
   LayoutDashboard,
@@ -18,6 +19,7 @@ import {
   CreditCard,
   Settings,
   ChevronLeft,
+  Brain,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -34,6 +36,7 @@ const menuItems: { id: EcommerceView; label: string; icon: React.ElementType }[]
   { id: 'marketing', label: '营销工具', icon: Megaphone },
   { id: 'analytics', label: '数据分析', icon: BarChart3 },
   { id: 'payment', label: '支付管理', icon: CreditCard },
+  { id: 'federated', label: '联邦学习广告', icon: Brain },
   { id: 'settings', label: '设置', icon: Settings },
 ];
 
@@ -159,6 +162,9 @@ export function EcommerceWorkbench({ onBack }: EcommerceWorkbenchProps) {
 
       case 'payment':
         return <PaymentDashboard />;
+
+      case 'federated':
+        return <FederatedAdWorkbench userId="current-user" />;
 
       case 'store':
         return <StoreManagement />;

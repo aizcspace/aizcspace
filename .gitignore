@@ -223,3 +223,23 @@ docs/
 # 其他敏感配置
 deploy/keycloak/realm-config.json
 deploy/k8s/configmaps.yaml
+
+# ============================================
+# 大文件排除 - 编译产物和媒体文件
+# ============================================
+# Go编译二进制文件
+backend/*-svc
+backend/*-server
+backend/*-agent
+backend/cmd/*/*-svc
+backend/cmd/*/*-server
+backend/cmd/*/gateway
+backend/ingestion-worker
+backend/internal/miner/v2/cliproxy/cliproxy
+
+# 媒体文件
+*.mp4
+*.mp3
+*.mov
+*.avi
+
